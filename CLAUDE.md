@@ -89,7 +89,7 @@ Lobby
 | `Assets/Scripts/MainGame/DoorController.cs` | 기존 경첩 회전과 Open/Close/IsOpen/IsClosed API. 입력과 발각 판정은 외부 책임이다. |
 | `Assets/Scripts/MainGame/MainGameDeveloperTools.cs` | Editor·Development Build 전용 텍스트 버튼 UI. 이벤트 즉시 실행과 지정 미니게임 로드를 매니저 API에 위임한다. |
 | `Assets/Scripts/MainGame/MiniGameScreenGlow.cs` | `Base/MiniGameScreenLight`(Point Light)에 붙어 미니게임 viewport의 평균 색을 화면 복사·비동기 읽기로 샘플링해 조명 색·세기로 옮긴다. 매니저는 Inspector 참조로 조회만 하며(`IsMiniGameHidden`, `MiniGameViewportRect`), 숨김·게임오버·미니게임 없음이면 꺼진다. 방 주변광·달빛 값은 [셰이더 가이드 9장](Assets/Rendering/RetroScreen/SHADER_GUIDE.md)을 따른다. |
-| `Assets/Scripts/MainGame/MainGameCameraLookController.cs` | MainGame 카메라의 좌우 시선. Shift 숨김에서 화살표와 마우스 왼쪽 드래그를 받고 마지막 각도를 유지한다. Inspector의 끝 각도와 좌우 공통 각속도를 사용한다. |
+| `Assets/Scripts/MainGame/MainGameCameraLookController.cs` | Shift 숨김에서 커서를 중앙에 숨겨 고정하고 상대 마우스 입력과 화살표로 좌우 시선을 제어한다. 화면을 올리면 커서를 풀고 마지막 각도를 유지한다. |
 | `Assets/Scripts/MiniGames/Common` | `IMiniGame`, `MiniGameController`, 결과·상태 계약, 단독 실행용 UI. 변경 시 모든 미니게임에 미칠 영향을 확인한다. |
 | `Assets/Scripts/MiniGames/<게임>` | 게임별 Model(규칙)·Game(공통 계약 연결)·View(화면 표시). 전체 목숨이나 다음 씬을 직접 관리하지 않는다. 게임별 규칙은 `Assets/MiniGames/<게임>/README.md`가 있는 경우 그 문서를 따른다. |
 | `Assets/Scripts/MiniGames/Editor` | Editor 전용 씬 구성·검증 도구. 런타임 코드와 분리한다. |
@@ -136,7 +136,7 @@ Lobby
 | Shift 누름 | 미니게임의 Camera·Canvas만 숨긴다. 루트·로직·물리·전역 시간은 계속 진행된다. |
 | Shift 해제 | 게임기를 다시 표시한다. 숨기기 전에 Tab으로 정지했다면 정지 상태를 유지한다. |
 | Shift로 숨긴 동안 | Tab으로 정지 상태를 바꾸지 않는다. MainGame에 배치한 정지 오버레이도 함께 숨긴다. |
-| 숨긴 동안 좌우 화살표·마우스 드래그 | MainGame 카메라만 수평 회전한다. 왼쪽은 책상·모니터, 오른쪽은 창문까지 제한하며 입력 해제·화면 복원 후에도 마지막 각도를 유지한다. 두 입력이 겹치면 화살표를 우선한다. |
+| 숨긴 동안 좌우 화살표·마우스 이동 | 커서를 중앙에 고정하며 클릭 없이 움직인 방향으로 수평 회전한다. 왼쪽은 책상·모니터, 오른쪽은 창문까지 제한하며 마지막 각도를 유지한다. 두 입력이 겹치면 화살표를 우선한다. |
 | 숨긴 동안 심장 소리 | `MainGameHeartbeat`가 반복 재생한다. 안전 구간은 기준 음량의 56.25%, 발각 구간은 100%이며 Shift 해제·게임오버·목표 달성 시 멈춘다. |
 | MainGame 게임오버 | 현재 전체 진행을 `Time.timeScale = 0`으로 정지한다. 클릭 UI는 계속 작동해야 한다. |
 | MiniGame01 단독 실행 | 메인 매니저를 만들지 않고 R 시작·재시도와 자체 Tab 정지·재개를 유지한다. |
@@ -205,8 +205,8 @@ MainGame
 - MainGame의 기존 EventSystem은 씬 최상위에 둔다. 비활성화할 수 있는 `UIsRoot`·개발자 패널·정지/게임오버 오버레이 아래로 다시 넣지 않는다. Canvas를 숨기면 다른 Canvas의 버튼까지 입력을 잃는 문제가 재발한다.
 - 미니게임 카메라는 매니저가 지정하는 viewport를 따른다. 현재 기본값은 `(0.15, 0.15, 0.7, 0.7)`, depth는 `1`이다. 전체 화면으로 덮어쓰지 않는다.
 - 새 미니게임 카메라가 `Camera.main` 선택을 방해하지 않도록 태그를 확인한다. 카메라·Canvas·조명·오디오 등 Additive 씬 간 간섭을 함께 확인한다.
-- `Base/Main Camera`의 시선은 `MainGameCameraLookController`가 담당한다. 위치·상하 각도·기울기·FOV·미니게임 카메라는 유지하며 Y축만 회전한다. Inspector의 `Left Yaw Offset`(음수, 책상)과 `Right Yaw Offset`(양수, 창문)으로 한계를 조절한다. `Rotation Speed Degrees Per Second`는 좌우 공통 각속도이며 기존 책상 속도인 약 66.89도/초를 기준으로 한다. 양끝까지 같은 시간을 쓰는 정규화 이동으로 되돌리면 좌우 속도가 달라지므로 실제 각도를 초당 일정하게 이동한다. 마우스 드래그는 화면을 끌어당기는 방향으로 회전하며 화살표 각속도의 1.5배를 적용한다. 화면 재표시·미니게임 교체는 마지막 시선을 유지하고 전체 Retry에서만 최초 구도로 돌아온다.
-- Shift로 미니게임을 숨겼을 때 방 화면에서 시작한 마우스 왼쪽 드래그도 방향키와 같은 각속도 및 좌우 한계를 쓴다. 가로 델타는 방향 판정에 쓰고, UI에서 시작한 입력은 카메라 드래그에서 제외한다.
+- `Base/Main Camera`의 시선은 `MainGameCameraLookController`가 담당한다. Y축 회전 한계는 `Left Yaw Offset`(음수, 책상)과 `Right Yaw Offset`(양수, 창문)이다. 방향키 각속도는 약 66.89도/초다. 마우스는 `Mouse Sensitivity`(기본 0.1도/픽셀)와 `Mouse Dead Zone Pixels`(기본 2)를 Inspector에서 조절하며, 데드존을 넘은 이동량에 비례해 회전한다. 화면 재표시·미니게임 교체는 마지막 시선을 유지하고 전체 Retry에서 최초 구도로 돌아온다.
+- Shift로 미니게임을 숨기면 `CursorLockMode.Locked`로 커서를 중앙에 숨겨 고정한다. 상대 마우스 델타 방향으로 회전하며 고정 직후 프레임의 델타는 버린다. 화면 복원·게임오버·목표 달성·포커스 상실·카메라 비활성화 때 커서를 해제한다. 개발자 패널은 게임기를 든 상태에서 먼저 펼치며, 펼친 동안 커서를 풀어 버튼을 조작하게 한다.
 - 창밖 풍경은 `Map/NightView`의 Unlit 배경판(그림자 끔)이다. 카메라나 창의 위치를 옮기면 `Tools > Art > Build Night Window Views (Active Scene)`를 다시 실행한다. 조절 방법은 [셰이더 가이드 9장](Assets/Rendering/RetroScreen/SHADER_GUIDE.md)을 따른다.
 - 씬 구성 도구를 실행하기 전에 기존 씬의 저장 상태를 확인한다. 기존 씬을 파괴하고 다시 만들어 UI 문제를 해결하지 않는다.
 
@@ -256,7 +256,7 @@ Unity Test Runner의 주요 테스트는 다음과 같다.
 | PlayMode `MainGameWindowEventTests` | 원본 노크·무음 개폐·Inspector 시간, 수평 상체의 방 안 진입, 등장부터 닫힘까지 발각·Retry, 경고/닫힘 후 안전, 전 단계 취소·배우 공유·어두운 외형 |
 | PlayMode `MainGameDeveloperToolsTests` | 버튼 연결·Raycaster, 실제 마우스로 메뉴·여섯 이벤트 지정 실행·기존 테스트 UI·Retry·재시작 후 클릭, 0 가중치/같은 이벤트 재실행·잘못된 대상 거부·문/창문/공용 배우 취소 정리, 미니게임 Ready 전환·진행도 보존, 종료 시 차단, Inspector 시간 적용 |
 | PlayMode `MainGameHandheldConsoleTests` | 저장된 MainGame의 게임기 화면이 미니게임 viewport를 덮는지(Near Clip 포함), Shift 직후 게임기가 사라지지 않고 아래로 내려가는 중간 상태, Shift 프레임에 게임기 화면 빛 즉시 꺼짐과 해제 후 다시 켜짐, 올리는 동안 미니게임 화면을 게임기 화면 텍스처로 옮겨 그렸다가 제자리에서 viewport로 복귀(rect 불변), 다 내린 뒤 쉬는 팔로 교체, 해제 즉시 게임기 표시와 다 올린 뒤 정렬, 숨김 중 시선 회전 후 복원 정렬 |
-| PlayMode `MainGameCameraLookTests` | 실제 숨김, 화살표·마우스 드래그 방향과 속도, Shift·발각에 따른 심장 소리, 수평 회전과 제한, 좌우·정면 통과 각속도 일치, 각도 보존·FOV 고정, Tab 정지·메인 시간·미니게임 교체·전체 재시작 |
+| PlayMode `MainGameCameraLookTests` | 실제 숨김, 화살표·중앙 고정 마우스 방향과 속도, 커서 수명·포커스 복귀, Shift·발각에 따른 심장 소리, 수평 회전과 제한, 각도 보존·FOV 고정, Tab 정지·메인 시간·미니게임 교체·전체 재시작 |
 
 관련 기능을 수정한 경우 다음을 확인한다.
 

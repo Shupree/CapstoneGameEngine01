@@ -112,16 +112,20 @@ namespace GE.MiniGames.PlayModeTests
         }
 
         [UnityTest]
-        public IEnumerator CameraDrag_StartingOnDeveloperToolsDoesNotRotateTheRoom()
+        public IEnumerator OpenDeveloperPanel_ReleasesCursorAndBlocksMouseLookUntilClosed()
         {
+            // 게임기를 든 상태에서 메뉴를 연 뒤 숨겨도 개발자 버튼은 계속 마우스로 조작할 수 있습니다.
+            yield return PointerClick(Field<UnityEngine.UI.Button>(tools, "menuButton"));
             yield return Keys(Key.LeftShift);
             var look = Find("MainGameCameraLookController");
             Assert.That(Property<bool>(look, "CanLook"), Is.True);
+            Assert.That(Cursor.lockState, Is.EqualTo(CursorLockMode.None));
+            Assert.That(Cursor.visible, Is.True);
             var menu = Field<UnityEngine.UI.Button>(tools, "menuButton");
             Vector2 menuPoint = ButtonScreenPosition(menu);
             var roomPoint = new Vector2(Screen.width * 0.65f, Screen.height * 0.55f);
 
-            // 실제 UI 위에서 버튼을 누르고 방으로 끌어도 시작점의 입력 소유권을 유지해야 합니다.
+            // 메뉴를 펼친 동안에는 UI 밖으로 포인터를 옮겨도 시선이 돌아가지 않아야 합니다.
             InputSystem.QueueStateEvent(mouse, new MouseState { position = menuPoint });
             yield return null;
             yield return null;
@@ -133,13 +137,19 @@ namespace GE.MiniGames.PlayModeTests
             yield return null;
             yield return null;
             Assert.That(Property<float>(look, "CurrentLookAmount"), Is.Zero);
+            InputSystem.QueueStateEvent(mouse, new MouseState { position = roomPoint });
+            yield return null;
+            yield return null;
+            yield return PointerClick(menu);
+            Assert.That(Cursor.lockState, Is.EqualTo(CursorLockMode.Locked));
+            Assert.That(Cursor.visible, Is.False);
         }
 
         [UnityTest]
         public IEnumerator SpecificEventButtons_UseMouse_IgnoreWeights_AndPreserveMiniGameProgress()
         {
-            yield return Keys(Key.LeftShift);
             yield return PointerClick(Field<UnityEngine.UI.Button>(tools, "menuButton"));
+            yield return Keys(Key.LeftShift);
             var shortcuts = Field<IEnumerable>(tools, "eventShortcuts").Cast<object>().ToArray();
             // 컴퓨터 등장까지 실제 패널에서 클릭할 수 있어야 합니다.
             Assert.That(shortcuts.Length, Is.EqualTo(6));
@@ -180,8 +190,8 @@ namespace GE.MiniGames.PlayModeTests
         [UnityTest]
         public IEnumerator SpecificEventSwitches_RejectInvalidTargets_AndCleanUpMovingMotherAndOpenWindow()
         {
-            yield return Keys(Key.LeftShift);
             yield return PointerClick(Field<UnityEngine.UI.Button>(tools, "menuButton"));
+            yield return Keys(Key.LeftShift);
             var shortcuts = Field<IEnumerable>(tools, "eventShortcuts").Cast<object>().ToArray();
             var rushShortcut = shortcuts.First(item => Field<MonoBehaviour>(item, "eventBehaviour").GetType().Name == "MotherDoorRushEvent");
             var windowShortcut = shortcuts.First(item => Field<MonoBehaviour>(item, "eventBehaviour").GetType().Name == "MotherWindowPeekEvent");

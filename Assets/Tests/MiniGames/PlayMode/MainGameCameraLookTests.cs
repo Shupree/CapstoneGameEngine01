@@ -21,6 +21,8 @@ namespace GE.MiniGames.PlayModeTests
         private Keyboard keyboard;
         private Mouse mouse;
         private float originalTimeScale;
+        private CursorLockMode originalCursorLock;
+        private bool originalCursorVisible;
         private readonly Dictionary<InputActionAsset, InputDevice[]> actionDevices = new Dictionary<InputActionAsset, InputDevice[]>();
 
         public override void Setup()
@@ -36,12 +38,18 @@ namespace GE.MiniGames.PlayModeTests
                 asset.devices = new InputDevice[] { keyboard, mouse };
             }
             originalTimeScale = Time.timeScale;
+            originalCursorLock = Cursor.lockState;
+            originalCursorVisible = Cursor.visible;
+            Cursor.lockState = CursorLockMode.None;
+            Cursor.visible = true;
             Time.timeScale = 1f;
         }
 
         public override void TearDown()
         {
             Time.timeScale = originalTimeScale;
+            Cursor.lockState = originalCursorLock;
+            Cursor.visible = originalCursorVisible;
             base.TearDown();
             foreach (var item in actionDevices)
             {
@@ -65,6 +73,8 @@ namespace GE.MiniGames.PlayModeTests
             camera = look.GetComponent<Camera>();
             Assert.That(look.transform.parent.name, Is.EqualTo("Base"));
             yield return WaitFor(() => !Property<bool>(manager, "IsTransitioning"));
+            // 백그라운드 테스트에서도 포커스 전환을 직접 전달해 입력과 커서 수명을 결정적으로 검증합니다.
+            CallPrivate(look, "OnApplicationFocus", true);
         }
 
         [UnityTearDown]
@@ -193,54 +203,91 @@ namespace GE.MiniGames.PlayModeTests
         }
 
         [UnityTest]
-        public IEnumerator MouseDrag_ReversesDirectionAndMovesAt150PercentOfArrowSpeed()
+        public IEnumerator LockedMouse_UsesInspectorSensitivityAndDeadZone_AndClampsBothLimits()
         {
             Vector3 position = camera.transform.position;
             Vector3 angles = camera.transform.localEulerAngles;
             float fieldOfView = camera.fieldOfView;
-            float speed = Field<float>(look, "rotationSpeedDegreesPerSecond");
+            Set(look, "mouseSensitivity", 0.1f);
+            Set(look, "mouseDeadZonePixels", 2f);
             yield return Keys(Key.LeftShift);
             var roomPoint = new Vector2(Screen.width * 0.65f, Screen.height * 0.55f);
-            yield return MouseFrame(roomPoint, Vector2.zero, true);
+            Assert.That(Cursor.lockState, Is.EqualTo(CursorLockMode.Locked));
+            Assert.That(Cursor.visible, Is.False);
+            yield return MouseFrame(roomPoint, Vector2.zero, false);
 
-            // 오른쪽으로 끌면 시선은 왼쪽으로 돌고, 서로 다른 픽셀 이동량에도 화살표 속도의 1.5배를 사용합니다.
-            yield return AssertMouseTurn(new Vector2(2f, 0f), -speed * 1.5f);
-            yield return AssertMouseTurn(new Vector2(-35f, 0f), speed * 1.5f);
+            // 임계값 이하의 좌우 움직임은 회전하지 않고, 경계 직후부터 초과 이동량만 반영합니다.
+            yield return AssertMouseTurn(new Vector2(1f, 0f), 0f);
+            yield return AssertMouseTurn(new Vector2(-2f, 0f), 0f);
+            yield return AssertMouseTurn(new Vector2(3f, 0f), 0.1f);
+            yield return AssertMouseTurn(new Vector2(12f, 0f), 1f);
+            yield return AssertMouseTurn(new Vector2(-12f, 0f), -1f);
+            // 실행 중 Inspector 값이 바뀌어도 다음 입력부터 감도와 데드존이 적용됩니다.
+            Set(look, "mouseSensitivity", 0.05f);
+            yield return AssertMouseTurn(new Vector2(12f, 0f), 0.5f);
+            Set(look, "mouseDeadZonePixels", 8f);
+            yield return AssertMouseTurn(new Vector2(12f, 0f), 0.2f);
+            Set(look, "mouseDeadZonePixels", 0f);
+            yield return AssertMouseTurn(new Vector2(2f, 0f), 0.1f);
+            Set(look, "mouseSensitivity", 0f);
+            yield return AssertMouseTurn(new Vector2(100f, 0f), 0f);
+            Set(look, "mouseSensitivity", 0.1f);
             var stationary = camera.transform.localRotation;
-            yield return MouseFrame(mouse.position.ReadValue() + Vector2.up * 10f, Vector2.up * 10f, true);
+            yield return MouseFrame(mouse.position.ReadValue() + Vector2.up * 10f, Vector2.up * 10f, false);
             AssertAngle(camera.transform.localRotation, stationary);
             AssertHorizontalPose(position, angles, fieldOfView);
 
-            Set(look, "rotationSpeedDegreesPerSecond", 500f);
-            yield return DragFor(Vector2.right, 0.3f);
+            Set(look, "mouseSensitivity", 100f);
+            Set(look, "mouseDeadZonePixels", 2f);
+            yield return MoveMouseFor(Vector2.left * 10f, 0.1f);
             Assert.That(Property<float>(look, "CurrentLookAmount"), Is.EqualTo(-1f));
-            yield return DragFor(Vector2.left, 0.4f);
+            yield return MoveMouseFor(Vector2.right * 10f, 0.1f);
             Assert.That(Property<float>(look, "CurrentLookAmount"), Is.EqualTo(1f));
             AssertHorizontalPose(position, angles, fieldOfView);
             var rightLimit = camera.transform.localRotation;
-            yield return MouseFrame(roomPoint, Vector2.left * 20f, false);
+            yield return MouseFrame(roomPoint, Vector2.zero, false);
             AssertAngle(camera.transform.localRotation, rightLimit);
         }
 
         [UnityTest]
-        public IEnumerator MouseDrag_StartsOnlyWhileMiniGameIsHidden()
+        public IEnumerator LockedMouse_ReleasesWhenShown_UnfocusedOrDisabled_AndIgnoresCaptureFrame()
         {
             var original = camera.transform.localRotation;
             var roomPoint = new Vector2(Screen.width * 0.65f, Screen.height * 0.55f);
-            yield return MouseFrame(roomPoint, Vector2.right, true);
+            yield return MouseFrame(roomPoint, Vector2.right * 10f, false);
             AssertAngle(camera.transform.localRotation, original);
-            yield return Keys(Key.LeftShift);
-            yield return MouseFrame(roomPoint, Vector2.right, true);
+            Assert.That(Cursor.lockState, Is.EqualTo(CursorLockMode.None));
+            Assert.That(Cursor.visible, Is.True);
+            // 숨김 시작 프레임의 마우스 델타는 중앙 고정에 따른 화면 튐을 막기 위해 버립니다.
+            InputSystem.QueueStateEvent(keyboard, new KeyboardState(Key.LeftShift));
+            yield return MouseFrame(roomPoint, Vector2.right * 100f, false);
             AssertAngle(camera.transform.localRotation, original);
-            yield return MouseFrame(roomPoint, Vector2.zero, false);
-
-            // 숨긴 뒤 방에서 새로 시작한 드래그만 받고, 미니게임을 다시 보이면 마지막 시선을 유지합니다.
-            yield return MouseFrame(roomPoint, Vector2.right, true);
-            Assert.That(Property<float>(look, "CurrentLookAmount"), Is.LessThan(0f));
+            yield return MouseFrame(roomPoint, Vector2.right * 10f, false);
+            Assert.That(Property<float>(look, "CurrentLookAmount"), Is.GreaterThan(0f));
             var last = camera.transform.localRotation;
-            yield return Keys();
-            yield return MouseFrame(roomPoint, Vector2.left, true);
+
+            CallPrivate(look, "OnApplicationFocus", false);
+            Assert.That(Cursor.lockState, Is.EqualTo(CursorLockMode.None));
+            Assert.That(Cursor.visible, Is.True);
+            yield return MouseFrame(roomPoint, Vector2.left, false);
             AssertAngle(camera.transform.localRotation, last);
+            // 포커스 복귀와 입력을 같은 프레임에 전달해 중앙 고정 첫 프레임의 델타만 검사합니다.
+            CallPrivate(look, "OnApplicationFocus", true);
+            QueueMouse(roomPoint, Vector2.left * 100f, false);
+            yield return null;
+            yield return null;
+            AssertAngle(camera.transform.localRotation, last);
+            Assert.That(Cursor.lockState, Is.EqualTo(CursorLockMode.Locked));
+            look.enabled = false;
+            Assert.That(Cursor.lockState, Is.EqualTo(CursorLockMode.None));
+            Assert.That(Cursor.visible, Is.True);
+            look.enabled = true;
+            yield return null;
+            yield return Keys();
+            yield return MouseFrame(roomPoint, Vector2.left, false);
+            AssertAngle(camera.transform.localRotation, last);
+            Assert.That(Cursor.lockState, Is.EqualTo(CursorLockMode.None));
+            Assert.That(Cursor.visible, Is.True);
         }
 
         [UnityTest]
@@ -345,6 +392,8 @@ namespace GE.MiniGames.PlayModeTests
             yield return Keys(Key.LeftShift, Key.RightArrow);
             Assert.That(Property<bool>(look, "CanLook"), Is.False);
             AssertAngle(camera.transform.localRotation, last);
+            Assert.That(Cursor.lockState, Is.EqualTo(CursorLockMode.None));
+            Assert.That(Cursor.visible, Is.True);
             yield return Keys();
             Call(manager, "RestartMainGame");
             var oldManager = manager;
@@ -405,23 +454,22 @@ namespace GE.MiniGames.PlayModeTests
         }
 
         // 마우스 델타는 입력 프레임마다 초기화됩니다. LateUpdate가 한 번 처리한 각도를 읽습니다.
-        private IEnumerator AssertMouseTurn(Vector2 delta, float degreesPerSecond)
+        private IEnumerator AssertMouseTurn(Vector2 delta, float expectedDegrees)
         {
             float startYaw = camera.transform.localEulerAngles.y;
-            QueueMouse(mouse.position.ReadValue() + delta, delta, true);
+            QueueMouse(mouse.position.ReadValue() + delta, delta, false);
             yield return null;
-            float frameSeconds = Time.deltaTime;
             yield return null;
             float actual = Mathf.DeltaAngle(startYaw, camera.transform.localEulerAngles.y);
-            Assert.That(actual, Is.EqualTo(degreesPerSecond * frameSeconds).Within(0.05f));
+            Assert.That(actual, Is.EqualTo(expectedDegrees).Within(0.01f));
         }
 
-        private IEnumerator DragFor(Vector2 delta, float seconds)
+        private IEnumerator MoveMouseFor(Vector2 delta, float seconds)
         {
             float deadline = Time.time + seconds;
             do
             {
-                QueueMouse(mouse.position.ReadValue() + delta, delta, true);
+                QueueMouse(mouse.position.ReadValue() + delta, delta, false);
                 yield return null;
             }
             while (Time.time < deadline);
@@ -451,7 +499,7 @@ namespace GE.MiniGames.PlayModeTests
         private static T Property<T>(object target, string name) => (T)target.GetType().GetProperty(name).GetValue(target);
         private static void Set(object target, string name, object value) => target.GetType().GetField(name, BindingFlags.NonPublic | BindingFlags.Instance).SetValue(target, value);
         private static object Call(object target, string name, params object[] arguments) => target.GetType().GetMethod(name).Invoke(target, arguments);
-        private static void CallPrivate(object target, string name) => target.GetType().GetMethod(name, BindingFlags.NonPublic | BindingFlags.Instance).Invoke(target, null);
+        private static void CallPrivate(object target, string name, params object[] arguments) => target.GetType().GetMethod(name, BindingFlags.NonPublic | BindingFlags.Instance).Invoke(target, arguments);
         private static IEnumerator WaitFor(Func<bool> condition)
         {
             float deadline = Time.realtimeSinceStartup + 20f;

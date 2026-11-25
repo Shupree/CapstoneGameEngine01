@@ -6475,27 +6475,27 @@ PrefabInstance:
       objectReference: {fileID: 1381342806}
     - target: {fileID: 5035859527040692515, guid: 7523d2d0333255740899b163abcef82d, type: 3}
       propertyPath: m_LocalScale.x
-      value: 3.6405468
+      value: 3.77673
       objectReference: {fileID: 0}
     - target: {fileID: 5035859527040692515, guid: 7523d2d0333255740899b163abcef82d, type: 3}
       propertyPath: m_LocalScale.y
-      value: 3.6405468
+      value: 3.77673
       objectReference: {fileID: 0}
     - target: {fileID: 5035859527040692515, guid: 7523d2d0333255740899b163abcef82d, type: 3}
       propertyPath: m_LocalScale.z
-      value: 3.6405468
+      value: 3.77673
       objectReference: {fileID: 0}
     - target: {fileID: 5035859527040692515, guid: 7523d2d0333255740899b163abcef82d, type: 3}
       propertyPath: m_LocalPosition.x
-      value: -0.00000037973862
+      value: -0.0000014069416
       objectReference: {fileID: 0}
     - target: {fileID: 5035859527040692515, guid: 7523d2d0333255740899b163abcef82d, type: 3}
       propertyPath: m_LocalPosition.y
-      value: -0.0072765923
+      value: -0.0075487904
       objectReference: {fileID: 0}
     - target: {fileID: 5035859527040692515, guid: 7523d2d0333255740899b163abcef82d, type: 3}
       propertyPath: m_LocalPosition.z
-      value: 0.4156744
+      value: 0.41700098
       objectReference: {fileID: 0}
     - target: {fileID: 5035859527040692515, guid: 7523d2d0333255740899b163abcef82d, type: 3}
       propertyPath: m_LocalRotation.w
@@ -8059,6 +8059,8 @@ MonoBehaviour:
   leftYawOffset: -50.17013
   rightYawOffset: 30.519867
   rotationSpeedDegreesPerSecond: 66.89351
+  mouseSensitivity: 0.04
+  mouseDeadZonePixels: 4
 --- !u!114 &2019471565
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -8915,6 +8917,7 @@ MonoBehaviour:
   maxIntensity: 2
   minBrightness: 0.35
   hiddenIntensityMultiplier: 0
+  snapOffWhenHidden: 1
   followScreenColor: 1
   colorSaturation: 0.6
   fallbackColor: {r: 0.65, g: 0.8, b: 1, a: 1}
