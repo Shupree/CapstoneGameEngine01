@@ -207,6 +207,7 @@ MainGame
 - 새 미니게임 카메라가 `Camera.main` 선택을 방해하지 않도록 태그를 확인한다. 카메라·Canvas·조명·오디오 등 Additive 씬 간 간섭을 함께 확인한다.
 - `Base/Main Camera`의 시선은 `MainGameCameraLookController`가 담당한다. Y축 회전 한계는 `Left Yaw Offset`(음수, 책상)과 `Right Yaw Offset`(양수, 창문)이다. 방향키 각속도는 약 66.89도/초다. 마우스는 `Mouse Sensitivity`(기본 0.1도/픽셀)와 `Mouse Dead Zone Pixels`(기본 2)를 Inspector에서 조절하며, 데드존을 넘은 이동량에 비례해 회전한다. 화면 재표시·미니게임 교체는 마지막 시선을 유지하고 전체 Retry에서 최초 구도로 돌아온다.
 - Shift로 미니게임을 숨기면 `CursorLockMode.Locked`로 커서를 중앙에 숨겨 고정한다. 상대 마우스 델타 방향으로 회전하며 고정 직후 프레임의 델타는 버린다. 화면 복원·게임오버·목표 달성·포커스 상실·카메라 비활성화 때 커서를 해제한다. 개발자 패널은 게임기를 든 상태에서 먼저 펼치며, 펼친 동안 커서를 풀어 버튼을 조작하게 한다.
+- 방 소품의 단색 placeholder(천장 URP 기본 Lit, 침대 커버·매트리스·베개, 의자, 키보드·마우스·모니터 테두리, 천장등, 벽 바깥면)는 `Assets/_Art/Materials/Room/`의 머티리얼로 씬 렌더러에 직접 지정했다(`Tools > Art > Build And Apply Room Detail Materials`). FBX 임포터 리맵으로 바꾸지 않는다. 다른 오브젝트가 다른 FBX의 내장 머티리얼을 직접 참조하고 있어 리맵하면 그 참조가 누락(분홍)된다. 모니터 화면 슬롯(1번, 컴퓨터 등장 이벤트가 교체), 유리, 문·옷장 손잡이는 그대로 둔다.
 - 창밖 풍경은 `Map/NightView`의 Unlit 배경판(그림자 끔)이다. 카메라나 창의 위치를 옮기면 `Tools > Art > Build Night Window Views (Active Scene)`를 다시 실행한다. 조절 방법은 [셰이더 가이드 9장](Assets/Rendering/RetroScreen/SHADER_GUIDE.md)을 따른다.
 - 씬 구성 도구를 실행하기 전에 기존 씬의 저장 상태를 확인한다. 기존 씬을 파괴하고 다시 만들어 UI 문제를 해결하지 않는다.
 
