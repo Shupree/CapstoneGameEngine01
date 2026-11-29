@@ -13,7 +13,7 @@ namespace GE.MiniGames.PlayModeTests
     [Category("MainGameEventIntegration")]
     public sealed class MainGameFootstepsEventTests
     {
-        private MonoBehaviour manager, director, footsteps, visit, rush, windowEvent, closetEvent, computerEvent, actor, door;
+        private MonoBehaviour manager, director, footsteps, visit, rush, windowEvent, closetEvent, computerEvent, closetScare, computerScare, actor, door;
         private AudioSource source;
         private Transform model;
         private Vector3 originalPosition;
@@ -37,6 +37,8 @@ namespace GE.MiniGames.PlayModeTests
             windowEvent = Find("MotherWindowPeekEvent");
             closetEvent = Find("MotherClosetVisitEvent");
             computerEvent = Find("MotherComputerVisitEvent");
+            closetScare = Find("MotherClosetScareEvent");
+            computerScare = Find("MotherComputerScareEvent");
             actor = Find("MotherActorController");
             door = Find("DoorController");
             Assert.That(footsteps, Is.Not.Null);
@@ -74,11 +76,11 @@ namespace GE.MiniGames.PlayModeTests
         }
 
         [UnityTest]
-        public IEnumerator WeightedSelection_ReservesTenPercentForComputer_AndHandlesZeroDisabledAndBoundaries()
+        public IEnumerator WeightedSelection_ReservesSevenPercentForEachSafeScare_AndHandlesZeroDisabledAndBoundaries()
         {
             var entries = MainGameTestEvents.Entries(director);
-            var events = new[] { visit, rush, windowEvent, closetEvent, computerEvent, footsteps };
-            int[] weights = { 38, 7, 10, 10, 10, 25 };
+            var events = new[] { visit, rush, windowEvent, closetEvent, computerEvent, footsteps, closetScare, computerScare };
+            int[] weights = { 38, 7, 10, 10, 10, 11, 7, 7 };
             int[] counts = new int[events.Length];
             Assert.That(entries.Count, Is.EqualTo(events.Length));
             for (int i = 0; i < events.Length; i++)
@@ -100,21 +102,21 @@ namespace GE.MiniGames.PlayModeTests
                 Assert.That(counts[i], Is.EqualTo(weights[i] * 100));
                 cumulative += weights[i];
                 if (i + 1 == events.Length) break;
-                // 컴퓨터 등장 추가 이후의 모든 누적 경계 양쪽을 확인합니다.
+                // 빈 옷장과 컴퓨터·의자 연출을 포함한 모든 누적 경계 양쪽을 확인합니다.
                 Assert.That(Select(cumulative / 100f - 0.000001f), Is.SameAs(events[i]));
                 Assert.That(Select(cumulative / 100f + 0.000001f), Is.SameAs(events[i + 1]));
             }
             Assert.That(Select(0.75f), Is.SameAs(footsteps));
-            Assert.That(Select(1f), Is.SameAs(footsteps));
+            Assert.That(Select(1f), Is.SameAs(computerScare));
             MainGameTestEvents.SetWeight(entries[0], 2);
             for (int i = 1; i < events.Length - 1; i++) MainGameTestEvents.SetWeight(entries[i], 0);
             MainGameTestEvents.SetWeight(entries[events.Length - 1], 6);
             Assert.That(Select(0.249f), Is.SameAs(visit));
-            Assert.That(Select(0.25f), Is.SameAs(footsteps), "가중치 합이 100이 아니어도 비율로 선택합니다.");
+            Assert.That(Select(0.25f), Is.SameAs(computerScare), "가중치 합이 100이 아니어도 비율로 선택합니다.");
             MainGameTestEvents.SetWeight(entries[0], 0);
-            Assert.That(Select(0f), Is.SameAs(footsteps));
+            Assert.That(Select(0f), Is.SameAs(computerScare));
             MainGameTestEvents.SetWeight(entries[0], weights[0]);
-            footsteps.enabled = false;
+            computerScare.enabled = false;
             Assert.That(Select(1f), Is.SameAs(visit));
             MainGameTestEvents.SetWeight(entries[0], 0);
             Assert.That(Select(0f), Is.Null);

@@ -10,6 +10,8 @@
 - `MotherDoorRushEvent`: 같은 문 방문 경고 뒤 문 앞에서 뜸을 들이고, 빠르게 왕복하며 짧게 관찰하는 별도 이벤트다.
 - `MotherWindowPeekEvent`: 노크 두 번, 무음 창문 개폐, 수평으로 들이미는 상체·얼굴과 발각 구간을 관리한다.
 - `MotherClosetVisitEvent`: 옷장 소리 세 번, 두 문짝 개폐, 침대 앞 돌진과 방문 퇴장을 관리한다.
+- `MotherClosetScareEvent`: 옷장 소리 네 번과 빈 옷장 개폐만 제어하며, 엄마를 표시하거나 발각시키지 않는다.
+- `MotherComputerScareEvent`: 기존 컴퓨터 경고 뒤 의자를 목표 위치로 부드럽게 왕복시킨다. 엄마를 표시하거나 발각시키지 않는다.
 - `MotherFootstepsOnlyEvent`: 같은 발걸음을 끝까지 재생 → 1초 대기 → 같은 발걸음을 다시 끝까지 재생한다. 엄마와 문을 제어하지 않고 발각 판정은 항상 꺼져 있다.
 - `MotherActorController`: 모델의 이동·회전과 Animator의 `Speed`를 제어한다. 일반 방문은 기존 Run을 0.45배로, 돌진은 이벤트가 전달한 속도로 재생한다. 관찰·취소 뒤 Idle은 1배로 복원하며 Root Motion은 사용하지 않는다.
 - `DoorController`: 기존 문 회전 API를 재사용한다.
@@ -57,7 +59,9 @@ MainGame의 `MainGameEvents`를 선택하고 `MainGameEventDirector → 이벤�
 | MotherWindowPeek | 10 | 10% |
 | MotherClosetVisit | 10 | 10% |
 | MotherComputerVisit | 10 | 10% |
-| MotherFootstepsOnly | 25 | 25% |
+| MotherFootstepsOnly | 11 | 11% |
+| MotherClosetScare | 7 | 7% |
+| MotherComputerScare | 7 | 7% |
 
 - 가중치 합이 100이 아니어도 유효 항목의 비율로 계산한다. 변경은 다음 추첨부터 적용한다.
 - 가중치 0, 비활성, 필수 참조가 없는 이벤트는 선택에서 제외한다. 확률은 남은 유효 항목의 합을 기준으로 계산한다.
@@ -87,11 +91,36 @@ Inspector의 `돌진 전 대기 시간 (초)`와 `관찰 시간 (초)`는 각각
 
 `Map/Wardrobe`의 `ClosetDoors`에서 문짝의 열림 각도와 개폐 시간을 조절한다. `MainGameEvents/ClosetVisitWaypoints`의 `InsideCloset`은 등장 지점이고 `ClosetThreshold`는 옷장에서 방으로 나오는 지점이다. 개발자 도구의 `옷장 등장 즉시 실행`으로 재현할 수 있다.
 
+## 빈 옷장 공포 연출
+
+`MainGameEvents/MotherClosetScare`는 기존 `ClosetDoors` 문짝을 공유하고, 같은 옷장 위치에 별도의 3D AudioSource를 사용한다. 엄마 모델이나 UI Image는 추가하지 않는다. 게임기가 표시되어 있어도 `IsDetectionActive`는 항상 false다.
+
+```text
+Closet_Sound 75% 음량으로 끝까지 재생
+→ Quiet Sound Interval 대기 → 같은 소리를 75% 음량으로 끝까지 재생
+→ Before Open Delay 대기 → 원래 음량의 소리와 함께 빈 옷장 열기
+→ 완전히 열린 뒤 Open Hold Seconds 대기 → 자연스럽게 닫기
+→ 완전히 닫힌 뒤 After Close Delay 대기 → 원래 음량으로 마지막 소리 재생
+→ 소리 재생 완료 후 이벤트 종료와 다음 이벤트 대기 예약
+```
+
+위 컴포넌트의 네 시간 값은 모두 Inspector로 조절한다. 처음 연결할 때 `Quiet Sound Interval`과 `Before Open Delay`는 기존 옷장 이벤트의 현재 값(0.5초·1초)을 복사하고 이후에는 독립적으로 조절한다. `Open Hold Seconds` 기본값은 1초, `After Close Delay`는 0.5초다. 문 개폐 속도는 기존 `ClosetDoors` 설정을 공유한다. 개발자 도구의 `빈 옷장 즉시 실행` 버튼으로 재현하며, 취소하면 소리를 멈추고 음량을 복원하며 공용 옷장을 즉시 닫는다.
+
 ## 컴퓨터 등장
 
 `MainGameEvents/MotherComputerVisit`에서 `Noise Seconds`(1.5초) 동안 모니터 위치의 3D AudioSource로 `Computer_Noise`를 재생하고, 모니터의 화면 재질 슬롯만 회색으로 바꾼다. `M_ComputerWarningGray`는 MainGame의 RetroScreen 색조를 통과한 최종 화면 기준으로 보정한다. 경고가 끝나면 소리와 화면을 복원하고 엄마가 작은 크기(`Start Scale`)에서 공용 모델의 원래 크기까지 자라면서 책상 끝으로 기어 나온다. `Crawl Seconds`와 `Stand Seconds`로 기어 나오는 시간과 책상 앞 바닥에서 일어서는 시간을 조절한다. 침대 앞에서는 `Watch Seconds`(1초) 동안 관찰한 뒤 `Door_7`을 열어 나간다.
 
 `MainGameEvents/ComputerVisitWaypoints`의 `MonitorOpening`, `DeskEdge`, `StandInFrontOfDesk`가 각각 등장, 기어 나오는 도착점, 바닥에 서는 위치와 회전을 결정한다. 침대 앞 위치는 다른 방문과 같은 `DoorVisitWaypoints/Bedside`를 사용한다. 발각 구간은 모델이 모니터에서 보이기 시작하는 순간부터 방문이 완전히 닫힐 때까지다. 취소 시 소리·모니터 화면·공용 배우의 크기와 관절·방문을 정리한다. 개발자 도구의 `컴퓨터 등장 즉시 실행`으로 재현할 수 있다.
+
+## 컴퓨터 경고와 의자 이동 연출
+
+`MainGameEvents/MotherComputerScare`는 기존 컴퓨터 등장 이벤트와 같은 모니터 Renderer·화면 슬롯·경고 재질·`Computer_Noise` 클립을 사용한다. 같은 모니터 위치에 별도 AudioSource를 두며 엄마와 방문은 제어하지 않는다. 게임기가 표시되어 있어도 발각 판정은 항상 false다.
+
+`Noise Seconds`(기본 1.5초) 동안 모니터를 경고 화면으로 바꾸고 소리를 재생한다. 긴 시간으로 설정하면 소리를 반복해 지정 시간까지 유지한다. 화면과 소리가 원래 상태로 돌아오는 순간 `Map/Office Chair` 전체가 이동하기 시작한다. `Move Out Seconds`(0.35초)에 걸쳐 목표 지점에 도착하고, `Chair Hold Seconds`(0.5초)를 기다린 뒤 `Return Seconds`(0.35초)에 걸쳐 원위치로 돌아온다. 네 시간은 모두 Inspector에서 조절한다.
+
+이동 목표는 `MainGameEvents/ComputerScareWaypoints/ChairMovedPosition`이다. Scene 뷰에서 이 빈 오브젝트를 옮기거나 Transform의 Position을 변경하면 의자가 이동할 위치와 거리를 조절할 수 있다. 초기 목표는 모니터에서 방 안쪽으로 0.4m 떨어진 위치다. 의자의 회전·크기는 바꾸지 않으며, 복귀 위치는 매 실행 직전의 의자 위치다.
+
+개발자 도구의 `컴퓨터 연출 즉시 실행`으로 재현한다. 취소·게임 종료·씬 종료는 모니터 재질, 오디오 설정과 의자 위치를 즉시 복원하며, 정상 종료 시 의자 복귀가 끝나야 다음 이벤트 대기를 예약한다.
 
 ## 발소리만 들리는 연출
 
