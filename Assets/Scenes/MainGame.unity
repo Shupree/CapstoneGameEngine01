@@ -5356,6 +5356,8 @@ MonoBehaviour:
   - eventBehaviour: {fileID: 1446632202}
     weight: 25
   intervalSeconds: {x: 30, y: 120}
+  minimumDelayReduction: 1
+  maximumDelayReduction: 2
   state: 0
   secondsUntilNextEvent: 0
 --- !u!4 &1192064859

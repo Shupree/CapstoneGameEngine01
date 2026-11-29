@@ -34,8 +34,16 @@ public sealed class MainGameEventDirector : MonoBehaviour
     [SerializeField, InspectorName("이벤트별 선택 가중치")]
     private List<EventEntry> eventEntries = new List<EventEntry>();
     [Header("Next Event Delay (Seconds)")]
-    [Tooltip("이벤트가 완전히 종료된 뒤 다음 이벤트까지의 대기 시간입니다. X=최소, Y=최대이며 같으면 고정 시간입니다. 변경값은 다음 대기 예약부터 적용됩니다.")]
+    [Tooltip("이벤트가 완전히 종료된 뒤 다음 이벤트까지의 기본 대기 범위입니다. X=최소, Y=최대입니다. 아래의 2개 클리어당 감소량을 적용하며, 변경값은 다음 대기 예약부터 반영됩니다.")]
     [SerializeField] private Vector2 intervalSeconds = new Vector2(30f, 120f);
+    [Header("미니게임 2개 클리어당 감소량 (초)")]
+    // 최소/최대 감소량을 독립적으로 조절합니다. 0으로 설정한 쪽은 클리어 수에 따른 단축을 적용하지 않습니다.
+    [Tooltip("미니게임 2개를 클리어할 때마다 기본 최소 대기 시간에서 줄일 시간입니다. 다음 대기 예약부터 적용됩니다.")]
+    [SerializeField, Min(0f)]
+    private float minimumDelayReduction = 0.5f;
+    [Tooltip("미니게임 2개를 클리어할 때마다 기본 최대 대기 시간에서 줄일 시간입니다. 다음 대기 예약부터 적용됩니다.")]
+    [SerializeField, Min(0f)]
+    private float maximumDelayReduction = 1f;
     [Header("Runtime State (Read for debugging)")]
     [SerializeField] private DirectorState state;
     [SerializeField] private float secondsUntilNextEvent;
@@ -186,19 +194,25 @@ public sealed class MainGameEventDirector : MonoBehaviour
             miniGameManager.TriggerGameOver(EGameOverReason.CaughtByMother);
     }
 
+    // 이벤트 완료 뒤 MiniGameManager의 누적 클리어 수로 난이도를 계산합니다. 기본 범위를 직접 줄이지 않아 중복 예약이나 재시작 때 감소량이 누적되지 않습니다.
     private void ScheduleNextEvent()
     {
-        float min = Mathf.Max(0f, intervalSeconds.x);
-        secondsUntilNextEvent = Random.Range(min, Mathf.Max(min, intervalSeconds.y));
+        int clearedPairs = miniGameManager != null ? Mathf.Max(0, miniGameManager.CurrentClearedCount) / 2 : 0;
+        float min = Mathf.Max(0f, intervalSeconds.x - clearedPairs * Mathf.Max(0f, minimumDelayReduction));
+        // 짧은 기본 대기 범위에서도 음수와 최소/최대 역전을 방지합니다. 이미 진행 중인 대기는 재추첨하지 않습니다.
+        float max = Mathf.Max(min, intervalSeconds.y - clearedPairs * Mathf.Max(0f, maximumDelayReduction));
+        secondsUntilNextEvent = Random.Range(min, max);
         state = DirectorState.Waiting;
     }
 
-    // Inspector의 역전된 범위를 보정합니다. 이미 진행 중인 대기 시간은 즉시 실행 버튼으로 건너뛸 수 있습니다.
+    // Inspector의 역전된 범위와 음수 감소량을 보정합니다. 감소량의 최소/최대 항목은 서로 독립적인 설정입니다.
     private void OnValidate()
     {
         UpgradeLegacyEvents();
         intervalSeconds.x = Mathf.Max(0f, intervalSeconds.x);
         intervalSeconds.y = Mathf.Max(intervalSeconds.x, intervalSeconds.y);
+        minimumDelayReduction = Mathf.Max(0f, minimumDelayReduction);
+        maximumDelayReduction = Mathf.Max(0f, maximumDelayReduction);
     }
 
     private void HandleGameOver(EGameOverReason reason) => StopEvents();
