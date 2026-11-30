@@ -9,6 +9,7 @@
 - `MotherDoorVisitEvent`: 발걸음 재생, 문과 엄마의 방문 순서, 발각 구간을 관리한다.
 - `MotherDoorRushEvent`: 같은 문 방문 경고 뒤 문 앞에서 뜸을 들이고, 빠르게 왕복하며 짧게 관찰하는 별도 이벤트다.
 - `MotherWindowPeekEvent`: 노크 두 번, 무음 창문 개폐, 수평으로 들이미는 상체·얼굴과 발각 구간을 관리한다.
+- `MotherWindowScareEvent`: 같은 노크와 간격으로 빈 창문을 열고, 완전 개방 뒤 1초 유지 후 닫는다. 엄마 등장과 발각은 없다.
 - `MotherClosetVisitEvent`: 옷장 소리 세 번, 두 문짝 개폐, 침대 앞 돌진과 방문 퇴장을 관리한다.
 - `MotherClosetScareEvent`: 옷장 소리 네 번과 빈 옷장 개폐만 제어하며, 엄마를 표시하거나 발각시키지 않는다.
 - `MotherComputerScareEvent`: 기존 컴퓨터 경고 뒤 의자를 목표 위치로 부드럽게 왕복시킨다. 엄마를 표시하거나 발각시키지 않는다.
@@ -59,9 +60,12 @@ MainGame의 `MainGameEvents`를 선택하고 `MainGameEventDirector → 이벤�
 | MotherWindowPeek | 10 | 10% |
 | MotherClosetVisit | 10 | 10% |
 | MotherComputerVisit | 10 | 10% |
-| MotherFootstepsOnly | 11 | 11% |
+| MotherFootstepsOnly | 8 | 8% |
 | MotherClosetScare | 7 | 7% |
-| MotherComputerScare | 7 | 7% |
+| MotherComputerScare | 5 | 5% |
+| MotherWindowScare | 5 | 5% |
+
+엄마가 등장하는 앞의 다섯 이벤트 합계는 75%다. 안전한 연출의 나머지 25%는 발소리 8%, 빈 옷장 7%, 빈 창문 5%, 컴퓨터·의자 5%로 배분한다.
 
 - 가중치 합이 100이 아니어도 유효 항목의 비율로 계산한다. 변경은 다음 추첨부터 적용한다.
 - 가중치 0, 비활성, 필수 참조가 없는 이벤트는 선택에서 제외한다. 확률은 남은 유효 항목의 합을 기준으로 계산한다.
@@ -154,6 +158,12 @@ Knock_Window 재생 종료
 발각은 **엄마가 표시되기 시작하는 Entering부터 창문이 완전히 닫힐 때까지**다. 경고·노크·여는 동안은 안전하고, 엄마가 사라진 뒤 닫히는 동안은 위험하다. 카메라 방향과 관계없이 기존 Shift 숨김으로 판정하며 공통 `CaughtByMother` 및 `Retry?`를 사용한다.
 
 이 이벤트는 0.864초의 `Knock_Window`만 두 번 재생한다. `Open_Window`는 열기·닫기 어느 구간에서도 재생하거나 길이를 참조하지 않는다. 원본 오디오 파일은 프로젝트에 보존했다. 모든 시간은 MainGame 시간에 따르며 Tab 정지는 영향을 주지 않는다. 취소·게임오버·목표 달성 시 소리와 엄마를 숨기고 창문을 즉시 닫는다.
+
+## 빈 창문 공포 연출
+
+`MainGameEvents/MotherWindowScare`는 기존 창문 이벤트의 `Knock_Window`와 동일한 위치·음량·피치의 별도 AudioSource를 사용한다. 노크가 끝난 뒤 `After First Knock Delay`를 기다려 두 번째 노크를 재생하고, 종료 후 `After Second Knock Delay` 뒤 창문을 연다. 두 간격과 `Window Open Seconds`, `Window Close Seconds`는 처음 연결할 때 기존 창문 이벤트의 현재 설정을 복사하며 이후 별도로 조절할 수 있다.
+
+공용 `WindowController`로 창문을 완전히 연 뒤 `Open Hold Seconds`(기본 1초)를 유지하고 무음으로 닫는다. 개폐 효과음과 엄마 모델을 사용하지 않으며 `IsDetectionActive`는 항상 false다. 완전히 닫힌 뒤 다음 이벤트 대기를 예약한다. 개발자 도구의 `빈 창문 즉시 실행`으로 재현하고, 취소하면 남은 노크·대기를 중단하고 음향 설정과 창문을 복원한다.
 
 ## 엄마의 공통 어두운 외형
 
@@ -262,4 +272,4 @@ Inspector에서 다음 항목을 조절한다.
 
 PlayMode `MainGameCameraLookTests`는 방향키와 중앙 고정 마우스의 방향·회전 한계, Inspector 감도·데드존의 즉시 반영, 커서 수명, 수평 회전과 FOV, Tab 정지와 메인 시간, 미니게임 교체 및 전체 재시작을 검증한다. `MainGameDeveloperToolsTests`는 패널을 펼쳤을 때 커서가 풀리고 마우스 입력이 UI에 전달되는지도 검증한다.
 
-PlayMode의 `MainGameEventIntegration` 카테고리는 38:7:10:10:10:25 가중치 경계, 문 방문과 돌진, 창문 개폐, 옷장과 컴퓨터의 등장·방문 퇴장, 발각과 취소, 공통 외형, 개발자 버튼을 검증한다. `MiniGamePauseIntegrationTests`는 입력·숨김 조합을 검증한다. 목표 18회 달성 시 이벤트는 중단되지만 엔딩 화면은 별도 구현 영역이다.
+PlayMode의 `MainGameEventIntegration` 카테고리는 38:7:10:10:10:8:7:5:5 가중치 경계(엄마 등장 75%, 안전 연출 25%), 문 방문과 돌진, 창문 개폐, 옷장과 컴퓨터의 등장·방문 퇴장, 안전한 빈 옷장·빈 창문·의자 연출, 발각과 취소, 공통 외형, 개발자 버튼을 검증한다. `MiniGamePauseIntegrationTests`는 입력·숨김 조합을 검증한다. 목표 18회 달성 시 이벤트는 중단되지만 엔딩 화면은 별도 구현 영역이다.

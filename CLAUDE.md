@@ -78,6 +78,7 @@ Lobby
 | `Assets/Scripts/MainGame/MotherDoorVisitEvent.cs` | 발걸음 → 문 열기 → 침대 관찰 → 퇴장 → 문 닫기의 순서와 발각 시간. |
 | `Assets/Scripts/MainGame/MotherDoorRushEvent.cs` | 같은 문 방문 경고 → 완전 개방 뒤 뜸 → 빠른 왕복·짧은 관찰. 별도 가중치 항목이며 공용 배우·문·경로를 사용한다. |
 | `Assets/Scripts/MainGame/MotherWindowPeekEvent.cs` | 노크 두 번 → 무음 개방 → 수평 상체·얼굴을 방 안으로 들이밀기 → 퇴장 → 무음 닫힘. 표시 시작부터 완전 닫힘까지 발각 구간이다. |
+| `Assets/Scripts/MainGame/MotherWindowScareEvent.cs` | 같은 노크 두 번과 간격 → 무음 개방 → 완전 개방 뒤 1초 유지 → 무음 닫힘. 엄마 참조 없이 항상 무발각이며 간격·유지·개폐 시간을 Inspector에서 조절한다. |
 | `Assets/Scripts/MainGame/MotherClosetVisitEvent.cs`, `ClosetDoors.cs` | 옷장 소리 세 번 → 두 문짝 개방·등장 → 침대 앞 돌진·관찰 → 방문으로 퇴장. `ClosetDoors`는 문짝 한 쌍의 개폐만 담당한다. |
 | `Assets/Scripts/MainGame/MotherClosetScareEvent.cs` | 75% 음량 소리 두 번 → 원래 음량 소리와 빈 옷장 개방 → 완전 개방 뒤 1초 유지 → 완전 폐쇄 뒤 0.5초 → 마지막 소리. 엄마 참조 없이 항상 무발각이며, 네 대기 시간은 Inspector에서 설정한다. |
 | `Assets/Scripts/MainGame/MotherComputerVisitEvent.cs`, `ComputerCrawlPose.cs` | 모니터 잡음·회색 화면 경고 → 작은 크기에서 커지며 모니터에서 기어 나옴 → 침대 관찰 → 방문 퇴장. `ComputerCrawlPose`는 이 이벤트 동안만 공용 Humanoid 관절을 덮어쓰고 종료 시 복원한다. |
@@ -218,8 +219,8 @@ MainGame
 - 개발자 도구는 MainGame의 `DeveloperToolsCanvas`에 미리 배치한다. 일반 빌드에서는 숨긴다. 강제 미니게임 교체 버튼은 현재 MiniGame01~04 네 개만 있으며, 목숨·클리어 수·엄마 이벤트를 보존하고 R 시작 대기로 연다. 이벤트 즉시 실행은 기존 이벤트를 취소한 뒤 무작위 실행한다.
 - `MainGameEvents/PlayerHeartbeat`는 Shift로 게임기를 숨긴 동안 `Heartbeat_Fast`를 반복한다. Audio Source의 Volume을 기준으로 안전 구간에는 56.25%, Director가 보고하는 발각 구간에는 100%로 재생한다.
 - 이벤트 간격과 침대 관찰 시간의 Inspector 설정 위치·개발자 도구 동작은 [MainGame 가이드](Assets/Scripts/MainGame/README.md)를 따른다.
-- 개발자 도구에는 무작위 실행 외에 여덟 이벤트의 지정 실행 버튼이 있다. `eventShortcuts` 목록으로 버튼·이벤트를 연결하고 OnClick에 `RunEventImmediately(MainGameEventBase)`와 대상을 저장한다. Director의 `TryRunEventForDevelopment`는 가중치를 무시하되 등록·활성·참조·게임 종료 상태를 검사하고, 유효한 요청만 기존 이벤트를 취소한 뒤 실행한다. 같은 종류도 재실행하며 확률·진행도는 유지한다. 새 이벤트 버튼에 타입별 분기나 전용 메서드를 추가하지 않는다.
-- 현재 이벤트 가중치는 일반 문 방문 38, 돌진 방문 7, 창문 등장 10, 옷장 등장 10, 컴퓨터 등장 10, 발소리만 11, 빈 옷장 공포 연출 7, 컴퓨터·의자 공포 연출 7이다. Director의 `eventEntries` 목록에서 함께 관리한다. 0/비활성/실행 불가능 항목을 제외한 비율로 선택하며, 기존 `events` 참조 목록은 자동 이전용 숨김 필드로 보존한다. 새 이벤트를 하드코딩 분기로 선택하지 않는다.
+- 개발자 도구에는 무작위 실행 외에 아홉 이벤트의 지정 실행 버튼이 있다. `eventShortcuts` 목록으로 버튼·이벤트를 연결하고 OnClick에 `RunEventImmediately(MainGameEventBase)`와 대상을 저장한다. Director의 `TryRunEventForDevelopment`는 가중치를 무시하되 등록·활성·참조·게임 종료 상태를 검사하고, 유효한 요청만 기존 이벤트를 취소한 뒤 실행한다. 같은 종류도 재실행하며 확률·진행도는 유지한다. 새 이벤트 버튼에 타입별 분기나 전용 메서드를 추가하지 않는다.
+- 현재 이벤트 가중치는 일반 문 방문 38, 돌진 방문 7, 창문 등장 10, 옷장 등장 10, 컴퓨터 등장 10으로 엄마 등장 합계 75다. 안전 연출은 발소리만 8, 빈 옷장 7, 빈 창문 5, 컴퓨터·의자 5로 합계 25다. Director의 `eventEntries` 목록에서 함께 관리한다. 0/비활성/실행 불가능 항목을 제외한 비율로 선택하며, 기존 `events` 참조 목록은 자동 이전용 숨김 필드로 보존한다. 새 이벤트를 하드코딩 분기로 선택하지 않는다.
 - 옷장 등장은 `Closet_Sound`를 75% 음량으로 두 번 재생한 뒤 원래 음량과 함께 두 문짝을 연다. 공용 `DoorVisitWaypoints/Bedside`에서 멈춘 뒤 방문으로 나간다. 발각 구간은 옷장 문틈으로 배우가 보일 때부터 방문이 완전히 닫힐 때까지다.
 - 컴퓨터 등장은 `Computer_Noise`와 모니터 화면 슬롯의 회색 재질로 경고한 뒤 공용 Humanoid의 크기와 관절을 잠시 바꿔 기어 나온다. `ComputerVisitWaypoints`에서 등장·책상 끝·바닥에 서는 자세를 편집한다. 발각은 배우가 보일 때부터 방문이 닫힐 때까지 유지한다. 취소 시 임시 화면 재질과 배우 상태를 복원한다.
 - `MotherDoorRush`의 뜸·관찰 시간은 기본 각 1초이며 Inspector에서 독립적으로 조절한다. 완전 개방 뒤 뜸을 세지만 발각은 기존처럼 문 열기 시작 +1초부터 완전 닫힘까지다. `MotherActorController.FollowPath`의 속도 인자는 이번 이동에만 적용하며 공유 배우의 기본 이동 속도·Run 속도를 덮어쓰지 않는다. 취소·관찰 시 애니메이션 속도를 복원한다.
@@ -253,13 +254,14 @@ Unity Test Runner의 주요 테스트는 다음과 같다.
 | PlayMode `MiniGameLivesIntegrationTests` | 목숨 차감·로컬 재시도·게임오버·전체 재시작·다른 패배 원인 |
 | PlayMode `MainGameMotherEventIntegrationTests` | 실제 소리 종료·문 시작 기준 시간, 침대 관찰·퇴장, 닫힘 중 발각, Tab 상태의 발각, 재시작·목표 달성 시 이벤트 수명 |
 | PlayMode `MainGameDoorRushEventTests` | 기존 문 경고·문 앞 대기·짧은 관찰·왕복 속도, Inspector 시간 적용·일반 방문 속도 보존, 뜸/닫힘 중 발각·Retry·전 단계 취소 |
-| PlayMode `MainGameFootstepsEventTests` | 38:7:10:10:10:11:7:7 가중치 경계·0/비활성 제외·기존 참조 이전, 원본 소리 두 번 재생·1초 대기·무발각·문/엄마 정지·취소 |
+| PlayMode `MainGameFootstepsEventTests` | 38:7:10:10:10:8:7:5:5 가중치 경계·엄마 등장 75%와 안전 연출 25%·0/비활성 제외·기존 참조 이전, 원본 소리 두 번 재생·1초 대기·무발각·문/엄마 정지·취소 |
+| PlayMode `MainGameWindowScareEventTests` | 원본 노크 두 번과 기존 간격·완전 개방 후 1초 유지·무음 닫힘·무발각·모든 단계 취소 후 창문/음향 복원 |
 | PlayMode `MainGameComputerScareEventTests` | 지정 시간까지 잡음 반복·모니터 복원과 의자 이동 연결·목표 Transform과 유지 시간·무발각·정확한 복귀·모든 단계 취소 복원 |
 | PlayMode `MainGameClosetScareEventTests` | 소리 네 번·Inspector 대기 시간·빈 옷장 개폐·게임기를 표시한 상태의 무발각·모든 단계 취소 후 문/음량 복원 |
 | PlayMode `MainGameClosetVisitEventTests` | 세 번의 소리와 음량, 공용 침대 정지 지점, 방문 퇴장, 등장 즉시 발각과 취소 정리 |
 | PlayMode `MainGameComputerVisitEventTests` | 3D 경고음·회색 화면 슬롯, 등장 크기·기어 나오는 관절과 책상 앞 착지, 침대 관찰·방문 닫힘·발각과 전환 정리 |
 | PlayMode `MainGameWindowEventTests` | 원본 노크·무음 개폐·Inspector 시간, 수평 상체의 방 안 진입, 등장부터 닫힘까지 발각·Retry, 경고/닫힘 후 안전, 전 단계 취소·배우 공유·어두운 외형 |
-| PlayMode `MainGameDeveloperToolsTests` | 버튼 연결·Raycaster, 실제 마우스로 메뉴·여덟 이벤트 지정 실행·기존 테스트 UI·Retry·재시작 후 클릭, 0 가중치/같은 이벤트 재실행·잘못된 대상 거부·문/창문/공용 배우 취소 정리, 미니게임 Ready 전환·진행도 보존, 종료 시 차단, Inspector 시간 적용 |
+| PlayMode `MainGameDeveloperToolsTests` | 버튼 연결·Raycaster, 실제 마우스로 메뉴·아홉 이벤트 지정 실행·기존 테스트 UI·Retry·재시작 후 클릭, 0 가중치/같은 이벤트 재실행·잘못된 대상 거부·문/창문/공용 배우 취소 정리, 미니게임 Ready 전환·진행도 보존, 종료 시 차단, Inspector 시간 적용 |
 | PlayMode `MainGameHandheldConsoleTests` | 저장된 MainGame의 게임기 화면이 미니게임 viewport를 덮는지(Near Clip 포함), Shift 직후 게임기가 사라지지 않고 아래로 내려가는 중간 상태, Shift 프레임에 게임기 화면 빛 즉시 꺼짐과 해제 후 다시 켜짐, 올리는 동안 미니게임 화면을 게임기 화면 텍스처로 옮겨 그렸다가 제자리에서 viewport로 복귀(rect 불변), 다 내린 뒤 쉬는 팔로 교체, 해제 즉시 게임기 표시와 다 올린 뒤 정렬, 숨김 중 시선 회전 후 복원 정렬 |
 | PlayMode `MainGameCameraLookTests` | 실제 숨김, 화살표·중앙 고정 마우스 방향과 속도, 커서 수명·포커스 복귀, Shift·발각에 따른 심장 소리, 수평 회전과 제한, 각도 보존·FOV 고정, Tab 정지·메인 시간·미니게임 교체·전체 재시작 |
 
