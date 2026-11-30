@@ -12,7 +12,9 @@ namespace GE.MiniGames.Tomato
         public override string GameId => "MiniGame15";
         public override int Progress => Model?.Catches ?? 0;
         public override int Target => 7;
-        public override string StartInstructions => "A / D로 바구니 이동\n토마토 7개를 받고 돌은 피하세요.\n토마토를 놓치거나 돌을 받으면 실패!\nTAB  일시정지 · 재개";
+        // 실제 모델의 조작·목표·실패 조건을 안내하며, 공통 시작 화면과 씬 전용 View가 이 문구를 사용합니다.
+        public override string StartInstructions =>
+            $"A / D를 눌러 바구니를 좌우로 옮기세요.\n돌을 피해 토마토 {Target}개를 받으면 성공!\n토마토를 놓치거나 돌을 받으면 실패합니다.";
         protected override void OnResetGame() { Model = new TomatoModel(); }
         internal override void OnGameInput(GameButtons pressed)
         {

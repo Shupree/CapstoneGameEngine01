@@ -12,7 +12,9 @@ namespace GE.MiniGames.Merge2048
         public override string GameId => "MiniGame09";
         public override int Progress => Model?.HighestTile ?? 0;
         public override int Target => Merge2048Model.Goal;
-        public override string StartInstructions => "W A S D로 타일을 밀어 같은 숫자를 합치세요.\n128 타일을 만들면 성공!\n더 이상 움직일 수 없으면 실패\nTAB  일시정지 · 재개";
+        // 실제 모델의 조작·목표·실패 조건을 안내하며, 공통 시작 화면과 씬 전용 View가 이 문구를 사용합니다.
+        public override string StartInstructions =>
+            $"W A S D  타일 밀기\n같은 숫자끼리 합쳐 {Target} 타일을 만드세요.\n더 이상 이동하거나 합칠 수 없으면 실패합니다.";
 
         protected override void OnResetGame() { Model = new Merge2048Model(randomSeed < 0 ? (int?)null : randomSeed); }
         internal override void OnGameInput(GameButtons pressed)

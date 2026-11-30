@@ -12,7 +12,9 @@ namespace GE.MiniGames.Gust
         public override string GameId => "MiniGame16";
         public override int Progress => Mathf.FloorToInt((float)(6 - (Model?.TimeLeft ?? 6)));
         public override int Target => 6;
-        public override string StartInstructions => "SPACE를 연타해 강풍 버티기\n누를 때마다 오른쪽으로 이동합니다.\n양쪽 벽을 피해 6초 생존하세요.\nTAB  일시정지 · 재개";
+        // 실제 모델의 조작·목표·실패 조건을 안내하며, 공통 시작 화면과 씬 전용 View가 이 문구를 사용합니다.
+        public override string StartInstructions =>
+            $"바람이 왼쪽으로 밀어냅니다.\nSPACE를 한 번 누를 때마다 오른쪽으로 이동합니다.\n누르는 간격을 조절해 {Target}초 버티세요.\n어느 쪽이든 벽에 닿으면 실패합니다.";
         protected override void OnResetGame() { Model = new GustModel(); }
         internal override void OnGameInput(GameButtons pressed)
         {

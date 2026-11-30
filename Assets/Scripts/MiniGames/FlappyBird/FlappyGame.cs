@@ -11,7 +11,9 @@ namespace GE.MiniGames.FlappyBird
         public override string GameId => "MiniGame02";
         public override int Progress => Model?.Passed ?? 0;
         public override int Target => FlappyRules.Goal;
-        public override string StartInstructions => "Spacebar를 누를 때마다 위로 날아갑니다.\n파이프 15쌍을 통과하세요.\n파이프와 위·아래 경계에 닿으면 실패합니다.";
+        // 실제 모델의 조작·목표·실패 조건을 안내하며, 공통 시작 화면과 씬 전용 View가 이 문구를 사용합니다.
+        public override string StartInstructions =>
+            $"SPACE를 누를 때마다 물고기가 위로 헤엄칩니다.\n해초 사이를 {Target}번 통과하면 성공!\n해초나 화면 위·아래 경계에 닿으면 실패합니다.";
 
         // 표시 계층의 원본 배율로 판정 크기를 확정한 뒤 첫 프레임을 진행합니다.
         protected override void OnResetGame()
@@ -38,8 +40,8 @@ namespace GE.MiniGames.FlappyBird
         protected override void OnGameTick(float deltaTime)
         {
             var result = Model.Step(deltaTime);
-            if (result == FlappyStep.Success) Finish(MiniGameOutcome.Success, "파이프 15쌍을 통과했습니다!");
-            else if (result == FlappyStep.PipeCollision) Finish(MiniGameOutcome.Failure, "파이프에 부딪혔습니다.");
+            if (result == FlappyStep.Success) Finish(MiniGameOutcome.Success, "해초 사이를 15번 통과했습니다!");
+            else if (result == FlappyStep.PipeCollision) Finish(MiniGameOutcome.Failure, "해초에 부딪혔습니다.");
             else if (result == FlappyStep.BoundaryCollision) Finish(MiniGameOutcome.Failure, "화면 경계에 부딪혔습니다.");
             else NotifyChanged();
         }

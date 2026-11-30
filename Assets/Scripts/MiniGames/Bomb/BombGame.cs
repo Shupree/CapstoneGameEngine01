@@ -12,7 +12,9 @@ namespace GE.MiniGames.Bomb
         public override string GameId => "MiniGame07";
         public override int Progress => Model?.CutCount ?? 0;
         public override int Target => BombModel.WireCount;
-        public override string StartInstructions => "4.7초 안에 표시된 색상 순서대로 절단!\nA / D  전선 선택    SPACE  절단\n잘못된 순서 또는 시간 초과 시 실패\nTAB  일시정지 · 재개";
+        // 실제 모델의 조작·목표·실패 조건을 안내하며, 공통 시작 화면과 씬 전용 View가 이 문구를 사용합니다.
+        public override string StartInstructions =>
+            $"A / D  전선 선택    SPACE  절단\n4.7초 안에 전선 {Target}개를 절단하세요.\n화면에 표시된 색상 순서를 따르세요.\n순서가 틀리거나 시간이 끝나면 실패합니다.";
 
         protected override void OnResetGame() { Model = new BombModel(randomSeed < 0 ? (int?)null : randomSeed); }
         internal override void OnGameInput(GameButtons pressed)

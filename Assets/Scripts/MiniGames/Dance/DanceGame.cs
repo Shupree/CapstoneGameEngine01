@@ -12,7 +12,9 @@ namespace GE.MiniGames.Dance
         public override string GameId => "MiniGame08";
         public override int Progress => Model?.CompletedRounds ?? 0;
         public override int Target => DanceModel.Goal;
-        public override string StartInstructions => "W A S D로 표시된 방향을 순서대로 입력!\n10라운드를 완료하면 성공\n틀린 입력 또는 시간 초과 시 실패\nTAB  일시정지 · 재개";
+        // 실제 모델의 조작·목표·실패 조건을 안내하며, 공통 시작 화면과 씬 전용 View가 이 문구를 사용합니다.
+        public override string StartInstructions =>
+            $"W A S D  화살표 방향 입력\n표시된 순서대로 입력해 {Target}라운드를 완료하세요.\n각 라운드의 제한 시간 안에 입력해야 합니다.\n방향을 틀리거나 시간이 끝나면 실패합니다.";
 
         protected override void OnResetGame() { Model = new DanceModel(randomSeed < 0 ? (int?)null : randomSeed); }
         internal override void OnGameInput(GameButtons pressed)

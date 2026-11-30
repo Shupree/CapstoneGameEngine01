@@ -12,7 +12,9 @@ namespace GE.MiniGames.DeadPixel
         public override string GameId => "MiniGame18";
         public override int Progress => Model?.Score ?? 0;
         public override int Target => 15;
-        public override string StartInstructions => "W A S D로 선택 칸 이동 · SPACE로 확인\n색이 다른 한 칸을 찾으세요.\n14초 안에 15번 찾기 · 오답이면 실패\nTAB  일시정지 · 재개";
+        // 실제 모델의 조작·목표·실패 조건을 안내하며, 공통 시작 화면과 씬 전용 View가 이 문구를 사용합니다.
+        public override string StartInstructions =>
+            $"W A S D  선택 이동    SPACE  확인\n3×3 칸 중 더 밝은 한 칸을 찾으세요.\n전체 제한 시간 14초 안에 {Target}번 찾으면 성공!\n오답을 고르거나 시간이 끝나면 실패합니다.";
         protected override void OnResetGame() { Model = new DeadPixelModel(); }
         internal override void OnGameInput(GameButtons pressed)
         {

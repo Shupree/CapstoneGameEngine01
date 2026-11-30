@@ -13,7 +13,9 @@ namespace GE.MiniGames.Invaders
         public override string GameId => "MiniGame06";
         public override int Progress => Model?.Kills ?? 0;
         public override int Target => InvadersRules.Goal;
-        public override string StartInstructions => "적 18기 모두 처치하기\nA / D  좌우 이동    SPACE  발사 (누르면 연사)\n내부 목숨 1개 · 방어선을 지키세요\nTAB  일시정지 · 재개";
+        // 실제 모델의 조작·목표·실패 조건을 안내하며, 공통 시작 화면과 씬 전용 View가 이 문구를 사용합니다.
+        public override string StartInstructions =>
+            $"A / D를 누르고 있으면 좌우로 이동합니다.\nSPACE를 누르고 있으면 연속 발사합니다.\n적 {Target}기를 모두 처치하면 성공!\n격추되거나 적이 방어선에 도달하면 실패합니다.";
 
         protected override void OnResetGame() { Model = new InvadersModel(rules); }
         internal override void OnGameInput(GameButtons pressed)

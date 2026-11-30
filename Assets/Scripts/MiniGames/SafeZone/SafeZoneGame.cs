@@ -12,7 +12,9 @@ namespace GE.MiniGames.SafeZone
         public override string GameId => "MiniGame12";
         public override int Progress => Mathf.FloorToInt((float)(7 - (Model?.TimeLeft ?? 7)));
         public override int Target => 7;
-        public override string StartInstructions => "W A S D로 붉은 영역을 피하세요.\n0.6초 경고 뒤 타격이 발생합니다.\n7초 동안 생존하면 성공!\nTAB  일시정지 · 재개";
+        // 실제 모델의 조작·목표·실패 조건을 안내하며, 공통 시작 화면과 씬 전용 View가 이 문구를 사용합니다.
+        public override string StartInstructions =>
+            $"W A S D를 눌러 이동하세요.\n경고 영역은 0.6초 뒤 공격으로 바뀝니다.\n공격을 피해 {Target}초 생존하면 성공!\n공격 중인 영역에 닿으면 실패합니다.";
         protected override void OnResetGame() { Model = new SafeZoneModel(); }
         internal override void OnGameInput(GameButtons pressed)
         {

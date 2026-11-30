@@ -12,7 +12,9 @@ namespace GE.MiniGames.Fly
         public override string GameId => "MiniGame17";
         public override int Progress => Model?.Hits ?? 0;
         public override int Target => 5;
-        public override string StartInstructions => "W A S D  파리채 이동\nSPACE  휘두르기 · 파리 5마리 잡기\n가까이 오래 머물면 파리가 도망갑니다.\nTAB  일시정지 · 재개";
+        // 실제 모델의 조작·목표·실패 조건을 안내하며, 공통 시작 화면과 씬 전용 View가 이 문구를 사용합니다.
+        public override string StartInstructions =>
+            $"W A S D  파리채 이동    SPACE  휘두르기\n파리 가까이에서 휘둘러 {Target}마리를 잡으세요.\n가까이 오래 머물면 파리가 도망갑니다.\n빗맞혀도 계속 도전할 수 있습니다.";
         protected override void OnResetGame() { Model = new FlyModel(); }
         internal override void OnGameInput(GameButtons pressed)
         {

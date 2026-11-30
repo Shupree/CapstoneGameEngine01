@@ -12,7 +12,9 @@ namespace GE.MiniGames.Rope
         public override string GameId => "MiniGame10";
         public override int Progress => Mathf.FloorToInt((float)(5 - (Model?.TimeLeft ?? 5)));
         public override int Target => 5;
-        public override string StartInstructions => "A / D로 균형을 잡아 5초 버티세요.\n공이 판 밖으로 떨어지거나\n판이 48도 이상 기울면 실패!\nTAB  일시정지 · 재개";
+        // 실제 모델의 조작·목표·실패 조건을 안내하며, 공통 시작 화면과 씬 전용 View가 이 문구를 사용합니다.
+        public override string StartInstructions =>
+            $"A / D를 눌러 판의 균형을 조절하세요.\n공을 판 위에 올린 채 {Target}초 버티면 성공!\n공이 떨어지거나 판이 48도 이상 기울면 실패합니다.";
         protected override void OnResetGame() { Model = new RopeModel(); }
         internal override void OnGameInput(GameButtons pressed)
         {

@@ -12,7 +12,9 @@ namespace GE.MiniGames.Fishing
         public override string GameId => "MiniGame11";
         public override int Progress => Mathf.FloorToInt((float)(Model?.Progress ?? 0));
         public override int Target => 100;
-        public override string StartInstructions => "W / S로 포획 영역 이동\n물고기를 영역 안에 유지하세요.\n10초 안에 포획 100% 달성하기\nTAB  일시정지 · 재개";
+        // 실제 모델의 조작·목표·실패 조건을 안내하며, 공통 시작 화면과 씬 전용 View가 이 문구를 사용합니다.
+        public override string StartInstructions =>
+            $"W / S를 눌러 포획 영역을 위아래로 옮기세요.\n물고기가 영역 안에 있으면 포획률이 오릅니다.\n영역을 벗어나면 포획률이 줄어듭니다.\n10초 안에 포획률 {Target}%를 채우면 성공!";
         protected override void OnResetGame() { Model = new FishingModel(); }
         internal override void OnGameInput(GameButtons pressed)
         {

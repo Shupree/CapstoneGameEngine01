@@ -21,7 +21,9 @@ namespace GE.MiniGames.Snake
         public override int Progress => Model?.ApplesEaten ?? 0;
         public override int Target => Model?.TargetApples ?? TargetApples;
         public float MoveInterval => moveInterval;
-        public override string StartInstructions => $"WASD  방향 전환\n사과 {Target}개를 먹으면 성공!\n벽과 자신의 몸을 피하세요.";
+        // 실제 모델의 조작·목표·실패 조건을 안내하며, 공통 시작 화면과 씬 전용 View가 이 문구를 사용합니다.
+        public override string StartInstructions =>
+            $"W A S D  방향 전환\n사과 {Target}개를 먹으면 성공!\n벽이나 자신의 몸에 닿으면 실패합니다.";
 
         // 시작/재시도 시 모델을 새로 만들어 몸·사과·점수를 초기화하고, 이전 이동 타이머도 제거합니다.
         protected override void OnResetGame()

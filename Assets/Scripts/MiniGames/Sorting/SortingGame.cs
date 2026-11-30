@@ -18,8 +18,9 @@ namespace GE.MiniGames.Sorting
         public override int Progress => Model?.Correct ?? 0;
         public override int Target => Model?.Target ?? Mathf.Max(1, targetCount);
         // 메인 안내 UI도 같은 문구를 사용하므로 새 그림의 분류 대상을 여기에서 함께 안내합니다.
+        // 실제 모델의 조작·목표·실패 조건을 안내하며, 공통 시작 화면과 씬 전용 View가 이 문구를 사용합니다.
         public override string StartInstructions =>
-            $"A  곰     D  로봇\nSPACE  기타 장난감 3종\n{Target}개를 정확하게 분류하세요.\n오답은 실패! 메인 목숨 1개 차감 후 처음부터 재도전합니다.";
+            $"A  곰 인형    D  로봇\nSPACE  오리 · 닭 · 파란 새\n장난감 {Target}개를 분류하면 성공!\n한 번이라도 잘못 분류하면 실패합니다.";
 
         // 재시도마다 새 묶음을 만들고 정답 수와 남은 수를 초기화합니다. 누적 목숨은 메인이 유지합니다.
         protected override void OnResetGame()
