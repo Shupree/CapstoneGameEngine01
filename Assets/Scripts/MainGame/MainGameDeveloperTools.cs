@@ -4,6 +4,16 @@ using UnityEngine;
 [DefaultExecutionOrder(-200)]
 public sealed class MainGameDeveloperTools : MonoBehaviour
 {
+    // 미니게임 18종은 같은 지정 로드 API를 사용하며, 버튼과 씬 이름을 Inspector에서 함께 확인합니다.
+    [System.Serializable]
+    public sealed class MiniGameShortcut
+    {
+        [SerializeField] private UnityEngine.UI.Button button;
+        [SerializeField] private string sceneName;
+        public UnityEngine.UI.Button Button => button;
+        public string SceneName => sceneName;
+    }
+
     // 버튼과 이벤트를 Inspector 목록으로 연결합니다. 새 이벤트도 타입별 분기나 전용 메서드 없이 같은 지정 실행 경로를 사용합니다.
     [System.Serializable]
     public sealed class EventShortcut
@@ -19,6 +29,7 @@ public sealed class MainGameDeveloperTools : MonoBehaviour
     [SerializeField] private GameObject toolsPanel;
     [SerializeField] private UnityEngine.UI.Button menuButton;
     [SerializeField] private UnityEngine.UI.Button nextEventButton;
+    [SerializeField] private System.Collections.Generic.List<MiniGameShortcut> miniGameShortcuts = new System.Collections.Generic.List<MiniGameShortcut>();
     [SerializeField] private System.Collections.Generic.List<EventShortcut> eventShortcuts = new System.Collections.Generic.List<EventShortcut>();
     [SerializeField] private UnityEngine.UI.Button flappyButton;
     [SerializeField] private UnityEngine.UI.Button snakeButton;
@@ -72,6 +83,9 @@ public sealed class MainGameDeveloperTools : MonoBehaviour
             if (shortcut != null && shortcut.Button != null)
                 shortcut.Button.interactable = usable && eventDirector != null && eventDirector.CanRunEventForDevelopment(shortcut.Event);
         bool canSwitch = usable && !miniGameManager.IsTransitioning;
+        foreach (var shortcut in miniGameShortcuts)
+            if (shortcut != null && shortcut.Button != null)
+                shortcut.Button.interactable = canSwitch;
         if (flappyButton != null) flappyButton.interactable = canSwitch;
         if (snakeButton != null) snakeButton.interactable = canSwitch;
         if (dinoButton != null) dinoButton.interactable = canSwitch;
@@ -104,7 +118,8 @@ public sealed class MainGameDeveloperTools : MonoBehaviour
     public void OpenDinoMiniGame() => OpenMiniGame(dinoSceneName);
     public void OpenSortingMiniGame() => OpenMiniGame(sortingSceneName);
 
-    private void OpenMiniGame(string sceneName)
+    // 저장된 버튼 OnClick의 문자열 인자로 씬을 지정합니다. 등록 여부와 전환 중 중복 요청은 매니저가 검사합니다.
+    public void OpenMiniGame(string sceneName)
     {
         if (CanUse) miniGameManager.TryLoadMiniGameForDevelopment(sceneName);
         RefreshButtons();

@@ -112,6 +112,43 @@ namespace GE.MiniGames.PlayModeTests
         }
 
         [UnityTest]
+        public IEnumerator AllMiniGameShortcuts_LoadCorrectScenes_AndStaySeparateFromEvents()
+        {
+            // 저장된 18개 버튼을 실제 포인터로 눌러 씬 인자와 전환 중 잠금, 진행도 보존을 함께 검증합니다.
+            Call(director, "StopEvents");
+            Click("menuButton");
+            yield return null;
+            var shortcuts = Field<IEnumerable>(tools, "miniGameShortcuts").Cast<object>().ToArray();
+            Assert.That(shortcuts.Length, Is.EqualTo(18));
+            var panel = Field<GameObject>(tools, "toolsPanel").transform;
+            var games = panel.Find("MiniGames - 미니게임");
+            var events = panel.Find("VisitEvents - 방문 이벤트");
+            Assert.That(games, Is.Not.Null);
+            Assert.That(events, Is.Not.Null);
+            Assert.That(games.GetComponentsInChildren<UnityEngine.UI.Button>().Length, Is.EqualTo(18));
+            Assert.That(events.GetComponentsInChildren<UnityEngine.UI.Button>().Length, Is.EqualTo(10));
+            int lives = Property<int>(manager, "CurrentLives");
+            int cleared = Property<int>(manager, "CurrentClearedCount");
+            for (int i = 0; i < shortcuts.Length; i++)
+            {
+                string expected = $"MiniGame{i + 1:00}";
+                var button = Field<UnityEngine.UI.Button>(shortcuts[i], "button");
+                Assert.That(Field<string>(shortcuts[i], "sceneName"), Is.EqualTo(expected));
+                Assert.That(button.transform.parent, Is.SameAs(games));
+                Assert.That(button.onClick.GetPersistentEventCount(), Is.EqualTo(1));
+                Assert.That(button.onClick.GetPersistentMethodName(0), Is.EqualTo("OpenMiniGame"));
+                yield return PointerClick(button);
+                yield return WaitFor(() => !Property<bool>(manager, "IsTransitioning"));
+                yield return null;
+                var game = Field<MiniGameController>(manager, "currentMiniGameController");
+                Assert.That(game.GameId, Is.EqualTo(expected));
+                Assert.That(game.State, Is.EqualTo(MiniGameState.Ready));
+                Assert.That(Property<int>(manager, "CurrentLives"), Is.EqualTo(lives));
+                Assert.That(Property<int>(manager, "CurrentClearedCount"), Is.EqualTo(cleared));
+            }
+        }
+
+        [UnityTest]
         public IEnumerator OpenDeveloperPanel_ReleasesCursorAndBlocksMouseLookUntilClosed()
         {
             // 게임기를 든 상태에서 메뉴를 연 뒤 숨겨도 개발자 버튼은 계속 마우스로 조작할 수 있습니다.
