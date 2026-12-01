@@ -154,7 +154,8 @@ public sealed class HandheldConsoleView : MonoBehaviour
         miniCamera.targetTexture = screenTexture;
 
         if (liveScreenInstance == null) liveScreenInstance = new Material(liveScreenMaterial) { name = liveScreenMaterial.name + " (Live)" };
-        Rect rect = miniGameManager.MiniGameViewportRect;
+        // 들고 있는 화면과 같은 확장 영역을 잘라 써서 숨길 때 가장자리가 갑자기 잘리지 않게 합니다.
+        Rect rect = miniGameManager.MiniGameContentViewportRect;
         liveScreenInstance.mainTexture = screenTexture;
         liveScreenInstance.mainTextureScale = rect.size;
         liveScreenInstance.mainTextureOffset = rect.position;

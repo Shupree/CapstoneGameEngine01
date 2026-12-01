@@ -16,6 +16,9 @@ namespace GE.MiniGames
         [SerializeField] private Texture pass, fail, pause;
         [SerializeField] private Button retry;
         [SerializeField] private TMP_Text reason, hint;
+        // 전체 진행도는 메인 매니저가 성공을 확정했을 때만 전달합니다. 로컬 목표 수치와 구분합니다.
+        private string sessionProgress;
+        public void SetSessionProgress(int completed, int total) { sessionProgress=$"CLEAR {completed} / {total}"; }
         public void Configure(MiniGameController owner, Canvas surface, GameObject root, CanvasGroup oldOverlay,
             RawImage image, Texture success, Texture failure, Texture paused, Button retryButton, TMP_Text detail, TMP_Text prompt)
         {
@@ -50,6 +53,8 @@ namespace GE.MiniGames
             var texture=artwork.texture;
             if(texture!=null) artwork.rectTransform.sizeDelta=new Vector2(280,280f*texture.height/texture.width);
             reason.text=result?game.ResultReason:"";
+            if(state==MiniGameState.Succeeded && !string.IsNullOrEmpty(sessionProgress)) reason.text=sessionProgress;
+            if(state!=MiniGameState.Succeeded) sessionProgress=null;
             bool canRetry=result && game.KeyboardInputEnabled;
             retry.gameObject.SetActive(canRetry); retry.interactable=canRetry;
             hint.text=localPause?"TAB":canRetry?"R / CLICK":"";

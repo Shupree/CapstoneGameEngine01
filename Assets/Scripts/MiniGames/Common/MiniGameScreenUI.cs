@@ -1,0 +1,70 @@
+using TMPro;
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace GE.MiniGames
+{
+    // 모델 좌표와 입력은 유지하고, 모든 씬의 표시 영역만 동일한 화면/하단 안내 비율로 맞춥니다.
+    [DefaultExecutionOrder(400)]
+    public sealed class MiniGameScreenUI : MonoBehaviour
+    {
+        public MiniGameController game;
+        public RectTransform surface, field, playArea, progressBackground;
+        public RawImage[] progressDigits;
+        public Texture[] numbers;
+        public Texture slash, heartFull, heartEmpty;
+        public RawImage[] hearts;
+        public TMP_Text ready, timer;
+        [Header("시작 전 3줄 설명")]
+        public string startTitle, startGoal, startControls;
+        public GameObject startPanel;
+        public bool externalLives;
+
+        // 메인에서 목숨 HUD를 담당할 때 로컬 하트는 중복 표시하지 않습니다.
+        public void SetExternalLives(bool value) { externalLives=value; }
+        private void LateUpdate() { Refresh(); }
+        // 씬 저장 시에도 같은 배치를 적용해 편집 화면과 실행 화면의 HUD를 일치시킵니다.
+        public void Refresh()
+        {
+            if(game==null) return;
+            // 게임기 안에 들어가는 가장 큰 4:3 화면을 구합니다. 폭만 늘려 그림을 변형하지 않습니다.
+            var safe=(RectTransform)playArea.parent;
+            float frameScale=Mathf.Min((surface.rect.width-24)/960f,(surface.rect.height-24)/720f);
+            safe.localScale=Vector3.one*Mathf.Max(.01f,frameScale);
+            var size=field.rect.size;
+            float fieldScale=Mathf.Min(playArea.rect.width/Mathf.Max(1,size.x),playArea.rect.height/Mathf.Max(1,size.y));
+            field.localScale=new Vector3(fieldScale,fieldScale,1);
+            string value=game.Progress+"/"+game.Target;
+            // 숫자 원본마다 폭이 달라 고정 간격 대신 실제 표시 폭으로 오른쪽부터 배치합니다.
+            // 원래 필드 비율 때문에 생기는 여백을 제외하고 숫자를 실제 게임 그림 안쪽에 붙입니다.
+            float sideInset=(playArea.rect.width-size.x*fieldScale)*.5f;
+            float topInset=(playArea.rect.height-size.y*fieldScale)*.5f;
+            float right=18+sideInset;
+            for(int i=value.Length-1;i>=0;i--)
+            {
+                var image=progressDigits[i]; image.gameObject.SetActive(true);
+                image.texture=value[i]=='/'?slash:numbers[value[i]-'0'];
+                float width=48f*image.texture.width/image.texture.height;
+                image.rectTransform.sizeDelta=new Vector2(width,48);
+                image.rectTransform.anchoredPosition=new Vector2(-right,-22-topInset);
+                right+=width+6;
+            }
+            for(int i=value.Length;i<progressDigits.Length;i++) progressDigits[i].gameObject.SetActive(false);
+            progressBackground.sizeDelta=new Vector2(right-sideInset-2,72);
+            progressBackground.anchoredPosition=new Vector2(-10-sideInset,-10-topInset);
+            // 목숨은 MainGame의 총 남은 목숨만 표시합니다. 독립 씬에서는 임의의 로컬 하트를 만들지 않습니다.
+            foreach(var heart in hearts) heart.gameObject.SetActive(false);
+            // 포획/색 찾기의 제한 시간은 목표 진행도와 별개이므로 상단 중앙에 유지합니다.
+            double remaining=game is Fishing.FishingGame fishing ? fishing.Model?.TimeLeft ?? -1
+                : game is DeadPixel.DeadPixelGame pixel ? pixel.Model?.TimeLeft ?? -1 : -1;
+            timer.gameObject.SetActive(remaining>=0);
+            if(remaining>=0) timer.text=$"남은 시간 {remaining:F1}초";
+            // 제목/목표/조작을 정확히 세 줄로 표시하고 시작 입력은 기존 R 처리에 맡깁니다.
+            bool waiting=game.State==MiniGameState.Ready;
+            if(startPanel!=null) startPanel.SetActive(waiting);
+            ready.gameObject.SetActive(waiting);
+            if(waiting && !string.IsNullOrEmpty(startTitle))
+                ready.text=$"{startTitle}\n목표: {string.Format(startGoal,game.Target)}\n조작: {startControls} · R 시작";
+        }
+    }
+}

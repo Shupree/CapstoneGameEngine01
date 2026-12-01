@@ -1,0 +1,129 @@
+using System.Linq;
+using GE.MiniGames;
+using TMPro;
+using UnityEditor;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+using UnityEngine.UI;
+using Object=UnityEngine.Object;
+
+// 화면 바깥에 안전 여백만 더합니다. 원본 이미지 크기·게임 좌표·CRT 셰이더는 수정하지 않습니다.
+public static class MiniGamePresentationFixer
+{
+    [MenuItem("Tools/Mini Games/Apply safe frame and result fixes")]
+    public static void Apply()
+    {
+        for(int n=1;n<=18;n++)
+        {
+            var scene=EditorSceneManager.OpenScene($"Assets/Scenes/MiniGame{n:00}.unity");
+            var ui=Object.FindFirstObjectByType<MiniGameScreenUI>();
+            var safe=ui.surface.Find("Safe frame") as RectTransform;
+            if(safe==null)
+            {
+                // 내부 컨테이너를 만들고 아래 공통 앵커 설정으로 실제 게임기 표시 영역에 맞춥니다.
+                safe=new GameObject("Safe frame",typeof(RectTransform)).GetComponent<RectTransform>(); safe.gameObject.layer=5;
+                safe.SetParent(ui.surface,false); safe.anchorMin=safe.anchorMax=safe.pivot=Vector2.one*.5f; safe.sizeDelta=new Vector2(960,720);
+                var strip=ui.surface.Find("Instruction strip"); ui.playArea.SetParent(safe,false); strip.SetParent(safe,false);
+            }
+            // 4:3 기준 화면을 유지하고 실제 게임기 안에서 가로·세로를 같은 배율로 확대합니다.
+            safe.anchorMin=safe.anchorMax=safe.pivot=Vector2.one*.5f; safe.anchoredPosition=Vector2.zero; safe.sizeDelta=new Vector2(960,720);
+            ConfigureStart(ui,n);
+            ui.surface.GetComponent<CanvasScaler>().referenceResolution=new Vector2(1040,780);
+            var background=ui.surface.GetComponent<Image>(); if(background==null) background=ui.surface.gameObject.AddComponent<Image>();
+            background.color=new Color(.025f,.05f,.05f,1); background.raycastTarget=false;
+            foreach(var heart in ui.hearts) heart.gameObject.SetActive(false);
+            var artwork=ui.game.GetComponent<MiniGameArtworkUI>(); var binding=new SerializedObject(artwork);
+            var canvas=(Canvas)binding.FindProperty("canvas").objectReferenceValue;
+            canvas.GetComponent<CanvasScaler>().referenceResolution=new Vector2(1040,780);
+            if(n==3) RestoreSorting(ui);
+            Canvas.ForceUpdateCanvases(); ui.Refresh(); EditorSceneManager.SaveScene(scene);
+        }
+        var main=EditorSceneManager.OpenScene("Assets/Scenes/MainGame.unity");
+        var hud=Object.FindFirstObjectByType<MainGameArtworkHUD>(); var data=new SerializedObject(hud);
+        var life=(GameObject)data.FindProperty("lifeRoot").objectReferenceValue;
+        life.GetComponentInParent<CanvasScaler>().referenceResolution=new Vector2(1040,780);
+        foreach(var text in life.GetComponentsInChildren<TMP_Text>(true)) text.gameObject.SetActive(false);
+        var manager=new SerializedObject(hud.GetComponent<MiniGameManager>());
+        var gameOver=(GameObject)manager.FindProperty("gameOverOverlay").objectReferenceValue;
+        var fail=gameOver.transform.Find("FAIL artwork"); if(fail!=null) fail.gameObject.SetActive(false);
+        // FAIL은 각 미니게임 실패에만 사용하고, 전체 종료는 별도의 GAME OVER 표제로 구분합니다.
+        var title=gameOver.transform.Find("Session game over");
+        if(title==null)
+        {
+            var rect=new GameObject("Session game over",typeof(RectTransform)).GetComponent<RectTransform>(); rect.SetParent(gameOver.transform,false);
+            rect.gameObject.layer=5; rect.anchorMin=rect.anchorMax=Vector2.one*.5f; rect.anchoredPosition=new Vector2(0,100); rect.sizeDelta=new Vector2(600,90);
+            var label=rect.gameObject.AddComponent<TextMeshProUGUI>(); label.font=((TMP_Text)data.FindProperty("gameOverReason").objectReferenceValue).font;
+            label.text="GAME OVER"; label.fontSize=48; label.alignment=TextAlignmentOptions.Center; label.raycastTarget=false;
+        }
+        EditorSceneManager.SaveScene(main); AssetDatabase.SaveAssets(); Debug.Log("PRESENTATION_FIXES_APPLIED");
+    }
+    // 목표 숫자는 런타임 모델의 Target을 사용하며, 기존 한 줄 안내와 별도로 시작 화면만 구성합니다.
+    static void ConfigureStart(MiniGameScreenUI ui,int number)
+    {
+        string[] titles={"","스네이크","플래피버드","좌우 분류","크롬 공룡","길건너 친구들","우주 방어전","BOMB","DANCE","2048","중심잡기","낚시","안전지대","야구","박스 쌓기","토마토 받기","강풍 버티기","파리잡기","틀린그림 찾기"};
+        string[] goals={"","사과 {0}개 먹기","파이프 {0}쌍 통과","장난감 {0}개 분류","거리 {0}까지 달리기","차선 {0}개 건너기","적 {0}기 모두 처치","순서대로 전선 {0}개 절단","{0}라운드 완료","{0} 타일 만들기","공을 떨어뜨리지 않고 {0}초 버티기","물고기 포획 {0}% 달성","공격을 피해 {0}초 생존","공 {0}번 타격","블록 {0}개 쌓기","돌을 피해 토마토 {0}개 받기","벽에 닿지 않고 {0}초 버티기","파리 {0}마리 잡기","다른 색 타일 {0}개 찾기"};
+        string[] controls={"","WASD 방향 전환","SPACE 날갯짓","A 곰 / D 로봇 / SPACE 기타","SPACE 점프","WASD 이동","A/D 이동, SPACE 발사","A/D 선택, SPACE 절단","WASD 표시 순서대로 입력","WASD 타일 밀기","A/D 균형 조절","W/S 포획 영역 이동","WASD 이동","SPACE 타격","WASD 또는 SPACE 쌓기","A/D 이동","SPACE 연타","WASD 이동, SPACE 휘두르기","WASD 선택, SPACE 확인"};
+        ui.startTitle=titles[number]; ui.startGoal=goals[number]; ui.startControls=controls[number];
+        if(ui.startPanel==null)
+        {
+            var rect=new GameObject("Start explanation panel",typeof(RectTransform)).GetComponent<RectTransform>(); rect.SetParent(ui.playArea,false);
+            rect.gameObject.layer=5; rect.anchorMin=new Vector2(.05f,.5f); rect.anchorMax=new Vector2(.95f,.5f); rect.sizeDelta=new Vector2(0,190);
+            var image=rect.gameObject.AddComponent<Image>(); image.color=new Color(0,0,0,.78f); image.raycastTarget=false;
+            ui.startPanel=rect.gameObject; ui.ready.rectTransform.SetParent(rect,false);
+        }
+        var label=ui.ready; label.rectTransform.anchorMin=Vector2.zero; label.rectTransform.anchorMax=Vector2.one;
+        label.rectTransform.offsetMin=new Vector2(20,15); label.rectTransform.offsetMax=new Vector2(-20,-15);
+        label.fontSizeMax=32; label.fontSizeMin=18; label.enableAutoSizing=true; label.textWrappingMode=TextWrappingModes.NoWrap; label.lineSpacing=20;
+        // 정적 HUD 폰트를 수정하지 않고 시작 설명 전용 글꼴을 원본 TTF에서 한 번 생성합니다.
+        const string path="Assets/MiniGames/Fonts/Start UI SDF.asset";
+        var font=AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(path);
+        if(font==null)
+        {
+            font=TMP_FontAsset.CreateFontAsset(AssetDatabase.LoadAssetAtPath<Font>("Assets/MiniGames/Fonts/Galmuri/Galmuri11.ttf"));
+            font.name="Start UI SDF";
+            font.TryAddCharacters(string.Concat(titles)+string.Concat(goals)+string.Concat(controls)+"목표: 조작: · R 시작0123456789",out var missing);
+            if(!string.IsNullOrEmpty(missing)) throw new System.InvalidOperationException("Missing start glyphs: "+missing);
+            font.atlasPopulationMode=AtlasPopulationMode.Static; AssetDatabase.CreateAsset(font,path);
+            foreach(var texture in font.atlasTextures) AssetDatabase.AddObjectToAsset(texture,font);
+            AssetDatabase.AddObjectToAsset(font.material,font);
+        }
+        label.font=font;
+    }
+    static void RestoreSorting(MiniGameScreenUI ui)
+    {
+        var view=ui.game.GetComponent<GE.MiniGames.Sorting.SortingView>();
+        var binding=new SerializedObject(view);
+        var current=(Image)binding.FindProperty("currentItem").objectReferenceValue;
+        var previews=binding.FindProperty("stackCards");
+        // HEAD의 원래 Content 좌표를 Playfield 로컬 좌표로 환산합니다.
+        // 원래 배경은 (0,-70), 배율 1.8이고 인형 중심은 -70/-12.4/45.2였습니다.
+        // 이름 검색 대신 View의 실제 참조를 옮겨 대기 인형이 숨긴 옛 Canvas에 남지 않게 합니다.
+        for(int i=previews.arraySize-1;i>=0;i--)
+        {
+            var item=(GameObject)previews.GetArrayElementAtIndex(i).objectReferenceValue;
+            var rect=(RectTransform)item.transform; rect.SetParent(ui.field,false);
+            rect.anchorMin=rect.anchorMax=Vector2.one*.5f; rect.anchoredPosition=new Vector2(0,32*(i+1));
+            rect.sizeDelta=new Vector2(92,92); rect.localScale=Vector3.one;
+            item.SetActive(true); rect.SetSiblingIndex(0);
+        }
+        var card=(RectTransform)current.transform.parent;
+        card.SetParent(ui.field,false); card.localScale=Vector3.one/1.8f;
+        card.anchoredPosition=new Vector2(0,-20f/1.8f); current.rectTransform.anchoredPosition=new Vector2(0,20);
+        current.rectTransform.sizeDelta=new Vector2(92,92); current.rectTransform.localScale=Vector3.one*1.8f;
+        // 배경 Image는 부모에 그려지고, 뒤 인형→앞 인형→현재 인형 순서로 겹칩니다.
+        ((GameObject)previews.GetArrayElementAtIndex(1).objectReferenceValue).transform.SetAsFirstSibling();
+        card.SetAsLastSibling();
+        var legend=ui.field.GetComponentsInChildren<RectTransform>(true).First(x=>x.name=="Classification legend");
+        legend.gameObject.SetActive(true); var group=legend.GetComponent<CanvasGroup>(); if(group!=null) group.alpha=1;
+        // 버튼도 이전 Content에서의 크기와 상대 위치를 복구하며 사물 이름 텍스트는 숨깁니다.
+        legend.localScale=Vector3.one/1.8f; legend.anchoredPosition=new Vector2(0,-198f/1.8f); legend.sizeDelta=new Vector2(720,144);
+        legend.GetComponent<Image>().color=Color.clear;
+        string[] names={"Left box","Dummy 1","Right bottle"};
+        for(int i=0;i<names.Length;i++)
+        {
+            var icon=legend.GetComponentsInChildren<RectTransform>(true).First(x=>x.name==names[i]);
+            icon.gameObject.SetActive(true); icon.anchoredPosition=new Vector2((i-1)*230,20); icon.localScale=Vector3.one*1.8f;
+        }
+        foreach(var label in ui.field.GetComponentsInChildren<TMP_Text>(true)) label.enabled=false;
+    }
+}

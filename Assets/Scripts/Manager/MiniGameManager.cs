@@ -71,6 +71,17 @@ public class MiniGameManager : SingletonMono<MiniGameManager>
     public bool IsTransitioning => isLoading || isRestarting;
     // 읽기 전용: 화면 빛 연출(MiniGameScreenGlow)이 미니게임 영역 색을 읽을 때 같은 viewport를 쓰기 위해 공개합니다.
     public Rect MiniGameViewportRect => miniGameRect;
+    // 게임기 리그의 크기/위치는 유지하고, 실제 베젤 안쪽에 맞춰 미니게임 표시 영역만 확장합니다.
+    // MainGame 합성 화면 기준 보정입니다. 콘텐츠 자체의 4:3 확대는 MiniGameScreenUI가 담당합니다.
+    public Rect MiniGameContentViewportRect
+    {
+        get
+        {
+            var size=miniGameRect.size*1.1f;
+            var center=miniGameRect.center+new Vector2(0,-.02f);
+            return new Rect(center-size*.5f,size);
+        }
+    }
 
     [Header("MiniGame Camera Viewport Settings")]
     [Tooltip("미니게임 카메라의 위치 및 크기 (X, Y: 위치 / W, H: 크기 비율 0~1)")]
@@ -113,7 +124,7 @@ public class MiniGameManager : SingletonMono<MiniGameManager>
         // 미니게임이 동작 중일 때, Inspector에서 바꾼 Viewport Rect 수치를 실시간 반영 (디버깅용 코드)
         if (IsMiniGameActive && currentMiniGameCamera != null)
         {
-            currentMiniGameCamera.rect = miniGameRect;
+            currentMiniGameCamera.rect = MiniGameContentViewportRect;
         }
 
         // 숨김을 먼저 처리합니다. Shift로 게임기를 닫은 동안에는 Tab 전환을 받지 않습니다.
@@ -153,8 +164,8 @@ public class MiniGameManager : SingletonMono<MiniGameManager>
     {
         if (miniGamePauseOverlay == null) return;
 
-        miniGamePauseOverlay.anchorMin = miniGameRect.position;
-        miniGamePauseOverlay.anchorMax = miniGameRect.position + miniGameRect.size;
+        miniGamePauseOverlay.anchorMin = MiniGameContentViewportRect.position;
+        miniGamePauseOverlay.anchorMax = MiniGameContentViewportRect.position + MiniGameContentViewportRect.size;
         miniGamePauseOverlay.offsetMin = Vector2.zero;
         miniGamePauseOverlay.offsetMax = Vector2.zero;
 
@@ -343,7 +354,7 @@ public class MiniGameManager : SingletonMono<MiniGameManager>
                 if (miniGameCam != null)
                 {
                     currentMiniGameCamera = miniGameCam;
-                    currentMiniGameCamera.rect = miniGameRect;
+                    currentMiniGameCamera.rect = MiniGameContentViewportRect;
 
                     // URP 적용 시 Priority 설정 (구버전 Depth 대체)
                     currentMiniGameCamera.depth = 1;
@@ -406,7 +417,9 @@ public class MiniGameManager : SingletonMono<MiniGameManager>
     {
         passSource = source;
         source.KeyboardInputEnabled = false;
-        yield return new WaitForSecondsRealtime(.8f);
+        // 이번 성공을 포함한 전체 진행도를 보여 주고 기존 0.8초의 세 배 동안 PASS를 유지합니다.
+        source.GetComponent<MiniGameArtworkUI>().SetSessionProgress(currentClearedCount + 1, totalMiniGamesToClear);
+        yield return new WaitForSecondsRealtime(2.4f);
         if (passSource == source) passSource = null;
         // 대기 중 개발자 씬 교체나 게임오버가 발생하면 오래된 성공으로 다음 게임을 열지 않습니다.
         if (source != null && source == currentMiniGameController && source.RunId == runId &&
@@ -425,9 +438,22 @@ public class MiniGameManager : SingletonMono<MiniGameManager>
         currentLives = Mathf.Max(0, currentLives - 1);
         Debug.Log($"[MainGame] 미니게임 실패: 남은 목숨 {currentLives}/{startingLives}");
         LivesChanged?.Invoke(currentLives);
-        if (currentLives == 0) TriggerGameOver(EGameOverReason.LivesDepleted);
+        if (currentLives == 0)
+        {
+            // 마지막 목숨도 먼저 개별 FAIL로 표시합니다. 대기 중 R 재시도로 목숨 0 상태에서 플레이하지 못하게 합니다.
+            currentMiniGameController.KeyboardInputEnabled = false;
+            StartCoroutine(ShowLastFailureThenGameOver(currentMiniGameController, currentMiniGameController.RunId));
+        }
     }
 
+    // 마지막 실패 연출이 끝난 뒤에만 전체 GAME OVER로 전환하며, 오래된 씬의 지연 콜백은 무시합니다.
+    private IEnumerator ShowLastFailureThenGameOver(MiniGameController source, int runId)
+    {
+        yield return new WaitForSecondsRealtime(.8f);
+        if (!isGameOver && !isRestarting && !isLoading && source != null && source == currentMiniGameController &&
+            source.RunId == runId && source.State == MiniGameState.Failed && currentLives == 0)
+            TriggerGameOver(EGameOverReason.LivesDepleted);
+    }
     // 엄마의 발각 등 새 패배 조건도 이 메서드를 호출합니다. 첫 원인만 확정하고 이후 입력과 결과는 차단합니다.
     public void TriggerGameOver(EGameOverReason reason)
     {

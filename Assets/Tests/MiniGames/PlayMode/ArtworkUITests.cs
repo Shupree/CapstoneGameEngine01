@@ -93,8 +93,31 @@ namespace GE.MiniGames.PlayModeTests
             {
                 game.StartGame(); Finish(game,MiniGameOutcome.Failure); yield return null;
                 Assert.That(Property<int>(manager,"CurrentLives"),Is.EqualTo(lives));
-                Assert.That(Field<RawImage[]>(hud,"digits")[0].texture.name,Is.EqualTo("ui_2d_"+lives));
+                // 목숨이 남아 있는 실패와 마지막 실패 모두 먼저 개별 FAIL을 보여야 합니다.
+                var resultUI=game.GetComponent<MiniGameArtworkUI>(); resultUI.Refresh();
+                Assert.That(Field<GameObject>(resultUI,"panel").activeSelf,Is.True);
+                Assert.That(Field<RawImage>(resultUI,"artwork").texture.name,Is.EqualTo("ui_2d_fail"));
+                Assert.That(Property<bool>(manager,"IsGameOver"),Is.False);
+                Assert.That(Field<GameObject>(hud,"lifeRoot").GetComponentsInChildren<TMP_Text>().Length,Is.Zero);
+                // 목숨 차감은 기존 매니저가 처리하고 하트만 채움/빈 상태로 바뀌어야 합니다.
+                var hearts=Field<RawImage[]>(hud,"hearts");
+                Assert.That(hearts.Count(x=>x.texture.name=="ui_2d_heart_full"),Is.EqualTo(lives));
+                Assert.That(hearts.Count(x=>x.texture.name=="ui_2d_heart_empty"),Is.EqualTo(3-lives));
+                // 총 목숨 하트 세 개의 화면 경계가 실제 게임 영역 안에 들어오는지 검증합니다.
+                var screen=game.GetComponent<MiniGameScreenUI>(); var corners=new Vector3[4];
+                screen.playArea.GetWorldCorners(corners); var camera=screen.surface.GetComponent<Canvas>().worldCamera;
+                var min=RectTransformUtility.WorldToScreenPoint(camera,corners[0]); var max=RectTransformUtility.WorldToScreenPoint(camera,corners[2]);
+                foreach(var heart in hearts)
+                {
+                    heart.rectTransform.GetWorldCorners(corners);
+                    foreach(var corner in corners)
+                    {
+                        var point=RectTransformUtility.WorldToScreenPoint(null,corner);
+                        Assert.That(point.x,Is.InRange(min.x+1,max.x)); Assert.That(point.y,Is.InRange(min.y,max.y));
+                    }
+                }
             }
+            yield return new WaitForSecondsRealtime(1f);
             Assert.That(Property<bool>(manager,"IsGameOver"),Is.True);
             Assert.That(Field<GameObject>(manager,"gameOverOverlay").activeSelf,Is.True);
             Assert.That(Field<TMP_Text>(hud,"gameOverReason").text,Is.EqualTo("NO LIVES LEFT"));
@@ -112,10 +135,12 @@ namespace GE.MiniGames.PlayModeTests
             var game=Field<MiniGameController>(manager,"currentMiniGameController"); int cleared=Property<int>(manager,"CurrentClearedCount");
             game.StartGame(); Finish(game,MiniGameOutcome.Success); game.GetComponent<MiniGameArtworkUI>().Refresh();
             Assert.That(game.KeyboardInputEnabled,Is.False);
-            yield return new WaitForSecondsRealtime(.2f);
+            // 기존 0.8초보다 길게 유지되는지 확인하고, 표시 수에는 이번 성공이 이미 포함되어야 합니다.
+            yield return new WaitForSecondsRealtime(1.8f);
+            Assert.That(Field<TMP_Text>(game.GetComponent<MiniGameArtworkUI>(),"reason").text,Is.EqualTo($"CLEAR {cleared+1} / 18"));
             Assert.That(Field<MiniGameController>(manager,"currentMiniGameController"),Is.SameAs(game));
             Assert.That(Property<int>(manager,"CurrentClearedCount"),Is.EqualTo(cleared));
-            yield return new WaitForSecondsRealtime(1.5f);
+            yield return new WaitForSecondsRealtime(1.2f);
             Assert.That(Property<int>(manager,"CurrentClearedCount"),Is.EqualTo(cleared+1));
         }
         // 실제 UI 카메라에서 이미지 비율과 안내 문구를 확인할 수 있게 결과 화면을 저장합니다.
