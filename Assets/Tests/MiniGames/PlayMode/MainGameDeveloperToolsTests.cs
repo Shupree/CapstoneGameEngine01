@@ -112,6 +112,70 @@ namespace GE.MiniGames.PlayModeTests
         }
 
         [UnityTest]
+        public IEnumerator StartScreen_EighteenResultsFinishWithoutCountingTitle()
+        {
+            // 개별 규칙은 각 게임 테스트에 맡기고 여기서는 실제 완료 이벤트 이후의 선택 풀/누적 집계를 검증합니다.
+            Call(director, "StopEvents");
+            Call(manager, "StartMiniGameSession");
+            var visited = new HashSet<string>();
+            for (int i = 0; i < 18; i++)
+            {
+                yield return WaitFor(() => !Property<bool>(manager, "IsTransitioning"));
+                var game = Field<MiniGameController>(manager, "currentMiniGameController");
+                Assert.That(game.GameId, Is.Not.EqualTo("MiniGame00"));
+                Assert.That(visited.Add(game.GameId), Is.True);
+                game.StartGame();
+                typeof(MiniGameController).GetMethod("Finish", BindingFlags.NonPublic | BindingFlags.Instance)
+                    .Invoke(game, new object[] { MiniGameOutcome.Success, "회차 흐름 검증" });
+                int expected = i + 1;
+                yield return WaitFor(() => Property<int>(manager, "CurrentClearedCount") == expected);
+            }
+            Assert.That(Property<bool>(manager, "IsGameFinished"), Is.True);
+            Assert.That(visited.Count, Is.EqualTo(18));
+        }
+
+        [UnityTest]
+        public IEnumerator StartScreen_RStartsRandomGameWithoutClear()
+        {
+            // 회차 진입은 00으로 고정되며 R은 클리어 통지 없이 실제 게임을 선택해야 합니다.
+            Call(director, "StopEvents");
+            var title = Field<MiniGameController>(manager, "currentMiniGameController");
+            Assert.That(title.GameId, Is.EqualTo("MiniGame00"));
+            Assert.That(Field<List<string>>(manager, "remainingMiniGames").Count, Is.EqualTo(18));
+            Call(manager, "OnMiniGameCleared");
+            Assert.That(Property<int>(manager, "CurrentClearedCount"), Is.Zero);
+            yield return Keys();
+            yield return Keys(Key.R);
+            yield return WaitFor(() => !Property<bool>(manager, "IsTransitioning") &&
+                Field<MiniGameController>(manager, "currentMiniGameController")?.GameId != "MiniGame00");
+            Assert.That(Property<int>(manager, "CurrentClearedCount"), Is.Zero);
+            Assert.That(Field<List<string>>(manager, "remainingMiniGames").Count, Is.EqualTo(17));
+        }
+
+        [UnityTest]
+        public IEnumerator StartScreen_ButtonAndRetryReturnToNewSession()
+        {
+            // 저장된 버튼의 실제 포인터 입력과 게임오버 후 새 매니저의 시작 화면을 확인합니다.
+            Call(director, "StopEvents");
+            var title = Field<MiniGameController>(manager, "currentMiniGameController");
+            yield return PointerClick(title.GetComponentInChildren<UnityEngine.UI.Button>());
+            yield return WaitFor(() => !Property<bool>(manager, "IsTransitioning"));
+            Assert.That(Field<MiniGameController>(manager, "currentMiniGameController").GameId, Is.Not.EqualTo("MiniGame00"));
+            Assert.That(Property<int>(manager, "CurrentClearedCount"), Is.Zero);
+            var oldManager = manager;
+            var reason = Type.GetType("EGameOverReason, Assembly-CSharp", true);
+            Call(manager, "TriggerGameOver", Enum.Parse(reason, "CaughtByMother"));
+            Call(manager, "RestartMainGame");
+            yield return WaitFor(() => oldManager == null && Find("MiniGameManager") != null);
+            manager = Find("MiniGameManager"); director = Find("MainGameEventDirector");
+            visit = Find("MotherDoorVisitEvent"); tools = Find("MainGameDeveloperTools");
+            yield return WaitFor(() => !Property<bool>(manager, "IsTransitioning") && Field<MiniGameController>(manager, "currentMiniGameController") != null);
+            Assert.That(Field<MiniGameController>(manager, "currentMiniGameController").GameId, Is.EqualTo("MiniGame00"));
+            Assert.That(Property<int>(manager, "CurrentClearedCount"), Is.Zero);
+            Assert.That(Field<List<string>>(manager, "remainingMiniGames").Count, Is.EqualTo(18));
+        }
+
+        [UnityTest]
         public IEnumerator AllMiniGameShortcuts_LoadCorrectScenes_AndStaySeparateFromEvents()
         {
             // 저장된 18개 버튼을 실제 포인터로 눌러 씬 인자와 전환 중 잠금, 진행도 보존을 함께 검증합니다.

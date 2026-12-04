@@ -111,7 +111,14 @@ public class MiniGameManager : SingletonMono<MiniGameManager>
 
     private void Start()
     {
-        // Lobby 씬에서 MainGame 씬으로 진입했을 때 자동으로 첫 번째 미니게임 로드
+        // 새 회차와 게임오버 재시작은 항상 안내 씬부터 시작하며 랜덤 풀은 소비하지 않습니다.
+        StartCoroutine(RoutineLoadMiniGame("MiniGame00"));
+    }
+
+    // 시작 화면은 성공 결과를 보내지 않습니다. 첫 게임 선택만 기존 랜덤 로드 경로에 맡깁니다.
+    public void StartMiniGameSession()
+    {
+        if (currentLoadedMiniGame != "MiniGame00" || isLoading || isGameOver || isRestarting) return;
         LoadRandomMiniGame();
     }
 
@@ -240,7 +247,7 @@ public class MiniGameManager : SingletonMono<MiniGameManager>
         remainingMiniGames.Clear();
         foreach (string sceneName in miniGameSceneNames)
         {
-            if (!string.IsNullOrWhiteSpace(sceneName) && !remainingMiniGames.Contains(sceneName))
+            if (!string.IsNullOrWhiteSpace(sceneName) && sceneName != "MiniGame00" && !remainingMiniGames.Contains(sceneName))
                 remainingMiniGames.Add(sceneName);
         }
     }
@@ -381,6 +388,8 @@ public class MiniGameManager : SingletonMono<MiniGameManager>
             if (controller == null) continue;
 
             currentMiniGameController = controller;
+            // 00의 시작 요청은 클리어 결과 구독과 분리하여 PASS/카운트 증가를 거치지 않습니다.
+            if (controller is MiniGameStartScreen startScreen) startScreen.StartRequested += StartMiniGameSession;
             // MainGame에서는 매니저가 Tab과 정지 표시를 맡고, 단독 씬의 기존 조작은 유지합니다.
             controller.ExternalPauseControl = true;
             currentMiniGameTestUI = controller.GetComponent<MiniGameTestUI>();
@@ -527,6 +536,7 @@ public class MiniGameManager : SingletonMono<MiniGameManager>
             currentMiniGameTestUI.SetExternalPauseOverlay(false);
         currentMiniGameTestUI = null;
         if (controller == null) return;
+        if (controller is MiniGameStartScreen startScreen) startScreen.StartRequested -= StartMiniGameSession;
         if (handler != null) controller.Completed -= handler;
         controller.StateChanged -= HandleMiniGameStateChanged;
         controller.ExternalPauseControl = false;
@@ -572,6 +582,8 @@ public class MiniGameManager : SingletonMono<MiniGameManager>
     // 기존 메인 진행 진입점: 클리어 수 증가와 다음 씬/전체 종료 결정은 이 함수에서만 처리합니다.
     public void OnMiniGameCleared()
     {
+        // 외부의 직접 클리어 호출도 안내 씬을 18개 목표에 포함할 수 없습니다.
+        if (currentLoadedMiniGame == "MiniGame00") return;
         if (isLoading || !IsMiniGameActive || currentClearHandled || isGameOver || isRestarting) return;
 
         currentClearHandled = true;

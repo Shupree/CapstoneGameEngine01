@@ -53,6 +53,31 @@ namespace GE.MiniGames.PlayModeTests
         }
         [UnityTest] public IEnumerator Baseball_CommonLifecycleAndViewport() { yield return Common(13); }
         [UnityTest] public IEnumerator Fishing_CommonLifecycleAndViewport() { yield return Common(11); }
+        [UnityTest]
+        public IEnumerator Fishing_TapsLift_HoldingDoesNotRepeat_AndPauseFreezesGravity()
+        {
+            // 실제 입력으로 첫 충격, 유지 중 추가 충격 없음, 재입력과 정지 중 관성 보존을 확인합니다.
+            yield return Load(11); var game=Object.FindFirstObjectByType<FishingGame>();
+            yield return Keys(Key.R); yield return Keys();
+            double initial=game.Model.CaptureY;
+            yield return Keys(Key.W); yield return new WaitForSeconds(.2f);
+            Assert.That(game.Model.CaptureY,Is.GreaterThan(initial));
+            double fallen=game.Model.CaptureY;
+            yield return Keys(Key.Space); yield return new WaitForSeconds(.1f);
+            Assert.That(game.Model.CaptureY,Is.LessThan(fallen));
+            yield return new WaitForSeconds(1.6f);
+            Assert.That(game.Model.CaptureY,Is.EqualTo(265));
+            yield return Keys(); yield return Keys(Key.Space); yield return new WaitForSeconds(.1f);
+            Assert.That(game.Model.CaptureY,Is.LessThan(265));
+            yield return Keys(Key.Tab);
+            Assert.That(game.State,Is.EqualTo(MiniGameState.Paused));
+            double paused=game.Model.CaptureY;
+            yield return Keys(); yield return new WaitForSeconds(.2f);
+            Assert.That(game.Model.CaptureY,Is.EqualTo(paused));
+            // 재개 직후 남은 상승 관성이 중력으로 반전될 시간을 충분히 기다립니다.
+            yield return Keys(Key.Tab); yield return Keys(); yield return new WaitForSeconds(1.2f);
+            Assert.That(game.Model.CaptureY,Is.GreaterThan(paused));
+        }
         [UnityTest] public IEnumerator Gust_CommonLifecycleAndViewport() { yield return Common(16); }
         [UnityTest] public IEnumerator Tomato_CommonLifecycleAndViewport() { yield return Common(15); }
         [UnityTest] public IEnumerator DeadPixel_CommonLifecycleAndViewport() { yield return Common(18); }

@@ -37,26 +37,27 @@ namespace GE.MiniGames.Tests
         [Test]
         public void Fishing_CaptureGainDecayAndBoundary()
         {
-            var model = new FishingModel(1); Field(model,"moveTimer",100d); Set(model,"FishY",185d); Field(model,"target",185d);
-            model.Step(1,0); Assert.That(model.Progress, Is.EqualTo(25).Within(1e-6));
-            Set(model,"FishY",185.01d); Field(model,"target",185.01d); model.Step(1,0); Assert.That(model.Progress, Is.EqualTo(15).Within(1e-6));
-            model.Step(2,0); Assert.That(model.Progress, Is.Zero);
+            var model = new FishingModel(1); Field(model,"moveTimer",100d); Set(model,"CaptureY",265d); Set(model,"FishY",230d); Field(model,"target",230d);
+            model.Step(1); Assert.That(model.Progress, Is.EqualTo(25).Within(1e-6));
+            Set(model,"FishY",229.99d); Field(model,"target",229.99d); model.Step(1); Assert.That(model.Progress, Is.EqualTo(15).Within(1e-6));
+            model.Step(2); Assert.That(model.Progress, Is.Zero);
         }
         [Test]
         public void Fishing_CompleteCaptureBeatsDeadline_RetryResetsTimers()
         {
             var model = new FishingModel(2); Field(model,"moveTimer",100d); Field(model,"ticks",1199); Set(model,"Progress",99.8d);
-            model.Step(1d/120,0); Assert.That(model.Result, Is.EqualTo(FishingStep.Success)); Assert.That(model.Progress, Is.EqualTo(100));
-            var timed = new FishingModel(2); Field(timed,"ticks",1199); timed.Step(1d/120,0); Assert.That(timed.Result, Is.EqualTo(FishingStep.Timeout));
+            model.Step(1d/120); Assert.That(model.Result, Is.EqualTo(FishingStep.Success)); Assert.That(model.Progress, Is.EqualTo(100));
+            var timed = new FishingModel(2); Field(timed,"ticks",1199); timed.Step(1d/120); Assert.That(timed.Result, Is.EqualTo(FishingStep.Timeout));
             var retry = new FishingModel(2); Assert.That(retry.TimeLeft, Is.EqualTo(10)); Assert.That(Get<double>(retry,"moveTimer"), Is.Zero);
         }
         [Test]
         public void Fishing_MovementClampsAndFrameRatesAgree()
         {
             var a=new FishingModel(6); var b=new FishingModel(6);
-            for(int i=0;i<120;i++) a.Step(1d/60,1);
-            for(int i=0;i<240;i++) b.Step(1d/120,1);
-            Assert.That(a.CaptureY, Is.EqualTo(265)); Assert.That(a.FishY,Is.EqualTo(b.FishY).Within(1e-8));
+            // 같은 시각에만 충격을 주어 렌더링 프레임률과 연타 횟수를 분리합니다.
+            for(int i=0;i<120;i++) { if(i%15==0) a.Push(); a.Step(1d/60); }
+            for(int i=0;i<240;i++) { if(i%30==0) b.Push(); b.Step(1d/120); }
+            Assert.That(a.CaptureY, Is.InRange(35,265)); Assert.That(a.CaptureY, Is.EqualTo(b.CaptureY).Within(1e-8)); Assert.That(a.FishY,Is.EqualTo(b.FishY).Within(1e-8));
             Assert.That(a.Progress,Is.EqualTo(b.Progress).Within(1e-8));
         }
         [Test]

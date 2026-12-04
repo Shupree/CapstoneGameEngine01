@@ -65,6 +65,9 @@ EditorBuildSettings:
   - enabled: 1
     path: Assets/Scenes/MiniGame18.unity
     guid: 45e4f1a01e2e45a5ab58ded9e87fb8a2
+  - enabled: 1
+    path: Assets/Scenes/MiniGame00.unity
+    guid: c784d7c7813426748ae15a46eba7e90b
   m_configObjects:
     com.unity.input.settings.actions: {fileID: -944628639613478452, guid: 052faaac586de48259a63d0c4782560b, type: 3}
   m_UseUCBPForAssetBundles: 0

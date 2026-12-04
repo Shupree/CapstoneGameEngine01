@@ -910,10 +910,10 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: "W / S\uB97C \uB20C\uB7EC \uD3EC\uD68D \uC601\uC5ED\uC744 \uC704\uC544\uB798\uB85C
-    \uC62E\uAE30\uC138\uC694.\n\uBB3C\uACE0\uAE30\uAC00 \uC601\uC5ED \uC548\uC5D0
-    \uC788\uC73C\uBA74 \uD3EC\uD68D\uB960\uC774 \uC624\uB985\uB2C8\uB2E4.\n\uC601\uC5ED\uC744
-    \uBC97\uC5B4\uB098\uBA74 \uD3EC\uD68D\uB960\uC774 \uC904\uC5B4\uB4ED\uB2C8\uB2E4.\n10\uCD08
+  m_text: "Space\uB97C \uB204\uB97C \uB54C\uB9C8\uB2E4 \uC704\uB85C \uD798\uC774
+    \uAC00\uD574\uC9D1\uB2C8\uB2E4.\n\uC5F0\uD0C0\uB85C \uB192\uC774\uB97C \uC870\uC808\uD558\uC138\uC694.
+    \uAE38\uAC8C \uB20C\uB7EC\uB3C4 \uD798\uC740 \uD55C \uBC88\uB9CC \uC801\uC6A9\uB429\uB2C8\uB2E4.\n\uC911\uB825\uC73C\uB85C
+    \uB0B4\uB824\uC624\uB294 \uC601\uC5ED \uC548\uC5D0 \uBB3C\uACE0\uAE30\uB97C \uC720\uC9C0\uD558\uC138\uC694.\n10\uCD08
     \uC548\uC5D0 \uD3EC\uD68D\uB960 100%\uB97C \uCC44\uC6B0\uBA74 \uC131\uACF5!"
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: f8782cba8b704ed49bf435c8253a11cb, type: 2}
@@ -1220,7 +1220,7 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 1, y: 1}
   m_AnchorMax: {x: 1, y: 1}
-  m_AnchoredPosition: {x: -242, y: -21.999998}
+  m_AnchoredPosition: {x: -242, y: -22}
   m_SizeDelta: {x: 48, y: 48}
   m_Pivot: {x: 1, y: 1}
 --- !u!1 &647041496
@@ -1516,7 +1516,8 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: "W / S  \uC774\uB3D9     TAB  \uC77C\uC2DC\uC815\uC9C0"
+  m_text: "SPACE \uC5F0\uD0C0\uB85C \uC0C1\uC2B9 \xB7 \uC911\uB825 \uD558\uAC15    
+    TAB  \uC77C\uC2DC\uC815\uC9C0"
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: f8782cba8b704ed49bf435c8253a11cb, type: 2}
   m_sharedMaterial: {fileID: -2973578631793493199, guid: f8782cba8b704ed49bf435c8253a11cb, type: 2}
@@ -2159,10 +2160,10 @@ MonoBehaviour:
   showOverlays: 1
   gameTitle: "\uB09A\uC2DC"
   progressLabel: "\uD3EC\uD68D"
-  instructions: "W / S\uB97C \uB20C\uB7EC \uD3EC\uD68D \uC601\uC5ED\uC744 \uC704\uC544\uB798\uB85C
-    \uC62E\uAE30\uC138\uC694.\n\uBB3C\uACE0\uAE30\uAC00 \uC601\uC5ED \uC548\uC5D0
-    \uC788\uC73C\uBA74 \uD3EC\uD68D\uB960\uC774 \uC624\uB985\uB2C8\uB2E4.\n\uC601\uC5ED\uC744
-    \uBC97\uC5B4\uB098\uBA74 \uD3EC\uD68D\uB960\uC774 \uC904\uC5B4\uB4ED\uB2C8\uB2E4.\n10\uCD08
+  instructions: "Space\uB97C \uB204\uB97C \uB54C\uB9C8\uB2E4 \uC704\uB85C \uD798\uC774
+    \uAC00\uD574\uC9D1\uB2C8\uB2E4.\n\uC5F0\uD0C0\uB85C \uB192\uC774\uB97C \uC870\uC808\uD558\uC138\uC694.
+    \uAE38\uAC8C \uB20C\uB7EC\uB3C4 \uD798\uC740 \uD55C \uBC88\uB9CC \uC801\uC6A9\uB429\uB2C8\uB2E4.\n\uC911\uB825\uC73C\uB85C
+    \uB0B4\uB824\uC624\uB294 \uC601\uC5ED \uC548\uC5D0 \uBB3C\uACE0\uAE30\uB97C \uC720\uC9C0\uD558\uC138\uC694.\n10\uCD08
     \uC548\uC5D0 \uD3EC\uD68D\uB960 100%\uB97C \uCC44\uC6B0\uBA74 \uC131\uACF5!"
 --- !u!114 &922901053
 MonoBehaviour:
@@ -2291,7 +2292,7 @@ MonoBehaviour:
   timer: {fileID: 836612528}
   startTitle: "\uB09A\uC2DC"
   startGoal: "\uBB3C\uACE0\uAE30 \uD3EC\uD68D {0}% \uB2EC\uC131"
-  startControls: "W/S \uD3EC\uD68D \uC601\uC5ED \uC774\uB3D9"
+  startControls: "SPACE \uC5F0\uD0C0\uB85C \uC0C1\uC2B9 \xB7 \uC911\uB825 \uD558\uAC15"
   startPanel: {fileID: 1576072788}
   externalLives: 0
 --- !u!1 &933931382
@@ -2363,7 +2364,7 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 1, y: 1}
   m_AnchorMax: {x: 1, y: 1}
-  m_AnchoredPosition: {x: -158, y: -21.999998}
+  m_AnchoredPosition: {x: -158, y: -22}
   m_SizeDelta: {x: 48, y: 48}
   m_Pivot: {x: 1, y: 1}
 --- !u!1 &995392297
@@ -3292,7 +3293,7 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 1, y: 1}
   m_AnchorMax: {x: 1, y: 1}
-  m_AnchoredPosition: {x: -50, y: -21.999998}
+  m_AnchoredPosition: {x: -50, y: -22}
   m_SizeDelta: {x: 48, y: 48}
   m_Pivot: {x: 1, y: 1}
 --- !u!1 &1132295830
@@ -3693,7 +3694,7 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 1, y: 1}
   m_AnchorMax: {x: 1, y: 1}
-  m_AnchoredPosition: {x: -42, y: -9.999998}
+  m_AnchoredPosition: {x: -42, y: -10}
   m_SizeDelta: {x: 262, y: 72}
   m_Pivot: {x: 1, y: 1}
 --- !u!114 &1253323114
@@ -4346,10 +4347,10 @@ MonoBehaviour:
     m_PersistentCalls:
       m_Calls: []
   m_text: "\uB09A\uC2DC\n\uBAA9\uD45C: \uBB3C\uACE0\uAE30 \uD3EC\uD68D 100% \uB2EC\uC131\n\uC870\uC791:
-    W/S \uD3EC\uD68D \uC601\uC5ED \uC774\uB3D9 \xB7 R \uC2DC\uC791"
+    SPACE \uC5F0\uD0C0\uB85C \uC0C1\uC2B9 \xB7 \uC911\uB825 \uD558\uAC15 \xB7 R \uC2DC\uC791"
   m_isRightToLeft: 0
-  m_fontAsset: {fileID: 11400000, guid: 69666f9ff15e30b42bd607938e3cdc96, type: 2}
-  m_sharedMaterial: {fileID: 4344454410503692825, guid: 69666f9ff15e30b42bd607938e3cdc96, type: 2}
+  m_fontAsset: {fileID: 11400000, guid: f8782cba8b704ed49bf435c8253a11cb, type: 2}
+  m_sharedMaterial: {fileID: -2973578631793493199, guid: f8782cba8b704ed49bf435c8253a11cb, type: 2}
   m_fontSharedMaterials: []
   m_fontMaterial: {fileID: 0}
   m_fontMaterials: []
@@ -4806,10 +4807,11 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: "W/S \uC601\uC5ED \uC774\uB3D9 \xB7 \uBB3C\uACE0\uAE30 \uD3EC\uD68D 100%"
+  m_text: "SPACE \uC5F0\uD0C0\uB85C \uC0C1\uC2B9 \xB7 \uC911\uB825 \uD558\uAC15 \xB7
+    \uBB3C\uACE0\uAE30 \uD3EC\uD68D 100%"
   m_isRightToLeft: 0
-  m_fontAsset: {fileID: 11400000, guid: 6c368e90ed3d69c4e948e9a37b3d5b79, type: 2}
-  m_sharedMaterial: {fileID: -2519454883644831193, guid: 6c368e90ed3d69c4e948e9a37b3d5b79, type: 2}
+  m_fontAsset: {fileID: 11400000, guid: f8782cba8b704ed49bf435c8253a11cb, type: 2}
+  m_sharedMaterial: {fileID: -2973578631793493199, guid: f8782cba8b704ed49bf435c8253a11cb, type: 2}
   m_fontSharedMaterials: []
   m_fontMaterial: {fileID: 0}
   m_fontMaterials: []
@@ -5164,7 +5166,7 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 1, y: 1}
   m_AnchorMax: {x: 1, y: 1}
-  m_AnchoredPosition: {x: -212, y: -21.999998}
+  m_AnchoredPosition: {x: -212, y: -22}
   m_SizeDelta: {x: 24, y: 48}
   m_Pivot: {x: 1, y: 1}
 --- !u!114 &1781195764
@@ -5439,7 +5441,7 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 1, y: 1}
   m_AnchorMax: {x: 1, y: 1}
-  m_AnchoredPosition: {x: -104, y: -21.999998}
+  m_AnchoredPosition: {x: -104, y: -22}
   m_SizeDelta: {x: 48, y: 48}
   m_Pivot: {x: 1, y: 1}
 --- !u!1 &1908484311

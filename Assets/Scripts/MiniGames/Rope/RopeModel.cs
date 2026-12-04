@@ -48,7 +48,9 @@ namespace GE.MiniGames.Rope
                 wind = random.NextDouble() < .03 ? (random.NextDouble() - .5) * 100 : wind * .88;
                 velocity = (velocity + (Angle + wind + Math.Sign(direction) * 55) * step) * .96;
                 Angle += velocity * step;
-                ballVelocity = (ballVelocity + Angle * 12 * step) * .98;
+                // 시작 직후 조작을 파악할 여유를 주고 1.5초 동안 공의 가속을 55%에서 기존 값까지 올립니다.
+                double warmup = .55 + .45 * Math.Min(1, ticks / 90.0);
+                ballVelocity = (ballVelocity + Angle * 12 * warmup * step) * .98;
                 BallPosition += ballVelocity * step;
                 if (Math.Abs(Angle) >= 48) Result = RopeStep.Tilted;
                 else if (Math.Abs(BallPosition) > 100)

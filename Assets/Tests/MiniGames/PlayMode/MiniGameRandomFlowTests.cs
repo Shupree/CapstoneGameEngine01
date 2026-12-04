@@ -111,6 +111,13 @@ namespace GE.MiniGames.PlayModeTests
             manager = Object.FindFirstObjectByType(managerType) as MonoBehaviour;
             Assert.That(manager, Is.Not.Null);
 
+            // 00은 회차 안내이며 실제 18종 순회 검증을 시작하기 전에 별도로 통과합니다.
+            yield return WaitFor(() => !Field<bool>("isLoading"));
+            Assert.That(Field<MiniGameController>("currentMiniGameController").GameId, Is.EqualTo("MiniGame00"));
+            managerType.GetMethod("StartMiniGameSession").Invoke(manager, null);
+            yield return WaitFor(() => !Field<bool>("isLoading"));
+            Assert.That(Field<int>("currentClearedCount"), Is.Zero);
+
             // 매니저의 저장된 목록이 Build Settings에 등록된 MiniGame## 씬과 정확히 일치해야 합니다.
             var registered = BuildMiniGameScenes();
             var configured = Field<List<string>>("miniGameSceneNames");
@@ -201,7 +208,7 @@ namespace GE.MiniGames.PlayModeTests
             for (int i = 0; i < SceneManager.sceneCountInBuildSettings; i++)
             {
                 string name = Path.GetFileNameWithoutExtension(SceneUtility.GetScenePathByBuildIndex(i));
-                if (MiniGameScenePattern.IsMatch(name)) names.Add(name);
+                if (MiniGameScenePattern.IsMatch(name) && name != "MiniGame00") names.Add(name);
             }
             return names;
         }

@@ -9,6 +9,7 @@ namespace GE.MiniGames.Fishing
         private readonly Random random;
         private double accumulator, moveTimer, target = 150, speed;
         private int ticks;
+        private double captureVelocity;
         public double CaptureY { get; private set; } = 150;
         public double FishY { get; private set; } = 150;
         public double Progress { get; private set; }
@@ -16,15 +17,25 @@ namespace GE.MiniGames.Fishing
         public bool Captured => Math.Abs(FishY - CaptureY) <= 35;
         public FishingStep Result { get; private set; }
         public FishingModel(int? seed = null) { random = seed.HasValue ? new Random(seed.Value) : new Random(); }
-        // 120Hz로 이동·획득량을 계산합니다. 재시도는 새 모델로 물고기 목표와 이동 타이머까지 초기화합니다.
-        public void Step(double dt, int vertical)
+        // Space의 새 눌림마다 위쪽 충격을 한 번 더합니다. 연타해도 최대 상승 속도는 제한합니다.
+        public void Push()
+        {
+            if (Result == FishingStep.Running) captureVelocity = Math.Max(-240, captureVelocity - 280);
+        }
+
+        // 120Hz로 중력·이동·획득량을 계산합니다. 입력 충격은 프레임당 반복하지 않고 Push에서만 받습니다.
+        public void Step(double dt)
         {
             if (Result != FishingStep.Running || dt <= 0) return;
             accumulator += dt; const double step = 1.0 / 120;
             while (accumulator + 1e-10 >= step && Result == FishingStep.Running)
             {
                 accumulator -= step; ticks++;
-                CaptureY = Math.Max(35, Math.Min(265, CaptureY + Math.Sign(vertical) * 200 * step));
+                // 아래쪽이 양수이며 키 유지 여부와 관계없이 중력은 항상 작용합니다.
+                captureVelocity = Math.Min(200, captureVelocity + 480 * step);
+                CaptureY = Math.Max(35, Math.Min(265, CaptureY + captureVelocity * step));
+                // 경계에 닿은 관성은 제거하여 반대 조작을 했을 때 즉시 영역 안으로 움직일 수 있게 합니다.
+                if ((CaptureY <= 35 && captureVelocity < 0) || (CaptureY >= 265 && captureVelocity > 0)) captureVelocity = 0;
                 moveTimer -= step;
                 if (moveTimer <= 1e-10)
                 { target = 20 + random.NextDouble() * 260; speed = 80 + random.NextDouble() * 250; moveTimer = .4 + random.NextDouble() * .9; }
