@@ -85,6 +85,8 @@ namespace GE.MiniGames.PlayModeTests
             tools = Find("MainGameDeveloperTools");
             Assert.That(tools, Is.Not.Null, "저장된 MainGame에 개발자 도구가 필요합니다.");
             yield return WaitFor(() => !Property<bool>(manager, "IsTransitioning"));
+            // 일차 전환 완료 뒤 개발자 UI의 다음 갱신까지 기다려 실제 클릭 가능한 상태에서 시작합니다.
+            yield return WaitFor(() => Field<UnityEngine.UI.Button>(tools, "menuButton").interactable);
         }
 
         [UnityTearDown]
@@ -398,6 +400,11 @@ namespace GE.MiniGames.PlayModeTests
         [UnityTest]
         public IEnumerator MouseRetry_RestartsMainGame_AndNewDeveloperMenuStillReceivesClicks()
         {
+            // 재시작 전 실제 발생 기록을 만들고 새 MainGame에서 확률 이력이 초기화되는지 함께 확인합니다.
+            Assert.That((bool)Call(director, "TryRunEventForDevelopment", visit), Is.True);
+            var previousEntry = MainGameTestEvents.Entries(director).Cast<object>()
+                .First(entry => MainGameTestEvents.Event(entry) == visit);
+            Assert.That(Property<int>(previousEntry, "OccurrenceCount"), Is.EqualTo(1));
             var reason = Type.GetType("EGameOverReason, Assembly-CSharp", true);
             Call(manager, "TriggerGameOver", Enum.Parse(reason, "CaughtByMother"));
             Assert.That(Time.timeScale, Is.Zero);
@@ -412,7 +419,14 @@ namespace GE.MiniGames.PlayModeTests
             yield return WaitFor(() => !Property<bool>(manager, "IsTransitioning"));
             Assert.That(Property<int>(manager, "CurrentLives"), Is.EqualTo(3));
             Assert.That(Time.timeScale, Is.EqualTo(1f));
+            foreach (var entry in MainGameTestEvents.Entries(director))
+            {
+                Assert.That(Property<int>(entry, "OccurrenceCount"), Is.Zero);
+                Assert.That(Property<float>(entry, "CurrentProbabilityPercent"),
+                    Is.EqualTo(Property<int>(entry, "Weight")).Within(0.0001f));
+            }
             Assert.That(Object.FindObjectsByType<EventSystem>(FindObjectsSortMode.None).Count(system => system.isActiveAndEnabled), Is.EqualTo(1));
+            yield return WaitFor(() => Field<UnityEngine.UI.Button>(tools, "menuButton").interactable);
             yield return PointerClick(Field<UnityEngine.UI.Button>(tools, "menuButton"));
             Assert.That(Field<GameObject>(tools, "toolsPanel").activeSelf, Is.True);
         }

@@ -14,9 +14,23 @@ public sealed class MainGameEventDirector : MonoBehaviour
         [SerializeField, Min(0), InspectorName("가중치")]
         [Tooltip("0이면 선택하지 않습니다. 선택 비율은 실행 가능한 이벤트들의 가중치 합을 기준으로 계산합니다.")]
         private int weight = 1;
+        [Header("Runtime Probability (Read for debugging)")]
+        [Tooltip("현재 실행 가능한 이벤트를 기준으로 계산한 다음 추첨 확률(%)입니다. 자동 갱신되는 조회용 값입니다.")]
+        [SerializeField] private float currentProbabilityPercent;
+        [Tooltip("이번 MainGame에서 이 이벤트가 실제로 시작된 횟수입니다. 전체 재시작 시 초기화됩니다.")]
+        [SerializeField] private int occurrenceCount;
 
         public MainGameEventBase Event => eventBehaviour;
         public int Weight => Mathf.Max(0, weight);
+        public float CurrentProbabilityPercent => currentProbabilityPercent;
+        public int OccurrenceCount => occurrenceCount;
+
+        // 기본 가중치는 수정하지 않고 실행 중 결과만 표시해 Inspector 설정과 재시작 기준을 보존합니다.
+        internal void SetRuntimeProbability(float probability, int count)
+        {
+            currentProbabilityPercent = probability;
+            occurrenceCount = count;
+        }
 
         public EventEntry(MainGameEventBase eventBehaviour, int weight)
         {
@@ -30,9 +44,14 @@ public sealed class MainGameEventDirector : MonoBehaviour
     [SerializeField, HideInInspector]
     private List<MainGameEventBase> events = new List<MainGameEventBase>();
     [Header("Weighted Random Events")]
-    [Tooltip("이벤트 참조와 가중치를 함께 설정합니다. 실행 가능한 이벤트들의 가중치 합을 기준으로 확률을 계산합니다.")]
+    [Tooltip("이벤트 참조와 기본 가중치를 설정합니다. 시작 확률을 계산한 뒤 실제 발생 이력에 따라 다음 확률을 줄입니다.")]
     [SerializeField, InspectorName("이벤트별 선택 가중치")]
     private List<EventEntry> eventEntries = new List<EventEntry>();
+    [Header("Event Repeat Probability")]
+    [Tooltip("이벤트가 실제로 시작될 때마다 해당 이벤트의 다음 확률에서 줄일 퍼센트포인트입니다. 예: 38%에서 4를 줄이면 34%입니다. 0이면 감소하지 않습니다.")]
+    [SerializeField, Min(0f)] private float probabilityReductionPercent = 4f;
+    [Tooltip("실행 가능한 각 이벤트의 최소 실제 확률(%)입니다. 가중치 0은 계속 제외하며, 후보가 많아 불가능한 설정은 100/후보 수로 보정합니다.")]
+    [SerializeField, Min(0f)] private float minimumEventProbabilityPercent = 1f;
     [Header("Next Event Delay (Seconds)")]
     [Tooltip("이벤트가 완전히 종료된 뒤 다음 이벤트까지의 기본 대기 범위입니다. X=최소, Y=최대입니다. 아래의 2개 클리어당 감소량을 적용하며, 변경값은 다음 대기 예약부터 반영됩니다.")]
     [SerializeField] private Vector2 intervalSeconds = new Vector2(30f, 120f);
@@ -48,6 +67,11 @@ public sealed class MainGameEventDirector : MonoBehaviour
     [SerializeField] private DirectorState state;
     [SerializeField] private float secondsUntilNextEvent;
     private readonly List<EventEntry> candidates = new List<EventEntry>();
+    // 발생 순서를 보관하여 Inspector 설정이나 실행 가능 후보가 바뀌어도 누적 이력을 잃지 않고 다시 계산합니다.
+    private readonly List<MainGameEventBase> eventHistory = new List<MainGameEventBase>();
+    private readonly Dictionary<MainGameEventBase, int> occurrenceCounts = new Dictionary<MainGameEventBase, int>();
+    private readonly Dictionary<EventEntry, double> candidateProbabilities = new Dictionary<EventEntry, double>();
+    private readonly HashSet<EventEntry> minimumProbabilityEntries = new HashSet<EventEntry>();
     private MainGameEventBase activeEvent;
 
     public DirectorState State => state;
@@ -72,9 +96,14 @@ public sealed class MainGameEventDirector : MonoBehaviour
         else ScheduleNextEvent();
     }
 
+    // 다른 이벤트의 Awake가 끝난 뒤 첫 확률 표시를 갱신하여 초기화 순서에 따른 후보 누락을 막습니다.
+    private void Start() => RefreshProbabilities(true);
+
     private void Update()
     {
         if (state == DirectorState.Stopped) return;
+        // 일차 화면이 표시되는 동안 다음 이벤트 대기를 소비하지 않습니다. 페이드가 끝난 뒤부터 진행합니다.
+        if (miniGameManager != null && miniGameManager.IsDayIntroActive) return;
         if (state == DirectorState.Running)
         {
             // 완료는 각 이벤트의 엄마 퇴장과 문·창문 닫힘까지 포함합니다. 그 프레임부터 새 대기 시간을 셉니다.
@@ -91,7 +120,7 @@ public sealed class MainGameEventDirector : MonoBehaviour
         TryStartRandomEvent();
     }
 
-    // 자동 예약과 개발자 도구가 같은 가중치 선택 경로를 사용합니다. 이전 종류가 다시 선택되는 것도 허용합니다.
+    // 자동 예약과 무작위 즉시 실행이 같은 현재 확률을 사용합니다. 이전 종류도 줄어든 확률로 다시 선택될 수 있습니다.
     private bool TryStartRandomEvent()
     {
         var selected = SelectEvent(Random.value);
@@ -116,6 +145,11 @@ public sealed class MainGameEventDirector : MonoBehaviour
             ScheduleNextEvent();
             return false;
         }
+        // 자동 추첨과 개발자 즉시 실행 모두 실제 시작에 성공했을 때만 한 번 기록합니다. 실패·조회·취소는 추가 차감하지 않습니다.
+        eventHistory.Add(selected);
+        occurrenceCounts.TryGetValue(selected, out int count);
+        occurrenceCounts[selected] = count + 1;
+        RefreshProbabilities(true);
         return true;
     }
 
@@ -123,7 +157,7 @@ public sealed class MainGameEventDirector : MonoBehaviour
     public bool CanRunEventForDevelopment(MainGameEventBase requested)
     {
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
-        return isActiveAndEnabled && miniGameManager != null && !miniGameManager.IsGameOver && !miniGameManager.IsGameFinished &&
+        return isActiveAndEnabled && miniGameManager != null && !miniGameManager.IsGameOver && !miniGameManager.IsGameFinished && !miniGameManager.IsDayIntroActive &&
             requested != null && requested.isActiveAndEnabled && requested.CanRun &&
             eventEntries.Exists(entry => entry != null && entry.Event == requested);
 #else
@@ -140,30 +174,112 @@ public sealed class MainGameEventDirector : MonoBehaviour
         return TryStartEvent(requested);
     }
 
-    // 누적 가중치 구간으로 선택합니다. double 합계로 큰 정수들의 덧셈 오버플로를 피하고, 0 가중치는 제외합니다.
+    // 누적 실제 확률로 선택합니다. 조회만으로 이력을 바꾸지 않으며, 가중치 0과 실행 불가능한 항목은 계속 제외합니다.
     private MainGameEventBase SelectEvent(float normalizedRoll)
     {
-        candidates.Clear();
-        double totalWeight = 0d;
-        foreach (var entry in eventEntries)
-        {
-            if (entry == null || entry.Weight <= 0) continue;
-            var behaviour = entry.Event;
-            if (behaviour == null || !behaviour.isActiveAndEnabled || behaviour.IsRunning || !behaviour.CanRun) continue;
-            candidates.Add(entry);
-            totalWeight += entry.Weight;
-        }
-        if (candidates.Count == 0) return null;
-
-        double roll = Mathf.Clamp01(normalizedRoll) * totalWeight;
-        double cumulativeWeight = 0d;
+        RefreshProbabilities(false);
+        double totalProbability = 0d;
+        foreach (var entry in candidates) totalProbability += candidateProbabilities[entry];
+        double roll = Mathf.Clamp01(normalizedRoll) * totalProbability;
+        double cumulativeProbability = 0d;
+        MainGameEventBase lastPositiveEvent = null;
         foreach (var entry in candidates)
         {
-            cumulativeWeight += entry.Weight;
-            if (roll < cumulativeWeight) return entry.Event;
+            double probability = candidateProbabilities[entry];
+            if (probability <= 0d) continue;
+            lastPositiveEvent = entry.Event;
+            cumulativeProbability += probability;
+            if (roll < cumulativeProbability) return entry.Event;
         }
-        // Random.value의 상한 1도 포함될 수 있으므로 마지막 유효 항목으로 마무리합니다.
-        return candidates[candidates.Count - 1].Event;
+        // 최소 확률을 0으로 설정해 소진된 항목이 있어도 상한 1에서는 마지막 양수 확률 항목만 선택합니다.
+        return lastPositiveEvent;
+    }
+
+    // 실행 중인 이벤트도 포함하면 '현재 연출이 끝난 뒤'의 확률을 Inspector에 표시할 수 있습니다.
+    private void RefreshProbabilities(bool includeRunningEvents)
+    {
+        candidates.Clear();
+        candidateProbabilities.Clear();
+        foreach (var entry in eventEntries)
+        {
+            if (entry == null) continue;
+            var behaviour = entry.Event;
+            int count = 0;
+            if (behaviour != null) occurrenceCounts.TryGetValue(behaviour, out count);
+            entry.SetRuntimeProbability(0f, count);
+            if (entry.Weight <= 0 || behaviour == null || !behaviour.isActiveAndEnabled ||
+                (!includeRunningEvents && behaviour.IsRunning) || !behaviour.CanRun) continue;
+            candidates.Add(entry);
+        }
+        if (candidates.Count == 0) return;
+
+        double minimum = System.Math.Min(Mathf.Clamp(minimumEventProbabilityPercent, 0f, 100f), 100d / candidates.Count);
+        AssignInitialProbabilities(minimum);
+        double reduction = Mathf.Clamp(probabilityReductionPercent, 0f, 100f);
+        if (reduction > 0d)
+            foreach (var occurred in eventHistory) ApplyOccurrenceReduction(occurred, reduction, minimum);
+        foreach (var entry in candidates)
+        {
+            occurrenceCounts.TryGetValue(entry.Event, out int count);
+            entry.SetRuntimeProbability((float)candidateProbabilities[entry], count);
+        }
+    }
+
+    // 원래 가중치 비율을 유지하되 최소 확률 미만인 항목만 먼저 고정하고 남은 확률을 재배분합니다.
+    private void AssignInitialProbabilities(double minimum)
+    {
+        minimumProbabilityEntries.Clear();
+        double remainingWeight = 0d;
+        foreach (var entry in candidates) remainingWeight += entry.Weight;
+        double remainingProbability = 100d;
+        bool changed;
+        do
+        {
+            changed = false;
+            foreach (var entry in candidates)
+            {
+                if (minimumProbabilityEntries.Contains(entry)) continue;
+                double probability = remainingWeight > 0d ? remainingProbability * entry.Weight / remainingWeight : 0d;
+                if (probability + 0.000000000001d >= minimum) continue;
+                candidateProbabilities[entry] = minimum;
+                minimumProbabilityEntries.Add(entry);
+                remainingProbability -= minimum;
+                remainingWeight -= entry.Weight;
+                changed = true;
+            }
+        } while (changed && minimumProbabilityEntries.Count < candidates.Count);
+        foreach (var entry in candidates)
+            if (!minimumProbabilityEntries.Contains(entry))
+                candidateProbabilities[entry] = remainingWeight > 0d ? remainingProbability * entry.Weight / remainingWeight : minimum;
+    }
+
+    // 실제 확률에서 감소량을 뺀 뒤 다른 후보의 현재 비율대로 돌려줍니다. 총합과 최소 확률을 함께 보장합니다.
+    private void ApplyOccurrenceReduction(MainGameEventBase occurred, double reduction, double minimum)
+    {
+        if (occurred == null) return;
+        double selectedTotal = 0d, otherTotal = 0d;
+        int selectedEntries = 0;
+        foreach (var entry in candidates)
+        {
+            if (entry.Event == occurred)
+            {
+                selectedTotal += candidateProbabilities[entry];
+                selectedEntries++;
+            }
+            else otherTotal += candidateProbabilities[entry];
+        }
+        double availableReduction = selectedTotal - selectedEntries * minimum;
+        // 후보가 하나뿐이면 다른 곳에 배분할 수 없으므로 100%를 유지합니다.
+        if (otherTotal <= 0d || availableReduction <= 0.000000000001d) return;
+        double loss = System.Math.Min(reduction, availableReduction);
+        foreach (var entry in candidates)
+        {
+            double probability = candidateProbabilities[entry];
+            double change = entry.Event == occurred
+                ? -loss * System.Math.Max(0d, probability - minimum) / availableReduction
+                : loss * probability / otherTotal;
+            candidateProbabilities[entry] = System.Math.Max(minimum, probability + change);
+        }
     }
 
     // 기존 씬/프리팹은 기본 가중치 1로 한 번만 이전합니다. 이미 설정된 가중치와 새 목록은 덮어쓰지 않습니다.
@@ -180,7 +296,7 @@ public sealed class MainGameEventDirector : MonoBehaviour
     // 즉시 실행은 현재 연출을 먼저 취소합니다. 소리·엄마·문 정리는 각 이벤트의 Cancel 계약을 통해 수행합니다.
     public bool TryRunNextEventImmediately()
     {
-        if (!isActiveAndEnabled || miniGameManager == null || miniGameManager.IsGameOver || miniGameManager.IsGameFinished)
+        if (!isActiveAndEnabled || miniGameManager == null || miniGameManager.IsGameOver || miniGameManager.IsGameFinished || miniGameManager.IsDayIntroActive)
             return false;
         if (activeEvent != null) activeEvent.Cancel();
         activeEvent = null;
@@ -190,13 +306,14 @@ public sealed class MainGameEventDirector : MonoBehaviour
     private void LateUpdate()
     {
         // 매니저의 Update에서 Shift 숨김을 먼저 반영합니다. Tab 정지 여부는 발각을 막지 않습니다.
-        if (IsDetectionActive && miniGameManager != null && !miniGameManager.IsMiniGameHidden)
+        if (IsDetectionActive && miniGameManager != null && !miniGameManager.IsDayIntroActive && !miniGameManager.IsMiniGameHidden)
             miniGameManager.TriggerGameOver(EGameOverReason.CaughtByMother);
     }
 
     // 이벤트 완료 뒤 MiniGameManager의 누적 클리어 수로 난이도를 계산합니다. 기본 범위를 직접 줄이지 않아 중복 예약이나 재시작 때 감소량이 누적되지 않습니다.
     private void ScheduleNextEvent()
     {
+        RefreshProbabilities(true);
         int clearedPairs = miniGameManager != null ? Mathf.Max(0, miniGameManager.CurrentClearedCount) / 2 : 0;
         float min = Mathf.Max(0f, intervalSeconds.x - clearedPairs * Mathf.Max(0f, minimumDelayReduction));
         // 짧은 기본 대기 범위에서도 음수와 최소/최대 역전을 방지합니다. 이미 진행 중인 대기는 재추첨하지 않습니다.
@@ -213,6 +330,8 @@ public sealed class MainGameEventDirector : MonoBehaviour
         intervalSeconds.y = Mathf.Max(intervalSeconds.x, intervalSeconds.y);
         minimumDelayReduction = Mathf.Max(0f, minimumDelayReduction);
         maximumDelayReduction = Mathf.Max(0f, maximumDelayReduction);
+        probabilityReductionPercent = Mathf.Clamp(probabilityReductionPercent, 0f, 100f);
+        minimumEventProbabilityPercent = Mathf.Clamp(minimumEventProbabilityPercent, 0f, 100f);
     }
 
     private void HandleGameOver(EGameOverReason reason) => StopEvents();

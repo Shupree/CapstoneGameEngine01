@@ -54,7 +54,7 @@ public sealed class MainGameDeveloperTools : MonoBehaviour
     }
 
     private bool CanUse => IsAvailableInThisBuild && Application.isPlaying && miniGameManager != null &&
-        miniGameManager.isActiveAndEnabled && !miniGameManager.IsGameOver && !miniGameManager.IsGameFinished;
+        miniGameManager.isActiveAndEnabled && !miniGameManager.IsGameOver && !miniGameManager.IsGameFinished && !miniGameManager.IsDayIntroActive;
 
     // 카메라가 개발자 패널을 펼친 동안 커서를 풀어 버튼을 조작할 수 있게 합니다.
     public bool IsPanelOpen => isActiveAndEnabled && toolsPanel != null && toolsPanel.activeInHierarchy;

@@ -43,7 +43,8 @@ namespace GE.MiniGames.PlayModeTests
             actor = Find("MotherActorController");
             door = Find("DoorController");
             Assert.That(footsteps, Is.Not.Null);
-            yield return WaitFor(() => !Field<bool>(manager, "isLoading"));
+            // 씬 로드뿐 아니라 일차 표시가 끝나 입력·이벤트가 열리는 시점까지 기다립니다.
+            yield return WaitFor(() => !Property<bool>(manager, "IsTransitioning"));
             // 게임기가 보일 때도 안전한 연출인지 검증하며, 실제 사용자 입력과 미니게임의 로컬 실패는 분리합니다.
             manager.enabled = false;
             Field<MiniGameController>(manager, "currentMiniGameController").KeyboardInputEnabled = false;
@@ -236,6 +237,126 @@ namespace GE.MiniGames.PlayModeTests
             }
             finally { Object.Destroy(root); }
             yield return null;
+        }
+
+        [UnityTest]
+        public IEnumerator RepeatProbability_SuccessfulStartsReduceActualPercentToFloor_WithoutChangingBaseWeights()
+        {
+            Assert.That(Field<float>(director, "probabilityReductionPercent"), Is.EqualTo(4f));
+            Assert.That(Field<float>(director, "minimumEventProbabilityPercent"), Is.EqualTo(1f));
+            Select(0f);
+            Assert.That(Chance(footsteps), Is.EqualTo(8f).Within(0.0001f));
+            // 개발자 버튼과 같은 경로로 반복 실행하여 실제 확률이 4%p씩 줄고 하한에 멈추는지 확인합니다.
+            foreach (float expected in new[] { 4f, 1f, 1f })
+            {
+                Assert.That(RunForDevelopment(footsteps), Is.True);
+                Assert.That(Chance(footsteps), Is.EqualTo(expected).Within(0.0001f));
+                AssertProbabilityTotal();
+            }
+            Assert.That(Property<int>(EntryFor(footsteps), "OccurrenceCount"), Is.EqualTo(3));
+            Assert.That(Property<int>(EntryFor(footsteps), "Weight"), Is.EqualTo(8));
+            float before = Chance(computerScare);
+            Assert.That(RunForDevelopment(computerScare), Is.True);
+            Assert.That(Chance(computerScare), Is.EqualTo(before - 4f).Within(0.0001f));
+            Assert.That(Chance(footsteps), Is.GreaterThan(1f), "줄어든 확률은 다른 후보들에게 현재 비율대로 돌아갑니다.");
+            AssertProbabilityTotal();
+            yield return null;
+        }
+
+        [UnityTest]
+        public IEnumerator RepeatProbability_FailedStartsDoNotCount_AndInspectorSettingsRecalculateHistory()
+        {
+            footsteps.enabled = false;
+            Assert.That(RunForDevelopment(footsteps), Is.False);
+            var tryStart = director.GetType().GetMethod("TryStartEvent", PrivateInstance);
+            Assert.That((bool)tryStart.Invoke(director, new object[] { footsteps }), Is.False);
+            footsteps.enabled = true;
+            Select(0f);
+            Assert.That(Property<int>(EntryFor(footsteps), "OccurrenceCount"), Is.Zero);
+            Assert.That(Chance(footsteps), Is.EqualTo(8f).Within(0.0001f));
+            Set(director, "probabilityReductionPercent", 2f);
+            Set(director, "minimumEventProbabilityPercent", 3f);
+            foreach (float expected in new[] { 6f, 4f, 3f })
+            {
+                Assert.That(RunForDevelopment(footsteps), Is.True);
+                Assert.That(Chance(footsteps), Is.EqualTo(expected).Within(0.0001f));
+            }
+            Call(director, "StopEvents");
+            Set(director, "probabilityReductionPercent", 0f);
+            Select(0f);
+            Assert.That(Chance(footsteps), Is.EqualTo(8f).Within(0.0001f));
+            Assert.That(Property<int>(EntryFor(footsteps), "OccurrenceCount"), Is.EqualTo(3));
+            AssertProbabilityTotal();
+            yield return null;
+        }
+
+        [UnityTest]
+        public IEnumerator RepeatProbability_EligibilityChangesKeepHistory_AndMinimumIsFeasibleForCandidates()
+        {
+            Assert.That(RunForDevelopment(footsteps), Is.True);
+            Call(director, "StopEvents");
+            footsteps.enabled = false;
+            Select(0f);
+            Assert.That(Chance(footsteps), Is.Zero);
+            footsteps.enabled = true;
+            Select(0f);
+            Assert.That(Chance(footsteps), Is.EqualTo(4f).Within(0.0001f));
+            // 실행 가능한 항목 수와 기본 비율이 바뀌어도 0 가중치는 되살리지 않고 가능한 하한을 보장합니다.
+            foreach (var entry in MainGameTestEvents.Entries(director)) MainGameTestEvents.SetWeight(entry, 0);
+            MainGameTestEvents.SetWeight(EntryFor(footsteps), 1);
+            MainGameTestEvents.SetWeight(EntryFor(visit), 99);
+            Set(director, "minimumEventProbabilityPercent", 10f);
+            Select(0f);
+            Assert.That(Chance(footsteps), Is.EqualTo(10f).Within(0.0001f));
+            Assert.That(Chance(visit), Is.EqualTo(90f).Within(0.0001f));
+            Set(director, "minimumEventProbabilityPercent", 90f);
+            Select(0f);
+            Assert.That(Chance(footsteps), Is.EqualTo(50f).Within(0.0001f));
+            Assert.That(Chance(visit), Is.EqualTo(50f).Within(0.0001f));
+            MainGameTestEvents.SetWeight(EntryFor(visit), 0);
+            Assert.That(Select(1f), Is.SameAs(footsteps));
+            Assert.That(Chance(footsteps), Is.EqualTo(100f).Within(0.0001f));
+            Assert.That(Chance(visit), Is.Zero);
+            Assert.That(Property<int>(EntryFor(footsteps), "OccurrenceCount"), Is.EqualTo(1));
+            yield return null;
+        }
+
+        [UnityTest]
+        public IEnumerator RepeatProbability_ZeroFloorNeverSelectsExhaustedEventAtRollBoundary()
+        {
+            foreach (var entry in MainGameTestEvents.Entries(director)) MainGameTestEvents.SetWeight(entry, 0);
+            MainGameTestEvents.SetWeight(EntryFor(footsteps), 1);
+            MainGameTestEvents.SetWeight(EntryFor(computerScare), 99);
+            Set(director, "probabilityReductionPercent", 100f);
+            Set(director, "minimumEventProbabilityPercent", 0f);
+            Assert.That(RunForDevelopment(footsteps), Is.True);
+            Call(director, "StopEvents");
+            Assert.That(Select(0f), Is.SameAs(computerScare));
+            Assert.That(Select(1f), Is.SameAs(computerScare));
+            Assert.That(Chance(footsteps), Is.Zero);
+            Assert.That(Chance(computerScare), Is.EqualTo(100f).Within(0.0001f));
+            yield return null;
+        }
+
+        // 확률 조회와 실제 시작을 분리하여 추첨 조회만으로 감소하지 않는지 같은 Director 경로로 검증합니다.
+        private object EntryFor(MonoBehaviour behaviour)
+        {
+            foreach (var entry in MainGameTestEvents.Entries(director))
+                if (MainGameTestEvents.Event(entry) == behaviour) return entry;
+            Assert.Fail("등록된 이벤트의 확률 항목이 필요합니다.");
+            return null;
+        }
+
+        private float Chance(MonoBehaviour behaviour) => Property<float>(EntryFor(behaviour), "CurrentProbabilityPercent");
+        private bool RunForDevelopment(MonoBehaviour behaviour) => (bool)director.GetType()
+            .GetMethod("TryRunEventForDevelopment").Invoke(director, new object[] { behaviour });
+
+        private void AssertProbabilityTotal()
+        {
+            float total = 0f;
+            foreach (var entry in MainGameTestEvents.Entries(director))
+                total += Property<float>(entry, "CurrentProbabilityPercent");
+            Assert.That(total, Is.EqualTo(100f).Within(0.0001f));
         }
 
         private string Phase => Property<object>(footsteps, "Phase").ToString();

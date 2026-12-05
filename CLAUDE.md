@@ -71,9 +71,10 @@ Lobby
 | --- | --- |
 | `Assets/Scripts/Manager/MenuManager.cs` | Lobby → MainGame의 상위 씬 전환. 미니게임 재시도나 다음 미니게임 선택을 이곳에 연결하지 않는다. |
 | `Assets/Scripts/Manager/MiniGameManager.cs` | Additive 씬 관리, 클리어 집계, 목숨, MainGame의 Tab·Shift 입력, 게임오버·전체 재시작. |
+| `Assets/Scripts/MainGame/MainGameDayTransition.cs` | 씬의 검은 배경과 Galmuri 일차 문구를 유지한 뒤 함께 페이드한다. 기본 유지 1초·페이드 1.5초. 첫 진입 1일차, 확정된 전체 Retry만 일차 증가, 로비 새 게임은 1일차다. |
 | `Assets/Scripts/Utilities/SingletonMono.cs` | 싱글턴 생성·중복 방지·수명 관리. 상속 클래스의 `Awake`와 `OnDestroy`에서 기존 기본 처리를 보존한다. |
 | `Assets/Scripts/Commons/ComEnum.cs` | `ESceneType`, 확장 가능한 패배 원인 `EGameOverReason`. |
-| `Assets/Scripts/MainGame/MainGameEventDirector.cs` | 이벤트 완료 뒤 30~120초 대기, Inspector의 이벤트·가중치 목록으로 선택, 동시 실행 방지, 숨김 상태 기반 공통 발각 판정. 씬 수명에 종속된다. |
+| `Assets/Scripts/MainGame/MainGameEventDirector.cs` | 이벤트 완료 뒤 대기, 기본 가중치와 발생 이력으로 선택. 실제 시작 성공마다 다음 확률을 기본 4%p 줄이고 1% 하한·합계 100%를 보장한다. 동시 실행 방지와 숨김 상태 기반 공통 발각 판정을 담당한다. |
 | `Assets/Scripts/MainGame/MainGameEventBase.cs` | 개별 이벤트의 실행·완료·취소·발각 구간 계약. 새로운 이벤트는 이 타입을 상속해 Director 목록에 등록한다. |
 | `Assets/Scripts/MainGame/MotherDoorVisitEvent.cs` | 발걸음 → 문 열기 → 침대 관찰 → 퇴장 → 문 닫기의 순서와 발각 시간. |
 | `Assets/Scripts/MainGame/MotherDoorRushEvent.cs` | 같은 문 방문 경고 → 완전 개방 뒤 뜸 → 빠른 왕복·짧은 관찰. 별도 가중치 항목이며 공용 배우·문·경로를 사용한다. |
@@ -92,7 +93,7 @@ Lobby
 | `Assets/Scripts/MainGame/DoorController.cs` | 기존 경첩 회전과 Open/Close/IsOpen/IsClosed API. 입력과 발각 판정은 외부 책임이다. |
 | `Assets/Scripts/MainGame/MainGameDeveloperTools.cs` | Editor·Development Build 전용 텍스트 버튼 UI. 이벤트 즉시 실행과 지정 미니게임 로드를 매니저 API에 위임한다. |
 | `Assets/Scripts/MainGame/MiniGameScreenGlow.cs` | `Base/MiniGameScreenLight`(Point Light)에 붙어 미니게임 viewport의 평균 색을 화면 복사·비동기 읽기로 샘플링해 조명 색·세기로 옮긴다. 매니저는 Inspector 참조로 조회만 하며(`IsMiniGameHidden`, `MiniGameViewportRect`), 숨김·게임오버·미니게임 없음이면 꺼진다. 방 주변광·달빛 값은 [셰이더 가이드 9장](Assets/Rendering/RetroScreen/SHADER_GUIDE.md)을 따른다. |
-| `Assets/Scripts/MainGame/MainGameCameraLookController.cs` | Shift 숨김에서 커서를 중앙에 숨겨 고정하고 상대 마우스 입력과 화살표로 좌우 시선을 제어한다. 화면을 올리면 커서를 풀고 마지막 각도를 유지한다. |
+| `Assets/Scripts/MainGame/MainGameCameraLookController.cs` | Shift 숨김에서 커서를 중앙에 숨겨 고정하고 상대 마우스 입력과 방향키로 상하좌우 시선을 제어한다. 화면을 올리면 커서를 풀고 마지막 각도를 유지한다. |
 | `Assets/Scripts/MiniGames/Common` | `IMiniGame`, `MiniGameController`, 결과·상태 계약, 단독 실행용 UI. 변경 시 모든 미니게임에 미칠 영향을 확인한다. |
 | `Assets/Scripts/MiniGames/<게임>` | 게임별 Model(규칙)·Game(공통 계약 연결)·View(화면 표시). 전체 목숨이나 다음 씬을 직접 관리하지 않는다. 게임별 규칙은 `Assets/MiniGames/<게임>/README.md`가 있는 경우 그 문서를 따른다. |
 | `Assets/Scripts/MiniGames/Editor` | Editor 전용 씬 구성·검증 도구. 런타임 코드와 분리한다. |
@@ -173,6 +174,7 @@ MiniGameManager.Singleton.TriggerGameOver(EGameOverReason.CaughtByMother);
 - `LivesChanged`, `GameOverTriggered`를 연동할 수 있다. 구독한 쪽은 자신의 수명에 맞춰 구독을 해제한다.
 - 전체 게임오버 화면의 R과 `Retry?` 클릭은 `RestartMainGame()`을 호출한다. Additive 씬 정리 → MainGame 전체 재로드 → 새 매니저의 `Awake()`에서 목숨 3개와 클리어 수 0으로 초기화하는 흐름을 유지한다.
 - 미니게임 로딩 중 발각된 경우와 Retry 연속 클릭도 고려한다. 기존 로드 대기·중복 재시작 차단을 제거하지 않는다.
+- `DayTransitionCanvas`의 Image 한 개·흰 Galmuri Text 한 개는 요청된 일차 화면이다. `MiniGameManager`가 검은 화면 뒤에 `MiniGame00`을 먼저 로드하고 `MainGameDayTransition.PlayIntro()`를 기다린다. `IsTransitioning`은 이 연출과 입력 복원까지 포함한다. 엄마 타이머·개발자 도구·R/Shift 입력은 `IsDayIntroActive` 동안 대기한다. 일차 증가는 `RestartMainGame`의 중복 가드 뒤에서만 하고, 로비 새 게임은 `BeginNewSession`으로 초기화한다. 연출은 unscaled time을 사용하며 전역 시간 정지를 추가하지 않는다.
 - 재시작 시 기존 싱글턴이 남아 새 매니저를 중복 인스턴스로 제거하는 문제가 생기지 않게 한다. `RoutineRestartMainGame()`의 씬 이동·정리 순서를 임의로 생략하지 않는다.
 - 재시작·종료 뒤 0배 시간이 남지 않아야 한다. 미니게임만 초기화하고 MainGame 전체 재시작이 됐다고 보고하지 않는다.
 
@@ -208,7 +210,7 @@ MainGame
 - MainGame의 기존 EventSystem은 씬 최상위에 둔다. 비활성화할 수 있는 `UIsRoot`·개발자 패널·정지/게임오버 오버레이 아래로 다시 넣지 않는다. Canvas를 숨기면 다른 Canvas의 버튼까지 입력을 잃는 문제가 재발한다.
 - 미니게임 카메라는 매니저가 지정하는 viewport를 따른다. 현재 기본값은 `(0.15, 0.15, 0.7, 0.7)`, depth는 `1`이다. 전체 화면으로 덮어쓰지 않는다.
 - 새 미니게임 카메라가 `Camera.main` 선택을 방해하지 않도록 태그를 확인한다. 카메라·Canvas·조명·오디오 등 Additive 씬 간 간섭을 함께 확인한다.
-- `Base/Main Camera`의 시선은 `MainGameCameraLookController`가 담당한다. Y축 회전 한계는 `Left Yaw Offset`(음수, 책상)과 `Right Yaw Offset`(양수, 창문)이다. 방향키 각속도는 약 66.89도/초다. 마우스는 `Mouse Sensitivity`(기본 0.1도/픽셀)와 `Mouse Dead Zone Pixels`(기본 2)를 Inspector에서 조절하며, 데드존을 넘은 이동량에 비례해 회전한다. 화면 재표시·미니게임 교체는 마지막 시선을 유지하고 전체 Retry에서 최초 구도로 돌아온다.
+- `Base/Main Camera`의 시선은 `MainGameCameraLookController`가 담당한다. Y축 회전 한계는 `Left Yaw Offset`(음수, 책상)과 `Right Yaw Offset`(양수, 창문)이다. 상하는 `Look Up Limit Degrees`(기본 위 20도)·`Look Down Limit Degrees`(기본 0도, 최초 각도까지 복귀)로 조절한다. ↑·마우스 위 이동은 올려다보고 ↓·마우스 아래 이동은 내려다본다. 방향키 각속도는 두 축 모두 약 66.89도/초다. `Mouse Sensitivity`와 `Mouse Dead Zone Pixels`도 각 축에 독립적으로 같은 값을 적용하며, 방향키 우선권은 누른 축에만 적용한다. 화면 재표시·미니게임 교체는 마지막 상하좌우 시선을 유지하고 전체 Retry에서 최초 구도로 돌아온다. 위치·롤·FOV·미니게임 카메라에는 관여하지 않는다.
 - Shift로 미니게임을 숨기면 `CursorLockMode.Locked`로 커서를 중앙에 숨겨 고정한다. 상대 마우스 델타 방향으로 회전하며 고정 직후 프레임의 델타는 버린다. 화면 복원·게임오버·목표 달성·포커스 상실·카메라 비활성화 때 커서를 해제한다. 개발자 패널은 게임기를 든 상태에서 먼저 펼치며, 펼친 동안 커서를 풀어 버튼을 조작하게 한다.
 - 방 소품의 단색 placeholder(천장 URP 기본 Lit, 침대 커버·매트리스·베개, 의자, 키보드·마우스·모니터 테두리, 천장등, 벽 바깥면)는 `Assets/_Art/Materials/Room/`의 머티리얼로 씬 렌더러에 직접 지정했다(`Tools > Art > Build And Apply Room Detail Materials`). FBX 임포터 리맵으로 바꾸지 않는다. 다른 오브젝트가 다른 FBX의 내장 머티리얼을 직접 참조하고 있어 리맵하면 그 참조가 누락(분홍)된다. 모니터 화면 슬롯(1번, 컴퓨터 등장 이벤트가 교체), 유리, 문·옷장 손잡이는 그대로 둔다.
 - 창밖 풍경은 `Map/NightView`의 Unlit 배경판(그림자 끔)이다. 카메라나 창의 위치를 옮기면 `Tools > Art > Build Night Window Views (Active Scene)`를 다시 실행한다. 조절 방법은 [셰이더 가이드 9장](Assets/Rendering/RetroScreen/SHADER_GUIDE.md)을 따른다.
@@ -219,8 +221,8 @@ MainGame
 - 개발자 도구는 MainGame의 `DeveloperToolsCanvas`에 미리 배치한다. 일반 빌드에서는 숨긴다. 강제 미니게임 교체 버튼은 현재 MiniGame01~04 네 개만 있으며, 목숨·클리어 수·엄마 이벤트를 보존하고 R 시작 대기로 연다. 이벤트 즉시 실행은 기존 이벤트를 취소한 뒤 무작위 실행한다.
 - `MainGameEvents/PlayerHeartbeat`는 Shift로 게임기를 숨긴 동안 `Heartbeat_Fast`를 반복한다. Audio Source의 Volume을 기준으로 안전 구간에는 56.25%, Director가 보고하는 발각 구간에는 100%로 재생한다.
 - 이벤트 간격과 침대 관찰 시간의 Inspector 설정 위치·개발자 도구 동작은 [MainGame 가이드](Assets/Scripts/MainGame/README.md)를 따른다.
-- 개발자 도구에는 무작위 실행 외에 아홉 이벤트의 지정 실행 버튼이 있다. `eventShortcuts` 목록으로 버튼·이벤트를 연결하고 OnClick에 `RunEventImmediately(MainGameEventBase)`와 대상을 저장한다. Director의 `TryRunEventForDevelopment`는 가중치를 무시하되 등록·활성·참조·게임 종료 상태를 검사하고, 유효한 요청만 기존 이벤트를 취소한 뒤 실행한다. 같은 종류도 재실행하며 확률·진행도는 유지한다. 새 이벤트 버튼에 타입별 분기나 전용 메서드를 추가하지 않는다.
-- 현재 이벤트 가중치는 일반 문 방문 38, 돌진 방문 7, 창문 등장 10, 옷장 등장 10, 컴퓨터 등장 10으로 엄마 등장 합계 75다. 안전 연출은 발소리만 8, 빈 옷장 7, 빈 창문 5, 컴퓨터·의자 5로 합계 25다. Director의 `eventEntries` 목록에서 함께 관리한다. 0/비활성/실행 불가능 항목을 제외한 비율로 선택하며, 기존 `events` 참조 목록은 자동 이전용 숨김 필드로 보존한다. 새 이벤트를 하드코딩 분기로 선택하지 않는다.
+- 개발자 도구에는 무작위 실행 외에 아홉 이벤트의 지정 실행 버튼이 있다. `eventShortcuts` 목록으로 버튼·이벤트를 연결하고 OnClick에 `RunEventImmediately(MainGameEventBase)`와 대상을 저장한다. Director의 `TryRunEventForDevelopment`는 가중치를 무시하되 등록·활성·참조·게임 종료 상태를 검사하고, 유효한 요청만 기존 이벤트를 취소한 뒤 실행한다. 같은 종류도 재실행하며 기본 가중치·진행도는 유지한다. 실제 시작 성공은 일반 실행처럼 발생 횟수와 확률 감소에 반영한다. 새 이벤트 버튼에 타입별 분기나 전용 메서드를 추가하지 않는다.
+- 시작 가중치는 일반 문 방문 38, 돌진 방문 7, 창문 등장 10, 옷장 등장 10, 컴퓨터 등장 10으로 엄마 등장 합계 75다. 안전 연출은 발소리만 8, 빈 옷장 7, 빈 창문 5, 컴퓨터·의자 5로 합계 25다. 실행 성공마다 `Probability Reduction Percent`(기본 4%p)를 줄이고 `Minimum Event Probability Percent`(기본 1%)를 하한으로 적용한다. 줄인 확률은 다른 후보들에게 나눠 합계 100%를 보장하므로 진행 중 엄마/안전 비율도 바뀐다. 기본 가중치를 변경하지 않고 현재 후보·발생 이력으로 재계산하며, 전체 MainGame 재시작으로 이력을 초기화한다. 각 항목의 `Current Probability Percent`·`Occurrence Count`는 조회용이다. 가중치 0은 계속 제외하며 후보가 하나면 100%다. 기존 `events` 목록은 자동 이전용으로 보존하고 Director에 이벤트 타입별 선택 분기를 추가하지 않는다.
 - 옷장 등장은 `Closet_Sound`를 75% 음량으로 두 번 재생한 뒤 원래 음량과 함께 두 문짝을 연다. 공용 `DoorVisitWaypoints/Bedside`에서 멈춘 뒤 방문으로 나간다. 발각 구간은 옷장 문틈으로 배우가 보일 때부터 방문이 완전히 닫힐 때까지다.
 - 컴퓨터 등장은 `Computer_Noise`와 모니터 화면 슬롯의 회색 재질로 경고한 뒤 공용 Humanoid의 크기와 관절을 잠시 바꿔 기어 나온다. `ComputerVisitWaypoints`에서 등장·책상 끝·바닥에 서는 자세를 편집한다. 발각은 배우가 보일 때부터 방문이 닫힐 때까지 유지한다. 취소 시 임시 화면 재질과 배우 상태를 복원한다.
 - `MotherDoorRush`의 뜸·관찰 시간은 기본 각 1초이며 Inspector에서 독립적으로 조절한다. 완전 개방 뒤 뜸을 세지만 발각은 기존처럼 문 열기 시작 +1초부터 완전 닫힘까지다. `MotherActorController.FollowPath`의 속도 인자는 이번 이동에만 적용하며 공유 배우의 기본 이동 속도·Run 속도를 덮어쓰지 않는다. 취소·관찰 시 애니메이션 속도를 복원한다.
@@ -256,6 +258,7 @@ Unity Test Runner의 주요 테스트는 다음과 같다.
 | PlayMode `MainGameDoorRushEventTests` | 기존 문 경고·문 앞 대기·짧은 관찰·왕복 속도, Inspector 시간 적용·일반 방문 속도 보존, 뜸/닫힘 중 발각·Retry·전 단계 취소 |
 | PlayMode `MainGameFootstepsEventTests` | 38:7:10:10:10:8:7:5:5 가중치 경계·엄마 등장 75%와 안전 연출 25%·0/비활성 제외·기존 참조 이전, 원본 소리 두 번 재생·1초 대기·무발각·문/엄마 정지·취소 |
 | PlayMode `MainGameWindowScareEventTests` | 원본 노크 두 번과 기존 간격·완전 개방 후 1초 유지·무음 닫힘·무발각·모든 단계 취소 후 창문/음향 복원 |
+| PlayMode `MainGameDayTransitionTests` | 중앙 흰 Galmuri·1일차·유지/페이드/완료 캡처·입력/엄마 대기·입력 복원·Retry 2/3일차·중복 요청 한 번 증가 |
 | PlayMode `MainGameComputerScareEventTests` | 지정 시간까지 잡음 반복·모니터 복원과 의자 이동 연결·목표 Transform과 유지 시간·무발각·정확한 복귀·모든 단계 취소 복원 |
 | PlayMode `MainGameClosetScareEventTests` | 소리 네 번·Inspector 대기 시간·빈 옷장 개폐·게임기를 표시한 상태의 무발각·모든 단계 취소 후 문/음량 복원 |
 | PlayMode `MainGameClosetVisitEventTests` | 세 번의 소리와 음량, 공용 침대 정지 지점, 방문 퇴장, 등장 즉시 발각과 취소 정리 |

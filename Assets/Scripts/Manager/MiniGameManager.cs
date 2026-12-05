@@ -25,6 +25,12 @@ public class MiniGameManager : SingletonMono<MiniGameManager>
     [Tooltip("MainGame 하이어라키에 배치한 전체 화면 게임오버 Image입니다.")]
     [SerializeField] private GameObject gameOverOverlay;
     [SerializeField] private UnityEngine.UI.Button gameOverRetryButton;
+    [Header("MainGame Day Transition")]
+    [Tooltip("MainGame 하이어라키에 배치한 일차 표시 화면입니다. 최초 진입과 전체 Retry에서 사용합니다.")]
+    [SerializeField] private MainGameDayTransition dayTransition;
+    private MiniGameController introInputController;
+    private bool keyboardInputBeforeIntro;
+    private bool isStartingSession;
     private bool isGameOver;
     private bool isRestarting;
     private float timeScaleBeforeGameOver = 1f;
@@ -68,7 +74,8 @@ public class MiniGameManager : SingletonMono<MiniGameManager>
     public bool IsMiniGameHidden => isMiniGameHidden;
     public bool IsMiniGamePaused => isMiniGamePaused;
     // 개발자 UI는 전환 중 버튼을 잠그고 기존 비동기 씬 작업이 끝난 뒤 다시 요청합니다.
-    public bool IsTransitioning => isLoading || isRestarting;
+    public bool IsTransitioning => isLoading || isRestarting || isStartingSession || IsDayIntroActive;
+    public bool IsDayIntroActive => dayTransition != null && (dayTransition.IsPlaying || isStartingSession);
     // 읽기 전용: 화면 빛 연출(MiniGameScreenGlow)이 미니게임 영역 색을 읽을 때 같은 viewport를 쓰기 위해 공개합니다.
     public Rect MiniGameViewportRect => miniGameRect;
     // 게임기 리그의 크기/위치는 유지하고, 실제 베젤 안쪽에 맞춰 미니게임 표시 영역만 확장합니다.
@@ -109,16 +116,21 @@ public class MiniGameManager : SingletonMono<MiniGameManager>
         if (gameOverOverlay != null) gameOverOverlay.SetActive(false);
     }
 
-    private void Start()
+    private IEnumerator Start()
     {
-        // 새 회차와 게임오버 재시작은 항상 안내 씬부터 시작하며 랜덤 풀은 소비하지 않습니다.
-        StartCoroutine(RoutineLoadMiniGame("MiniGame00"));
+        isStartingSession = true;
+        // 안내 씬을 검은 화면 뒤에서 먼저 준비합니다. 연출이 끝날 때까지 입력과 엄마 이벤트는 대기합니다.
+        yield return RoutineLoadMiniGame("MiniGame00");
+        if (dayTransition != null) yield return dayTransition.PlayIntro();
+        RestoreDayIntroInput();
+        // 페이드 완료와 입력 복원 사이의 한 프레임도 준비 중으로 취급합니다.
+        isStartingSession = false;
     }
 
     // 시작 화면은 성공 결과를 보내지 않습니다. 첫 게임 선택만 기존 랜덤 로드 경로에 맡깁니다.
     public void StartMiniGameSession()
     {
-        if (currentLoadedMiniGame != "MiniGame00" || isLoading || isGameOver || isRestarting) return;
+        if (currentLoadedMiniGame != "MiniGame00" || isLoading || isGameOver || isRestarting || IsDayIntroActive) return;
         LoadRandomMiniGame();
     }
 
@@ -135,7 +147,7 @@ public class MiniGameManager : SingletonMono<MiniGameManager>
         }
 
         // 숨김을 먼저 처리합니다. Shift로 게임기를 닫은 동안에는 Tab 전환을 받지 않습니다.
-        if (!isGameOver && !isRestarting && !IsGameFinished)
+        if (!isGameOver && !isRestarting && !IsGameFinished && !IsDayIntroActive)
         {
             HandleShiftHideInput();
             if (IsMiniGameActive && !isLoading) HandleTabPauseInput();
@@ -255,7 +267,7 @@ public class MiniGameManager : SingletonMono<MiniGameManager>
     // 랜덤 미니게임 씬을 Additive 모드로 로드
     public void LoadRandomMiniGame()
     {
-        if (isLoading || isGameOver || isRestarting || IsGameFinished) return;
+        if (isLoading || isGameOver || isRestarting || IsGameFinished || IsDayIntroActive) return;
         if (currentClearedCount >= totalMiniGamesToClear)
         {
             OnGameEnding();
@@ -297,7 +309,7 @@ public class MiniGameManager : SingletonMono<MiniGameManager>
     public bool TryLoadMiniGameForDevelopment(string sceneName)
     {
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
-        if (!isActiveAndEnabled || isLoading || isGameOver || isRestarting || IsGameFinished) return false;
+        if (!isActiveAndEnabled || isLoading || isGameOver || isRestarting || IsGameFinished || IsDayIntroActive) return false;
         if (string.IsNullOrWhiteSpace(sceneName) || !miniGameSceneNames.Contains(sceneName) ||
             !Application.CanStreamedLevelBeLoaded(sceneName))
         {
@@ -388,6 +400,12 @@ public class MiniGameManager : SingletonMono<MiniGameManager>
             if (controller == null) continue;
 
             currentMiniGameController = controller;
+            if (IsDayIntroActive)
+            {
+                introInputController = controller;
+                keyboardInputBeforeIntro = controller.KeyboardInputEnabled;
+                controller.KeyboardInputEnabled = false;
+            }
             // 00의 시작 요청은 클리어 결과 구독과 분리하여 PASS/카운트 증가를 거치지 않습니다.
             if (controller is MiniGameStartScreen startScreen) startScreen.StartRequested += StartMiniGameSession;
             // MainGame에서는 매니저가 Tab과 정지 표시를 맡고, 단독 씬의 기존 조작은 유지합니다.
@@ -471,6 +489,7 @@ public class MiniGameManager : SingletonMono<MiniGameManager>
         isGameOver = true;
         gameOverFrame = Time.frameCount;
         gameOverReason = reason;
+        if (dayTransition != null) dayTransition.HideImmediately();
         // 전역 시간 정지는 MainGame 게임오버에서만 수행합니다. Shift와 Tab은 이 값에 관여하지 않습니다.
         timeScaleBeforeGameOver = Time.timeScale;
         if (isMiniGameHidden) SetMiniGameHidden(false);
@@ -496,6 +515,9 @@ public class MiniGameManager : SingletonMono<MiniGameManager>
         }
 
         isRestarting = true;
+        // 재시작 요청이 확정된 지점에서만 일차를 올립니다. 버튼 연타와 R 동시 입력은 위 가드에서 제외됩니다.
+        MainGameDayTransition.AdvanceDay();
+        if (dayTransition != null) dayTransition.Prepare();
         if (gameOverRetryButton != null) gameOverRetryButton.interactable = false;
         StartCoroutine(RoutineRestartMainGame(mainScene));
     }
@@ -526,6 +548,7 @@ public class MiniGameManager : SingletonMono<MiniGameManager>
     // 씬 언로드 전에 구독을 먼저 해제합니다. StopGame은 로컬 정리만 하고 결과를 다시 보내지 않습니다.
     private void UnbindMiniGameResult(bool stopGame)
     {
+        RestoreDayIntroInput();
         MiniGameController controller = currentMiniGameController;
         var handler = currentResultHandler;
         currentMiniGameController = null;
@@ -551,6 +574,14 @@ public class MiniGameManager : SingletonMono<MiniGameManager>
         // 게임오버 상태에서 씬을 외부에서 닫더라도 0배 시간이 다음 화면에 남지 않게 합니다.
         if (isGameOver) Time.timeScale = timeScaleBeforeGameOver;
         base.OnDestroy();
+    }
+
+    // 준비 화면의 원래 입력 상태만 복원합니다. 게임오버·재시작 중인 이전 씬에는 입력을 다시 열지 않습니다.
+    private void RestoreDayIntroInput()
+    {
+        if (introInputController != null && introInputController == currentMiniGameController && !isGameOver && !isRestarting)
+            introInputController.KeyboardInputEnabled = keyboardInputBeforeIntro;
+        introInputController = null;
     }
 
     // 미니게임 완전 종료/언로드 (필요시 사용)

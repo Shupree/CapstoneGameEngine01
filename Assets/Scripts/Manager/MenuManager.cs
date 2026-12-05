@@ -18,16 +18,18 @@ public class MenuManager : SingletonMono<MenuManager>
         };
     }
 
-    // 다음 씬 전환
+    // 로비에서 새 게임을 시작할 때 일차를 초기화합니다. 게임오버 Retry는 MiniGameManager의 별도 경로입니다.
     public void NextScene()
     {
-        Debug.Log(GetNextScene());  //
+        ESceneType nextScene = GetNextScene();
+        Debug.Log(nextScene);
 
-        if (GetNextScene() == ESceneType.NONE)
+        if (nextScene == ESceneType.NONE)
         {
             return;
         }
 
-        SceneManager.LoadScene(GetNextScene().ToString());
+        if (nextScene == ESceneType.MainGame) MainGameDayTransition.BeginNewSession();
+        SceneManager.LoadScene(nextScene.ToString());
     }
 }

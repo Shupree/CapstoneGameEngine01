@@ -47,6 +47,8 @@ namespace GE.MiniGames.PlayModeTests
 
         public override void TearDown()
         {
+            // 네이티브 입력을 복원하기 전에 씬 로드 중 추가된 공유 액션까지 꺼 임시 장치의 제어 인덱스가 남지 않게 합니다.
+            foreach (var asset in Resources.FindObjectsOfTypeAll<InputActionAsset>()) asset.Disable();
             Time.timeScale = originalTimeScale;
             Cursor.lockState = originalCursorLock;
             Cursor.visible = originalCursorVisible;
@@ -233,7 +235,7 @@ namespace GE.MiniGames.PlayModeTests
             yield return AssertMouseTurn(new Vector2(100f, 0f), 0f);
             Set(look, "mouseSensitivity", 0.1f);
             var stationary = camera.transform.localRotation;
-            yield return MouseFrame(mouse.position.ReadValue() + Vector2.up * 10f, Vector2.up * 10f, false);
+            yield return MouseFrame(mouse.position.ReadValue(), Vector2.zero, false);
             AssertAngle(camera.transform.localRotation, stationary);
             AssertHorizontalPose(position, angles, fieldOfView);
 
@@ -343,6 +345,9 @@ namespace GE.MiniGames.PlayModeTests
         [UnityTest]
         public IEnumerator LookingWhileTabPaused_PreservesPause_AndMainGameClockKeepsRunning()
         {
+            // MiniGame00은 시작 요청용 화면이므로 실제 정지 상태는 스네이크를 먼저 열어 검증합니다.
+            Assert.That((bool)Call(manager, "TryLoadMiniGameForDevelopment", "MiniGame01"), Is.True);
+            yield return WaitFor(() => !Property<bool>(manager, "IsTransitioning"));
             yield return Keys(Key.R);
             yield return Keys();
             yield return Keys(Key.Tab);
@@ -365,7 +370,8 @@ namespace GE.MiniGames.PlayModeTests
         public IEnumerator MiniGameReplacement_PreservesLookWhileScreenIsHidden()
         {
             Set(look, "rotationSpeedDegreesPerSecond", 500f);
-            yield return Keys(Key.LeftShift, Key.LeftArrow);
+            // 미니게임 교체는 좌우와 상하 모두 마지막으로 바라본 각도를 보존해야 합니다.
+            yield return Keys(Key.LeftShift, Key.LeftArrow, Key.UpArrow);
             yield return new WaitForSeconds(0.3f);
             yield return Keys(Key.LeftShift);
             var saved = camera.transform.localRotation;
@@ -384,7 +390,7 @@ namespace GE.MiniGames.PlayModeTests
             Quaternion original = camera.transform.localRotation;
             float originalFieldOfView = camera.fieldOfView;
             Set(look, "rotationSpeedDegreesPerSecond", 500f);
-            yield return Keys(Key.LeftShift, Key.LeftArrow);
+            yield return Keys(Key.LeftShift, Key.LeftArrow, Key.UpArrow);
             yield return new WaitForSeconds(0.3f);
             Quaternion last = camera.transform.localRotation;
             var reason = Type.GetType("EGameOverReason, Assembly-CSharp", true);
@@ -406,10 +412,104 @@ namespace GE.MiniGames.PlayModeTests
             AssertAngle(camera.transform.localRotation, original);
             Assert.That(camera.fieldOfView, Is.EqualTo(originalFieldOfView));
             Assert.That(Property<float>(look, "CurrentLookAmount"), Is.Zero);
+            Assert.That(Field<float>(look, "currentPitchOffset"), Is.Zero);
             Assert.That(Time.timeScale, Is.EqualTo(1f));
         }
 
-        // 중간 회전과 양쪽 끝 모두 최초 상하 각도·기울기·위치·FOV가 유지되어야 합니다.
+        [UnityTest]
+        public IEnumerator VerticalArrows_ClampToInspectorAngles_AndRetainUntilMovedOrRetried()
+        {
+            Vector3 initialAngles = camera.transform.localEulerAngles;
+            Vector3 initialPosition = camera.transform.position;
+            float fieldOfView = camera.fieldOfView;
+            var miniCamera = Field<Camera>(manager, "currentMiniGameCamera");
+            Quaternion miniRotation = miniCamera.transform.rotation;
+            yield return Keys(Key.UpArrow);
+            Assert.That(Field<float>(look, "currentPitchOffset"), Is.Zero);
+            Set(look, "lookUpLimitDegrees", 20f);
+            Set(look, "lookDownLimitDegrees", 0f);
+            Set(look, "rotationSpeedDegreesPerSecond", 500f);
+            yield return Keys(Key.LeftShift, Key.UpArrow);
+            yield return new WaitForSeconds(0.15f);
+            Assert.That(Mathf.DeltaAngle(initialAngles.x, camera.transform.localEulerAngles.x), Is.EqualTo(-20f).Within(0.01f));
+            Assert.That(Field<float>(look, "currentPitchOffset"), Is.EqualTo(-20f));
+            yield return Keys(Key.LeftShift, Key.UpArrow, Key.DownArrow);
+            Assert.That(Field<float>(look, "currentPitchOffset"), Is.EqualTo(-20f));
+            yield return Keys(Key.LeftShift);
+            string captureFolder = System.IO.Path.GetFullPath(System.IO.Path.Combine(Application.dataPath, "../Temp/VerticalCamera-20261205"));
+            System.IO.Directory.CreateDirectory(captureFolder);
+            ScreenCapture.CaptureScreenshot(System.IO.Path.Combine(captureFolder, "up-limit.png"));
+            // 캡처가 끝날 때까지 Shift를 유지해 게임기를 다시 드는 프레임이 섞이지 않게 합니다.
+            yield return null;
+            yield return null;
+            var raised = camera.transform.localRotation;
+            yield return Keys(Key.DownArrow);
+            AssertAngle(camera.transform.localRotation, raised);
+            yield return Keys(Key.LeftShift, Key.DownArrow);
+            yield return new WaitForSeconds(0.15f);
+            Assert.That(Field<float>(look, "currentPitchOffset"), Is.Zero);
+            Set(look, "lookDownLimitDegrees", 7f);
+            yield return new WaitForSeconds(0.1f);
+            Assert.That(Field<float>(look, "currentPitchOffset"), Is.EqualTo(7f));
+            // 실행 중 한도를 줄이면 마우스를 움직이지 않아도 새 한도에 맞춥니다.
+            yield return Keys(Key.LeftShift);
+            Set(look, "lookDownLimitDegrees", 0f);
+            yield return null;
+            yield return null;
+            Assert.That(Field<float>(look, "currentPitchOffset"), Is.Zero);
+            Assert.That(camera.transform.position, Is.EqualTo(initialPosition));
+            Assert.That(camera.fieldOfView, Is.EqualTo(fieldOfView));
+            Assert.That(Mathf.DeltaAngle(initialAngles.z, camera.transform.localEulerAngles.z), Is.EqualTo(0f).Within(0.01f));
+            AssertAngle(miniCamera.transform.rotation, miniRotation);
+        }
+
+        [UnityTest]
+        public IEnumerator VerticalMouse_UsesSharedDeadZoneAndSensitivity_AndKeysOverrideOnlyTheirAxis()
+        {
+            Set(look, "lookUpLimitDegrees", 20f);
+            Set(look, "lookDownLimitDegrees", 5f);
+            Set(look, "mouseSensitivity", 0.1f);
+            Set(look, "mouseDeadZonePixels", 2f);
+            yield return Keys(Key.LeftShift);
+            yield return MouseFrame(mouse.position.ReadValue(), Vector2.zero, false);
+            yield return AssertMousePitch(1f, 0f);
+            yield return AssertMousePitch(2f, 0f);
+            yield return AssertMousePitch(12f, -1f);
+            yield return AssertMousePitch(-12f, 1f);
+            Set(look, "mouseSensitivity", 0.05f);
+            yield return AssertMousePitch(12f, -0.5f);
+            Set(look, "mouseDeadZonePixels", 8f);
+            yield return AssertMousePitch(12f, -0.2f);
+
+            // 위쪽 키를 누르는 동안에도 가로 마우스 입력은 독립적으로 작동합니다.
+            yield return Keys(Key.LeftShift, Key.UpArrow);
+            yield return AssertMouseTurn(Vector2.right * 12f, 0.2f);
+            yield return Keys(Key.LeftShift, Key.RightArrow);
+            yield return AssertMousePitch(12f, -0.2f);
+            yield return Keys(Key.LeftShift);
+            Set(look, "mouseSensitivity", 100f);
+            Set(look, "mouseDeadZonePixels", 0f);
+            yield return MouseFrame(mouse.position.ReadValue(), Vector2.up * 100f, false);
+            Assert.That(Field<float>(look, "currentPitchOffset"), Is.EqualTo(-20f));
+            yield return MouseFrame(mouse.position.ReadValue(), Vector2.down * 100f, false);
+            Assert.That(Field<float>(look, "currentPitchOffset"), Is.EqualTo(5f));
+            var lowered = camera.transform.localRotation;
+            yield return Keys();
+            yield return MouseFrame(mouse.position.ReadValue(), Vector2.up * 100f, false);
+            AssertAngle(camera.transform.localRotation, lowered);
+        }
+
+        // 상하 전용 입력의 실제 X축 변화만 확인하며, 좌우 각도는 다른 축 입력의 책임으로 둡니다.
+        private IEnumerator AssertMousePitch(float delta, float expectedDegrees)
+        {
+            float startPitch = camera.transform.localEulerAngles.x;
+            QueueMouse(mouse.position.ReadValue() + Vector2.up * delta, Vector2.up * delta, false);
+            yield return null;
+            yield return null;
+            Assert.That(Mathf.DeltaAngle(startPitch, camera.transform.localEulerAngles.x), Is.EqualTo(expectedDegrees).Within(0.01f));
+        }
+
+        // 좌우 입력만 사용한 경우에는 최초 상하 각도·기울기·위치·FOV가 유지되어야 합니다.
         private void AssertHorizontalPose(Vector3 position, Vector3 angles, float fieldOfView)
         {
             Assert.That(camera.transform.position, Is.EqualTo(position));

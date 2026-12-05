@@ -20,8 +20,16 @@
 - `MotherAppearance` / `MotherAppearanceProfile`: 모든 엄마의 공통 어두운 외형을 관리한다. 원본 머티리얼의 색·텍스처·알파는 보존하고 인스턴스의 색과 광택을 조절한다.
 - `MiniGameManager`: Shift 숨김 상태를 제공하고 게임오버·전체 재시작을 담당한다. `GameOverTriggered`와 `GameFinished`를 받으면 Director가 진행 중 이벤트와 다음 타이머를 취소한다.
 - `MainGameDeveloperTools`: Editor와 Development Build의 개발자 도구 표시·버튼 상태만 관리한다. 버튼의 실제 동작은 Director와 MiniGameManager의 공통 API에 위임한다.
-- `MainGameCameraLookController`: MainGame 카메라의 시선만 제어한다. 미니게임이 숨겨지면 좌우 키와 마우스 드래그를 받는다.
+- `MainGameCameraLookController`: MainGame 카메라의 시선만 제어한다. 미니게임이 숨겨지면 상하좌우 방향키와 중앙 고정 마우스 입력을 받는다.
 - `MainGameHeartbeat`는 게임기를 숨겼을 때 `Heartbeat_Fast`를 반복하고 Director의 발각 구간에 따라 음량을 조절한다.
+
+## 일차 표시와 시작 전환
+
+MainGame 하이어라키의 `DayTransitionCanvas`에는 검은 `BlackBackground` Image와 중앙의 흰 `DayText` TextMeshPro를 미리 배치한다. 글씨는 `Galmuri11 SDF`를 사용하고, `MainGameDayTransition`의 CanvasGroup 알파로 배경과 글씨가 함께 사라진다. 편집 화면은 가리지 않도록 Canvas는 저장 시 꺼 두며 런타임 Awake에서 첫 화면 전에 표시한다.
+
+첫 MainGame 진입은 `1일차`, 전체 게임오버 후 Retry 또는 R로 재시작하면 `2일차`, `3일차` 순서다. `MiniGameManager.RestartMainGame()`의 중복 요청 가드 뒤에서만 번호를 증가시키므로 버튼 연타로 건너뛰지 않는다. 목숨이 남은 미니게임 로컬 재도전은 일차를 바꾸지 않는다. 앱의 새 실행과 로비의 `MenuManager.NextScene()`으로 새 게임을 시작할 때는 1일차로 초기화한다. 디스크 저장이나 날짜 변경과는 무관한 실행 세션의 회차다.
+
+`DayTransitionCanvas → Main Game Day Transition`에서 `Hold Seconds`(기본 1초)와 `Fade Seconds`(1.5초)를 조절한다. `MiniGame00`을 검은 화면 뒤에서 준비한 뒤 유지 시간을 세고 페이드아웃한다. 유지·페이드 중에는 시작 R, 시작 버튼, 개발자 도구와 엄마 이벤트를 대기시키며, 완료 후 준비 화면의 원래 키보드 입력을 복원한다. `MiniGameManager.IsTransitioning`은 씬 로드와 이 연출·입력 복원까지 포함하므로 초기화 대기는 이 속성을 사용한다. 전역 Time.timeScale은 변경하지 않는다.
 
 ## 다음 이벤트 대기 시간
 
@@ -53,7 +61,7 @@ Director의 `LateUpdate`는 매니저가 `Update`에서 반영한 `IsMiniGameHid
 
 MainGame의 `MainGameEvents`를 선택하고 `MainGameEventDirector → 이벤트별 선택 가중치`에서 이벤트 참조와 가중치를 함께 설정한다.
 
-| 이벤트 | 가중치 | 현재 선택 확률 |
+| 이벤트 | 기본 가중치 | 시작 확률 |
 | --- | ---: | ---: |
 | MotherDoorVisit | 38 | 38% |
 | MotherDoorRush | 7 | 7% |
@@ -65,12 +73,25 @@ MainGame의 `MainGameEvents`를 선택하고 `MainGameEventDirector → 이벤�
 | MotherComputerScare | 5 | 5% |
 | MotherWindowScare | 5 | 5% |
 
-엄마가 등장하는 앞의 다섯 이벤트 합계는 75%다. 안전한 연출의 나머지 25%는 발소리 8%, 빈 옷장 7%, 빈 창문 5%, 컴퓨터·의자 5%로 배분한다.
+시작 시 엄마가 등장하는 앞의 다섯 이벤트 합계는 75%다. 안전한 연출의 나머지 25%는 발소리 8%, 빈 옷장 7%, 빈 창문 5%, 컴퓨터·의자 5%로 배분한다. 진행 중에는 아래의 발생 확률 감소에 따라 두 합계도 변한다.
 
 - 가중치 합이 100이 아니어도 유효 항목의 비율로 계산한다. 변경은 다음 추첨부터 적용한다.
 - 가중치 0, 비활성, 필수 참조가 없는 이벤트는 선택에서 제외한다. 확률은 남은 유효 항목의 합을 기준으로 계산한다.
 - 기존 단순 `Events` 목록을 가진 씬은 참조를 기본 가중치 1로 한 번만 이전한다. 이미 설정된 새 목록의 가중치는 보존한다.
-- 자동 이벤트와 개발자 도구의 `다음 이벤트 즉시 실행`은 같은 확률 설정으로 독립적으로 추첨한다.
+- 자동 이벤트와 개발자 도구의 `다음 이벤트 즉시 실행`은 같은 현재 확률로 추첨한다.
+
+### 이미 발생한 이벤트의 확률 감소
+
+`MainGameEvents → Main Game Event Director → Event Repeat Probability`에서 다음 값을 설정한다.
+
+- `Probability Reduction Percent`: 실제 실행 성공마다 줄이는 퍼센트포인트. 기본 4이며 38%인 이벤트가 발생하면 다음 확률은 34%가 된다. 0이면 감소하지 않는다.
+- `Minimum Event Probability Percent`: 실행 가능한 각 이벤트의 최소 실제 확률. 기본 1%다. 가중치 0과 비활성·미설정 이벤트는 계속 추첨에서 제외한다.
+
+줄어든 확률은 다른 후보의 현재 비율에 따라 나눠 합계 100%를 유지한다. 따라서 다른 이벤트의 발생으로 한동안 선택되지 않은 이벤트의 확률은 다시 올라갈 수 있다. 후보가 하나뿐이면 100%이며, 최소 확률을 너무 높게 지정한 경우에는 `100 / 후보 수`까지 보정한다.
+
+`이벤트별 선택 가중치`의 각 항목에서 `Current Probability Percent`와 `Occurrence Count`로 다음 확률과 누적 발생 횟수를 확인한다. 이 두 값은 실행 중 자동 갱신되는 조회용이다. 기본 가중치를 직접 깎지 않으므로 전체 MainGame 재시작 시 원래 확률과 횟수 0으로 돌아간다. Inspector 설정이나 실행 가능한 후보가 바뀌면 다음 추첨에서 현재 설정과 누적 이력으로 다시 계산한다.
+
+자동 실행과 개발자 지정 실행 모두 `TryBegin()`이 성공한 경우에만 기록한다. 실패한 요청·확률 조회·취소만으로는 차감하지 않으며, 이미 시작한 이벤트를 중단해도 발생 이력은 유지한다.
 
 ## 문 앞에서 뜸을 들인 뒤 돌진하는 방문
 
@@ -209,7 +230,7 @@ MainGame의 기존 `EventSystem`은 **씬 최상위**에 둔다. 숨길 수 있�
 - 전환 중 중복 미니게임 요청을 받지 않는다. 게임오버·목표 달성 후에는 도구를 사용할 수 없다.
 - `UNITY_EDITOR || DEVELOPMENT_BUILD` 조건에서만 표시·실행한다. 일반 빌드에서는 UI 루트를 숨기고 개발용 미니게임 전환 API도 요청을 거부한다.
 - 이벤트 즉시 실행 API는 `MainGameEventDirector.TryRunNextEventImmediately()`, 개발용 지정 미니게임 전환 API는 `MiniGameManager.TryLoadMiniGameForDevelopment(string)`이다. UI에서 직접 씬을 로드하거나 목숨을 초기화하지 않는다.
-- 이벤트별 지정 실행은 `MainGameDeveloperTools.RunEventImmediately(MainGameEventBase)` → `MainGameEventDirector.TryRunEventForDevelopment(MainGameEventBase)`로 연결한다. 확률이 0이어도 실행하며 가중치·미니게임·목숨·클리어 수는 변경하지 않는다. 같은 이벤트를 다시 누르면 취소 후 처음부터 시작한다. 완료 뒤의 다음 대기는 기존 무작위 확률을 사용한다.
+- 이벤트별 지정 실행은 `MainGameDeveloperTools.RunEventImmediately(MainGameEventBase)` → `MainGameEventDirector.TryRunEventForDevelopment(MainGameEventBase)`로 연결한다. 확률이 0이어도 실행하며 기본 가중치·미니게임·목숨·클리어 수는 변경하지 않는다. 같은 이벤트를 다시 누르면 취소 후 처음부터 시작한다. 실제 시작에 성공하면 일반 실행과 똑같이 발생 이력과 다음 확률 감소를 반영한다.
 - 지정 대상은 Director 목록에 등록되어 있고 활성 상태이며 필수 참조가 유효해야 한다. 잘못된 대상은 현재 이벤트를 취소하지 않는다. `CanRunEventForDevelopment`로 버튼 활성 상태도 같은 조건에 맞추며 일반 배포 빌드·게임오버·목표 달성 이후에는 지정 실행을 거부한다.
 - 새 지정 버튼을 추가할 때는 `ToolsPanel`에 텍스트 버튼을 배치하고 `Event Shortcuts`에 버튼·이벤트를 등록한다. Button OnClick은 `RunEventImmediately`에 해당 이벤트를 Object 인자로 저장한다. 이벤트 타입별 메서드나 분기문을 추가하지 않는다.
 - 클릭 검증은 Button.onClick이나 ExecuteEvents 직접 호출만으로 끝내지 않는다. `MainGameDeveloperToolsTests`의 Mouse 테스트는 실제 입력 액션·InputSystemUIInputModule·EventSystem을 거쳐 메뉴, 기존 테스트 UI, Retry와 재시작 후 클릭까지 확인한다.
@@ -254,9 +275,9 @@ Shift를 놓으면 화면이 돌아오고 기존 Tab 상태를 유지한다. 숨
 - 손 모양·쉬는 팔은 `Tools > Art > Build Player In Bed`(`Assets/_Art/Editor/PlayerInBedBuilder.cs`)로 다시 생성한다. 씬 배치·참조 연결은 `Tools > Art > Place Handheld Console Rig (Active Scene)`이다.
 - PlayMode `MainGameHandheldConsoleTests`가 화면 정렬과 숨김 전환을 검증한다.
 
-## 좌우 시선 조작
+## 상하좌우 시선 조작
 
-`Base/Main Camera`에 `MainGameCameraLookController`를 미리 배치하고 같은 씬의 MiniGameManager를 연결한다. **Shift로 게임기를 내려놓은 동안** 커서를 숨기고 화면 중앙에 고정한다. 클릭 없이 마우스를 오른쪽으로 움직이면 시선이 오른쪽(창문), 왼쪽으로 움직이면 왼쪽(책상)으로 돈다. 마우스의 데드존을 넘은 이동량에 감도를 곱한 각도만큼 회전하며 두 입력이 겹치면 화살표를 우선한다. Shift를 놓으면 커서가 다시 보이고 자유롭게 움직이며, 카메라는 마지막 시선을 유지한다. 전체 MainGame을 Retry할 때 최초 시선으로 돌아온다.
+`Base/Main Camera`에 `MainGameCameraLookController`를 미리 배치하고 같은 씬의 MiniGameManager를 연결한다. **Shift로 게임기를 내려놓은 동안** 커서를 숨기고 화면 중앙에 고정한다. 클릭 없이 마우스를 오른쪽으로 움직이면 시선이 오른쪽(창문), 왼쪽으로 움직이면 왼쪽(책상)으로 돈다. 위쪽 마우스 이동·↑는 올려다보기, 아래쪽 마우스 이동·↓는 내려보기다. 마우스의 각 축에서 데드존을 넘은 이동량에 감도를 곱하며 같은 축에서 입력이 겹치면 방향키를 우선한다. 좌우 방향키와 상하 마우스 조합은 함께 쓸 수 있다. Shift를 놓으면 커서가 다시 보이고 자유롭게 움직이며, 카메라는 마지막 상하좌우 시선을 유지한다. 전체 MainGame을 Retry할 때 최초 시선으로 돌아온다.
 
 창 포커스 상실, 게임오버, 목표 달성, 카메라 비활성화, 씬 종료 시 커서를 풀어준다. 커서를 다시 고정하는 첫 프레임의 마우스 델타는 건너뛰어 중앙 이동으로 인한 화면 튐을 방지한다. 개발자 도구는 게임기를 든 상태에서 먼저 열 수 있으며, 패널을 펼친 동안에는 Shift를 누르고 있어도 커서를 풀어 버튼을 조작하게 한다. 패널을 닫으면 마우스 시점 조작이 재개된다.
 
@@ -264,11 +285,13 @@ Inspector에서 다음 항목을 조절한다.
 
 - `Left Yaw Offset`: 최초 카메라 회전으로부터 왼쪽 끝까지의 수평 각도(도). 현재 약 `-50.17`이며 책상·모니터 방향이다.
 - `Right Yaw Offset`: 오른쪽 끝까지의 수평 각도(도). 현재 약 `30.52`이며 창문 방향이다.
-- `Rotation Speed Degrees Per Second`는 방향키의 좌우 각속도(도/초)이며 기본값은 약 66.89다.
-- `Mouse Sensitivity`는 가로 1픽셀당 회전 각도이며 기본값은 0.1이다. 낮추면 같은 마우스 움직임에 더 천천히 회전한다.
-- `Mouse Dead Zone Pixels`는 한 프레임의 가로 이동에서 무시할 픽셀 수이며 기본값은 2다. 높이면 작은 손떨림을 더 무시한다. 데드존을 넘은 거리만 반영하므로 경계를 넘는 순간에도 부드럽게 움직인다.
+- `Look Up Limit Degrees`: 최초 시선에서 위로 볼 수 있는 최대 각도. 기본 20도다.
+- `Look Down Limit Degrees`: 최초 시선에서 아래로 볼 수 있는 최대 각도. 기본 0도이므로 아래쪽 입력은 처음 각도까지만 복귀한다. 더 내려다보려면 이 값을 늘린다.
+- `Rotation Speed Degrees Per Second`는 방향키의 상하좌우 각속도(도/초)이며 기본값은 약 66.89다.
+- `Mouse Sensitivity`는 각 축의 1픽셀당 회전 각도이며 기본값은 0.1이다. 낮추면 같은 마우스 움직임에 더 천천히 회전한다.
+- `Mouse Dead Zone Pixels`는 한 프레임에 각 축에서 무시할 픽셀 수이며 기본값은 2다. 높이면 작은 손떨림을 더 무시한다. 데드존을 넘은 거리만 반영하므로 경계를 넘는 순간에도 부드럽게 움직인다.
 
-카메라 위치·최초 상하 각도·기울기·시야각과 Additive 미니게임 카메라는 유지한다. 창틀 전체를 보이게 하기 위한 자동 상향 회전과 FOV 보정은 제거했다. Tab 정지, 엄마 이벤트, 목숨과 누적 클리어 수도 이 컴포넌트의 책임이 아니다. 매니저의 Update와 Director의 발각 판정 뒤 LateUpdate에서 회전하며, 게임오버·목표 달성 뒤에는 시선 입력을 받지 않는다. 미니게임 교체 중에도 숨김 상태라면 조작할 수 있다. Inspector 각도는 현재 방 배치와 가로 화면을 기준으로 설정했다.
+카메라 위치·기울기·시야각과 Additive 미니게임 카메라는 유지한다. 상하 각도는 명시적인 입력으로만 바꾸며, 좌우 각도에 따른 자동 상향 회전이나 FOV 보정은 하지 않는다. Tab 정지, 엄마 이벤트, 목숨과 누적 클리어 수도 이 컴포넌트의 책임이 아니다. 매니저의 Update와 Director의 발각 판정 뒤 LateUpdate에서 회전하며, 게임오버·목표 달성·일차 전환 중에는 시선 입력을 받지 않는다. 미니게임 교체 중에도 숨김 상태라면 조작할 수 있다. Inspector 각도를 실행 중 좁히면 조작 가능한 다음 프레임에 새 범위로 보정한다.
 
 PlayMode `MainGameCameraLookTests`는 방향키와 중앙 고정 마우스의 방향·회전 한계, Inspector 감도·데드존의 즉시 반영, 커서 수명, 수평 회전과 FOV, Tab 정지와 메인 시간, 미니게임 교체 및 전체 재시작을 검증한다. `MainGameDeveloperToolsTests`는 패널을 펼쳤을 때 커서가 풀리고 마우스 입력이 UI에 전달되는지도 검증한다.
 
