@@ -283,7 +283,7 @@ MonoBehaviour:
   beforeRushDelay: 0.5
   watchSeconds: 2
   rushMoveSpeed: 8.25
-  rushPlaybackSpeed: 1
+  rushPlaybackSpeed: 3
 --- !u!1 &14148740
 GameObject:
   m_ObjectHideFlags: 0
@@ -10759,7 +10759,7 @@ MonoBehaviour:
   beforeRushDelay: 1
   watchSeconds: 2
   rushMoveSpeed: 8.25
-  rushPlaybackSpeed: 1
+  rushPlaybackSpeed: 3
   phase: 0
 --- !u!1 &1979469756
 GameObject:

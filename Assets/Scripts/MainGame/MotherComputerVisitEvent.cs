@@ -76,7 +76,9 @@ public sealed class MotherComputerVisitEvent : MainGameEventBase
         yield return MovePose(deskEdge, crawlSeconds, standingScale, 1f);
 
         Phase = VisitPhase.Standing;
-        yield return MovePose(standInFrontOfDesk, standSeconds, standingScale, 0f);
+        // 기는 자세가 풀리는 동안 GetUp(쪼그려 앉은 자세 → 서기)을 진행도에 맞춰 재생합니다. 다음 이동에서 Locomotion으로 돌아갑니다.
+        mother.PlayPose(MotherActorController.GetUpState, 0f);
+        yield return MovePose(standInFrontOfDesk, standSeconds, standingScale, 0f, driveGetUp: true);
         RestoreCrawlPose();
         Phase = VisitPhase.Approaching;
         yield return mother.FollowPath(approachBedPath);
@@ -123,7 +125,8 @@ public sealed class MotherComputerVisitEvent : MainGameEventBase
     }
 
     // 하이어라키의 자세·위치에 맞춰 모니터에서 나오고, 책상 앞에 도착할 때 기본 서 있는 자세로 섞습니다.
-    private IEnumerator MovePose(Transform destination, float seconds, Vector3 targetScale, float targetCrawlWeight)
+    // driveGetUp이면 같은 진행도로 GetUp 자세의 재생 위치를 맞춰 무릎을 펴며 일어서게 합니다.
+    private IEnumerator MovePose(Transform destination, float seconds, Vector3 targetScale, float targetCrawlWeight, bool driveGetUp = false)
     {
         Transform root = mother.ActorRoot;
         Vector3 initialPosition = root.position;
@@ -141,6 +144,7 @@ public sealed class MotherComputerVisitEvent : MainGameEventBase
                 Quaternion.Slerp(initialRotation, destination.rotation, blend));
             root.localScale = Vector3.Lerp(initialScale, targetScale, blend);
             crawlWeight = Mathf.Lerp(initialWeight, targetCrawlWeight, blend);
+            if (driveGetUp) mother.SetPoseProgress(blend);
         }
     }
 

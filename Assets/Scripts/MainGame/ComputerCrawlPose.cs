@@ -21,6 +21,10 @@ internal sealed class ComputerCrawlPose
     private readonly Transform head;
     private readonly Transform[] bones;
     private readonly Quaternion[] restingRotations;
+    // 매 프레임 덮어쓸 기준 자세입니다. Animator가 이번 프레임에 새로 쓴 회전이면 그것을, 화면 밖 컬링으로 갱신되지 않아
+    // 직전에 직접 쓴 값이 남아 있으면 직전 기준을 씁니다. 그래서 일어서기처럼 Animator 자세가 바뀌는 동안 weight가 줄면 그 자세가 드러납니다.
+    private readonly Quaternion[] baseRotations;
+    private readonly Quaternion[] writtenRotations;
 
     public ComputerCrawlPose(Animator animator)
     {
@@ -33,18 +37,26 @@ internal sealed class ComputerCrawlPose
             leftLeg.Upper, leftLeg.Lower, rightLeg.Upper, rightLeg.Lower };
         restingRotations = new Quaternion[bones.Length];
         for (int i = 0; i < bones.Length; i++) restingRotations[i] = bones[i].localRotation;
+        baseRotations = (Quaternion[])restingRotations.Clone();
+        writtenRotations = new Quaternion[bones.Length];
     }
 
     public void Apply(Transform root, float elapsed, float weight)
     {
-        // 화면 밖에서 Animator 갱신이 생략되어도 이전 프레임의 관절 회전이 누적되지 않게 합니다.
-        Restore();
+        // 화면 밖에서 Animator 갱신이 생략되어도 이전 프레임의 관절 회전이 누적되지 않게, 직접 쓴 값이 남아 있으면 직전 기준으로 되돌립니다.
+        for (int i = 0; i < bones.Length; i++)
+        {
+            Quaternion current = bones[i].localRotation;
+            if (current != writtenRotations[i]) baseRotations[i] = current;
+            bones[i].localRotation = baseRotations[i];
+        }
         float stride = 0.5f + 0.5f * Mathf.Sin(elapsed * Mathf.PI * 3.1f);
         PoseArm(root, leftArm, -1f, stride, weight);
         PoseArm(root, rightArm, 1f, 1f - stride, weight);
         PoseLeg(root, leftLeg, -1f, 1f - stride, weight);
         PoseLeg(root, rightLeg, 1f, stride, weight);
         head.rotation = Quaternion.AngleAxis(-58f * weight, root.right) * head.rotation;
+        for (int i = 0; i < bones.Length; i++) writtenRotations[i] = bones[i].localRotation;
     }
 
     private static void PoseArm(Transform root, Limb arm, float side, float reach, float weight)

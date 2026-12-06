@@ -19,7 +19,7 @@ public sealed class MotherWindowPeekEvent : MainGameEventBase
     [SerializeField, Min(0f)] private float afterSecondKnockDelay = 1f;
     [Tooltip("얼굴과 어깨를 들이민 자세에 도착한 뒤 다시 물러나기 전까지의 시간입니다.")]
     [SerializeField, Min(0f)] private float watchSeconds = 1f;
-    [Tooltip("얼굴을 들이밀거나 물러나는 데 걸리는 시간입니다. 걷기 애니메이션 대신 Idle 자세로 보간합니다.")]
+    [Tooltip("얼굴을 들이밀거나 물러나는 데 걸리는 시간입니다. 걷기 대신 Peek 자세(두 팔을 방 안으로 뻗고 고개를 든 자세)로 보간합니다.")]
     [SerializeField, Min(0.01f)] private float peekTransitionSeconds = 0.35f;
     [Header("Silent Window Motion (Seconds)")]
     [Tooltip("창문이 열리는 시간입니다. 개폐 효과음을 사용하지 않으므로 음원 길이와 독립적으로 조절합니다.")]
@@ -57,6 +57,8 @@ public sealed class MotherWindowPeekEvent : MainGameEventBase
 
         phase = PeekPhase.Entering;
         mother.ShowAt(outsidePoint);
+        // 창밖에서 나타나는 순간부터 Peek 자세입니다. 들이밀기·관찰·물러나기 동안 손을 더듬는 반복 동작을 유지합니다.
+        mother.PlayPose(MotherActorController.PeekState, 0f);
         detectionActive = true;
         yield return mother.BlendPose(peekPoint, peekTransitionSeconds);
         phase = PeekPhase.Watching;

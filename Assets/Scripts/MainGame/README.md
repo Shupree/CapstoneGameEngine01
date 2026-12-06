@@ -14,7 +14,7 @@
 - `MotherClosetScareEvent`: 옷장 소리 네 번과 빈 옷장 개폐만 제어하며, 엄마를 표시하거나 발각시키지 않는다.
 - `MotherComputerScareEvent`: 기존 컴퓨터 경고 뒤 의자를 목표 위치로 부드럽게 왕복시킨다. 엄마를 표시하거나 발각시키지 않는다.
 - `MotherFootstepsOnlyEvent`: 같은 발걸음을 끝까지 재생 → 1초 대기 → 같은 발걸음을 다시 끝까지 재생한다. 엄마와 문을 제어하지 않고 발각 판정은 항상 꺼져 있다.
-- `MotherActorController`: 모델의 이동·회전과 Animator의 `Speed`를 제어한다. 일반 방문은 기존 Run을 0.45배로, 돌진은 이벤트가 전달한 속도로 재생한다. 관찰·취소 뒤 Idle은 1배로 복원하며 Root Motion은 사용하지 않는다.
+- `MotherActorController`: 모델의 이동·회전과 Animator를 제어한다. 이동 중 `Speed`에 실제 이동 속도(m/s)를 넣어 블렌드 트리가 걷기(일반 1.2)·달리기(돌진)를 고른다. `Animator.speed`는 일반 방문 0.45배, 돌진은 이벤트가 전달한 속도이며 관찰·자세·취소 뒤에는 1배로 복원한다. `LookAt`은 제자리에서 부드럽게 돌고, `PlayPose`/`SetPoseProgress`로 Peek·GetUp 자세에 들어간다. Root Motion은 사용하지 않는다. 자세한 구성은 아래 [엄마 애니메이션](#엄마-애니메이션)을 따른다.
 - `DoorController`: 기존 문 회전 API를 재사용한다.
 - `WindowController`: 창짝의 위치와 열림 정도를 관리한다. 개폐 시간은 이벤트의 Inspector 설정에서 전달한다.
 - `MotherAppearance` / `MotherAppearanceProfile`: 모든 엄마의 공통 어두운 외형을 관리한다. 원본 머티리얼의 색·텍스처·알파는 보존하고 인스턴스의 색과 광택을 조절한다.
@@ -104,7 +104,7 @@ Step_Walk 실제 재생 종료 → 1초 대기 → 기존 속도로 Door_7 열�
 → 같은 속도로 문 밖까지 퇴장 → 문 완전히 닫기 → 다음 이벤트 대기
 ```
 
-Inspector의 `돌진 전 대기 시간 (초)`와 `관찰 시간 (초)`는 각각 기본 1초다. `돌진 이동 속도`는 기본 8.25이며 진입·퇴장 모두에 적용한다. `Run 재생 속도`는 기본 1배다. 이동 속도와 애니메이션 속도는 `FollowPath`의 이번 호출에만 전달하므로, 일반 방문의 기본 1.2 및 Run 0.45배를 변경하지 않는다.
+Inspector의 `돌진 전 대기 시간 (초)`와 `관찰 시간 (초)`는 각각 기본 1초다. `돌진 이동 속도`는 기본 8.25이며 진입·퇴장 모두에 적용한다. `Run 재생 속도`는 MainGame에서 3배다(스크립트 기본값 1). 8.25 m/s로 달릴 때 발이 덜 미끄러지도록 고른 값이며, 조절 기준은 [엄마 애니메이션](#엄마-애니메이션)을 따른다. 이동 속도와 애니메이션 속도는 `FollowPath`의 이번 호출에만 전달하므로, 일반 방문의 기본 1.2 및 0.45배를 변경하지 않는다.
 
 발각은 일반 문 방문과 동일하게 **문이 열리기 시작한 뒤 1초부터 완전히 닫힐 때까지**다. 문 앞에서 뜸을 들이는 동안도 위험하며 공통 `CaughtByMother`와 기존 `Retry?` 화면을 사용한다. 개발자 즉시 실행·게임오버·목표 달성·씬 종료는 현재 코루틴을 취소하고 소리·배우·문·애니메이션 속도를 정리한다.
 
@@ -112,7 +112,7 @@ Inspector의 `돌진 전 대기 시간 (초)`와 `관찰 시간 (초)`는 각각
 
 `MainGameEvents/MotherClosetVisit`에 옷장 위치의 3D AudioSource와 `Closet_Sound`를 연결했다. 앞의 두 소리는 AudioSource 음량의 75%로 재생하며, 첫 소리가 끝난 뒤 `Quiet Sound Interval`(기본 0.5초)을 기다린다. 두 번째 소리가 끝나면 `Reveal Delay`(1초) 뒤 세 번째 소리를 원래 음량으로 재생하면서 옷장을 열고 엄마를 표시한다.
 
-문틈으로 엄마가 보이면 `Before Rush Delay`(0.5초)를 세기 시작한다. 이 시간이 지나고 문짝이 열린 뒤 엄마가 침대 앞으로 달려가 `Watch Seconds`(1초) 동안 멈춘다. 엄마가 침대 앞을 떠날 때 옷장 문짝이 닫히기 시작한다. 엄마는 방문 앞에서 방문을 열고 나간다. 발각은 옷장 문틈으로 엄마가 보일 때부터 방문을 완전히 닫을 때까지다.
+문틈으로 엄마가 보이면 `Before Rush Delay`(0.5초)를 세기 시작한다. 이 시간이 지나고 문짝이 열린 뒤 엄마가 침대 앞으로 달려가 `Watch Seconds` 동안 멈춘다(MainGame 2초, 스크립트 기본 1초). 달리기는 돌진 방문과 같이 `Rush Move Speed` 8.25, `Rush Playback Speed` 3배다. 엄마가 침대 앞을 떠날 때 옷장 문짝이 닫히기 시작한다. 엄마는 방문 앞에서 방문을 열고 나간다. 발각은 옷장 문틈으로 엄마가 보일 때부터 방문을 완전히 닫을 때까지다.
 
 `Map/Wardrobe`의 `ClosetDoors`에서 문짝의 열림 각도와 개폐 시간을 조절한다. `MainGameEvents/ClosetVisitWaypoints`의 `InsideCloset`은 등장 지점이고 `ClosetThreshold`는 옷장에서 방으로 나오는 지점이다. 개발자 도구의 `옷장 등장 즉시 실행`으로 재현할 수 있다.
 
@@ -133,7 +133,7 @@ Closet_Sound 75% 음량으로 끝까지 재생
 
 ## 컴퓨터 등장
 
-`MainGameEvents/MotherComputerVisit`에서 `Noise Seconds`(1.5초) 동안 모니터 위치의 3D AudioSource로 `Computer_Noise`를 재생하고, 모니터의 화면 재질 슬롯만 회색으로 바꾼다. `M_ComputerWarningGray`는 MainGame의 RetroScreen 색조를 통과한 최종 화면 기준으로 보정한다. 경고가 끝나면 소리와 화면을 복원하고 엄마가 작은 크기(`Start Scale`)에서 공용 모델의 원래 크기까지 자라면서 책상 끝으로 기어 나온다. `Crawl Seconds`와 `Stand Seconds`로 기어 나오는 시간과 책상 앞 바닥에서 일어서는 시간을 조절한다. 침대 앞에서는 `Watch Seconds`(1초) 동안 관찰한 뒤 `Door_7`을 열어 나간다.
+`MainGameEvents/MotherComputerVisit`에서 `Noise Seconds`(1.5초) 동안 모니터 위치의 3D AudioSource로 `Computer_Noise`를 재생하고, 모니터의 화면 재질 슬롯만 회색으로 바꾼다. `M_ComputerWarningGray`는 MainGame의 RetroScreen 색조를 통과한 최종 화면 기준으로 보정한다. 경고가 끝나면 소리와 화면을 복원하고 엄마가 작은 크기(`Start Scale`)에서 공용 모델의 원래 크기까지 자라면서 책상 끝으로 기어 나온다. `Crawl Seconds`와 `Stand Seconds`로 기어 나오는 시간과 책상 앞 바닥에서 일어서는 시간을 조절한다. 일어서는 동안(`Standing`) 기는 자세의 가중치가 줄면서 생성 클립 `GetUp`(무릎 꿇고 숙인 자세 → 서기)이 같은 진행도로 재생된다. 침대 앞에서는 `Watch Seconds`(1초) 동안 관찰한 뒤 `Door_7`을 열어 나간다.
 
 `MainGameEvents/ComputerVisitWaypoints`의 `MonitorOpening`, `DeskEdge`, `StandInFrontOfDesk`가 각각 등장, 기어 나오는 도착점, 바닥에 서는 위치와 회전을 결정한다. 침대 앞 위치는 다른 방문과 같은 `DoorVisitWaypoints/Bedside`를 사용한다. 발각 구간은 모델이 모니터에서 보이기 시작하는 순간부터 방문이 완전히 닫힐 때까지다. 취소 시 소리·모니터 화면·공용 배우의 크기와 관절·방문을 정리한다. 개발자 도구의 `컴퓨터 등장 즉시 실행`으로 재현할 수 있다.
 
@@ -174,7 +174,7 @@ Knock_Window 재생 종료
 
 `MainGameEvents/MotherWindowPeek`의 `MotherWindowPeekEvent`에서 두 노크 뒤 대기 시간과 `Watch Seconds`를 각각 조절한다. `Window Open Seconds`와 `Window Close Seconds`는 소리와 독립된 개폐 시간이며 각각 기본 0.8초다. `Peek Transition Seconds`는 들이밀기·물러나기의 보간 시간이며 기본 0.35초다.
 
-`WindowPeekWaypoints`의 `OutsideWindow`와 `PeekInside`가 위치·기울기를 결정한다. 상체 축을 수평으로 눕혀 얼굴이 화면에서 상체 왼쪽의 방 안 공간으로 나오게 배치했다. 현재 PeekInside 위치는 `(-0.65, 1.52, -3.2)`, 회전은 `(18, -57, -90)`도이며 시선은 침대의 플레이어 쪽이다. 하체는 창밖에 두고 기존 카메라 위치·시야각을 사용한다. 문 방문과 같은 `MotherActorController`를 사용하고 `BlendPose()`로 Idle 자세를 보간한다. 다음 문 방문의 ShowAt은 문 밖 지점의 정상 서 있는 자세로 복원한다.
+`WindowPeekWaypoints`의 `OutsideWindow`와 `PeekInside`가 위치·기울기를 결정한다. 상체 축을 수평으로 눕혀 얼굴이 화면에서 상체 왼쪽의 방 안 공간으로 나오게 배치했다. 현재 PeekInside 위치는 `(-0.65, 1.52, -3.2)`, 회전은 `(18, -57, -90)`도이며 시선은 침대의 플레이어 쪽이다. 하체는 창밖에 두고 기존 카메라 위치·시야각을 사용한다. 문 방문과 같은 `MotherActorController`를 사용한다. 창밖에 나타나는 순간 생성 클립 `Peek`(두 팔을 머리 위, 즉 방 안으로 뻗고 고개를 들어 침대를 보는 자세, 2초마다 손을 더듬는 반복)으로 들어가고 `BlendPose()`로 위치·기울기만 보간한다. 다음 문 방문의 ShowAt은 문 밖 지점의 정상 서 있는 자세로 복원한다.
 
 발각은 **엄마가 표시되기 시작하는 Entering부터 창문이 완전히 닫힐 때까지**다. 경고·노크·여는 동안은 안전하고, 엄마가 사라진 뒤 닫히는 동안은 위험하다. 카메라 방향과 관계없이 기존 Shift 숨김으로 판정하며 공통 `CaughtByMother` 및 `Retry?`를 사용한다.
 
@@ -192,16 +192,38 @@ Knock_Window 재생 종료
 
 색은 원래 피부·옷·머리 색에 곱하고, 눈·피부 등의 광택을 제한하며 발광 색을 검정으로 만든다. `MaterialPropertyBlock`을 사용하므로 원본 공유 머티리얼이나 텍스처를 변형하지 않는다. 알파 값과 눈썹·속눈썹의 클리핑은 유지한다. 편집 화면에서도 적용되며 비활성화·컴포넌트 제거 시 기존 PropertyBlock을 복원한다.
 
+## 엄마 애니메이션
+
+원본 Mixamo 클립은 `Mother_Idle`(6초 반복)과 제자리 `Mother_Run`(0.8초) 두 개뿐이라, 걷기·창문 들이밀기·일어서기를 Humanoid 근육 값으로 직접 만들어 쓴다. `Tools > Art > Build Mother Generated Animations`(`Assets/_Art/Editor/MotherAnimationBuilder.cs`)가 다음을 만든다. 다시 실행해도 같은 에셋을 덮어써 GUID와 컨트롤러 참조가 유지된다.
+
+| 클립(`Assets/_Art/Animations/Mother/Generated/`) | 내용 | 사용 위치 |
+| --- | --- | --- |
+| `Mother_Walk` | Run 곡선을 1.1초 주기로 늘이고 진폭을 줄여 Idle 자세와 섞은 걷기 | 일반 문 방문·컴퓨터 등장의 이동 |
+| `Mother_Peek` | 두 팔을 머리 위로 뻗고 목·고개를 든 자세, 2초 주기 손 움직임 | 창문 들이밀기(`Entering`~`Leaving`) |
+| `Mother_GetUp` | 몸을 35도 숙이고 무릎 꿇은 자세 → Idle로 서기(1.2초). 각 키의 발이 바닥에 붙도록 몸 중심을 자동 보정 | 컴퓨터 등장의 `Standing` |
+
+`Mother.controller` Base Layer:
+
+- `Locomotion`(기본): `Speed` 1D 블렌드 트리. 0 = Idle, 1.2 = Walk, 4 이상 = Run. `MotherActorController`가 이동 중 실제 이동 속도를 넣는다.
+- Walk의 블렌드 트리 배율은 도구가 클립의 실제 보폭 속도(배우 크기 1.5배 기준 약 1.24 m/s)를 재서, 일반 방문(`Animator.speed` 0.45, 1.2 m/s)에서 발 속도가 이동 속도와 같아지게 정한다. 일반 이동 속도나 0.45를 바꾸면 도구를 다시 실행한다.
+- `Peek`·`GetUp`: 이벤트가 `PlayPose`로 들어간다. `GetUp`은 상태 속도 0이며 `SetPoseProgress`로 진행도를 지정한다. 다음 `FollowPath`나 `ShowAt`에서 `Locomotion`으로 돌아온다.
+
+Run의 보폭 속도는 재생 1배에서 약 2.4 m/s다. 돌진·옷장 등장의 `Rush Playback Speed`는 8.25 m/s ÷ 2.4 ≈ 3.4배일 때 발 미끄러짐이 없고, Inspector 범위(최대 3)에 맞춰 3배로 두었다. 값을 낮추면 다리가 느려지는 대신 발이 더 미끄러진다.
+
+`ComputerCrawlPose`는 `Crawling`·`Standing` 동안 팔·다리·머리 관절을 덮어쓴다. Animator가 그 프레임에 새로 쓴 자세를 기준으로 섞으므로 가중치가 줄면 `GetUp`이 드러나고, Animator가 화면 밖 컬링으로 갱신되지 않은 프레임에는 직전 기준을 써서 회전이 누적되지 않는다.
+
+근육 부호는 이 모델에서 렌더링으로 확인한 값이다. Spine/Chest Front-Back +는 앞으로 숙임, Nod Down-Up +는 고개 듦, Arm Down-Up +는 팔 올림, Arm Front-Back −는 팔을 앞으로, Upper Leg Front-Back −는 허벅지를 앞으로, Lower Leg/Forearm Stretch −는 굽힘이다. Humanoid는 척추를 굽혀도 몸통 기준 회전을 유지하려고 골반을 반대로 기울이므로, 상체 전체를 숙일 때는 도구의 `BodyPitch`(RootQ)를 쓴다.
+
 ## 씬에서 조절할 항목
 
 - `MainGameEvents`: 매니저 참조, 이벤트 목록, 대기 범위.
 - `MotherDoorVisit`: 문·배우·Step_Walk AudioSource/Clip, 진입·퇴장 경로, 관찰 대상, 소리 뒤 대기와 발각 유예, 관찰 범위.
 - `MotherDoorRush`: 공유 문·배우·경로 참조, 돌진 전 대기·관찰 시간, 왕복 이동 속도와 Run 재생 속도.
-- `MotherActor`: 모델/Animator 참조, 이동 속도, 회전 속도, Run 재생 속도.
+- `MotherActor`: 모델/Animator 참조, 이동 속도, 이동 중 회전 속도, 제자리 회전 속도(`Look Turn Speed`, 기본 360도/초), 일반 이동의 Animator 재생 속도(0.45).
 - `DoorVisitWaypoints`: 문 밖, 문턱, 문 안, 방 통로, 침대 옆, 플레이어 시선 목표. 방 배치를 바꾸면 경로가 가구와 겹치지 않도록 함께 조정한다. 지점의 높이는 발이 닿을 바닥 높이로 맞춘다.
 - 침대 앞 정지 위치는 `MainGameEvents/DoorVisitWaypoints/Bedside`의 `Transform → Position`이다. 일반 방문·돌진 방문·옷장 등장·컴퓨터 등장이 이 지점을 공유한다. 특정 이벤트만 옮기려면 별도 지점을 만들어 해당 이벤트의 `Entry Path` 또는 `Approach Bed Path` 마지막 항목에 연결한다.
 
-엄마 프리팹 인스턴스는 편집 시 비활성으로 저장하고 이벤트가 시작할 때 표시한다. 두 엄마 프리팹에는 공통 외형 컴포넌트를 연결했으며 이동·방문 자세는 씬의 지점으로 구성한다. 기존 Animator Controller는 유지한다.
+엄마 프리팹 인스턴스는 편집 시 비활성으로 저장하고 이벤트가 시작할 때 표시한다. 두 엄마 프리팹에는 공통 외형 컴포넌트를 연결했으며 이동·방문 자세는 씬의 지점으로 구성한다. `Mother.controller`의 Base Layer는 아래 생성 도구가 다시 만든다.
 
 Inspector의 `Interval Seconds`와 **문 방문 이벤트의** `Watch Seconds`는 **X=최소, Y=최대(초)**다. 두 값을 같게 설정하면 고정 시간이다. 창문 이벤트의 `Watch Seconds`는 단일 시간이다. 이벤트 간격 변경은 다음 대기 예약부터, 관찰 시간 변경은 다음 관찰 구간부터 반영된다. 음수와 역전된 범위는 Inspector에서 보정한다.
 
