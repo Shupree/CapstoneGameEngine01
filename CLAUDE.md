@@ -33,8 +33,8 @@
 기본 흐름은 다음과 같다.
 
 ```text
-Lobby
-→ PageBase.OnActionButtonClick()
+Lobby(타이틀 화면)
+→ TitleScreen.StartGame() (게임 시작 버튼, 검은 페이드)
 → MenuManager.NextScene()
 → MainGame 로드
 → MiniGameManager.Start()
@@ -63,13 +63,14 @@ Lobby
 - 모든 미니게임은 공통 R 시작·재시도를 쓰며, 플레이 중 Space는 각 게임의 조작 입력이다. Z+X+C 동시 입력은 Editor·개발 빌드 전용 클리어 치트(`DEV_CLEAR_CHEAT`)다.
 - 현재 목표 판정은 **누적 18회 클리어**다. 선택 풀이 소진되면 다시 채우므로, 서로 다른 18개를 한 번씩 완료했는지 검사하는 구현은 아니다.
 - `OnGameEnding()`은 승리 로그와 `GameFinished` 알림을 보낸다. 엔딩 화면은 아직 없다. 엄마 이벤트(문 방문, 돌진 방문, 창문, 옷장, 컴퓨터, 발소리만)와 발각 게임오버는 구현되어 있다.
-- `PageBase.FakeLoad()`는 임시 로딩 표시다. 게임 성공·실패나 게임오버를 판단하는 함수가 아니다.
+- Lobby 씬은 타이틀 화면이다. 과거 임시 페이지(`PageLobby` 프리팹, `PageBase`)는 Lobby에서 빠졌고 프리팹·스크립트는 남아 있다. `PageBase.FakeLoad()`는 임시 로딩 표시이며 게임 성공·실패나 게임오버를 판단하는 함수가 아니다.
 
 ## 4. 코드의 책임과 어셈블리 경계
 
 | 위치 | 책임과 주의사항 |
 | --- | --- |
 | `Assets/Scripts/Manager/MenuManager.cs` | Lobby → MainGame의 상위 씬 전환. 미니게임 재시도나 다음 미니게임 선택을 이곳에 연결하지 않는다. |
+| `Assets/Scripts/Title/TitleScreen.cs`, `Assets/_Art/Editor/TitleScreenBuilder.cs` | Lobby의 `TitleCanvas`에 붙은 타이틀 메뉴(게임 시작·설정·크레딧·게임 종료). `Start`에서 `MenuManager.currentScene = Lobby`를 지정하고, 게임 시작은 연속 클릭을 막고 unscaled 페이드 뒤 `MenuManager.NextScene()`을 부른다. 설정은 전체 음량(`AudioListener.volume`, PlayerPrefs `Settings.MasterVolume`)만 다루며 Esc는 열린 패널만 닫는다. 화면은 `Tools > Art > Build Title Screen (Lobby)`가 만든다: MainGame `Map`을 프리팹 연결째 복제한 `TitleRoom`(문·옷장·창문 제어 제거, 1인칭 `PlayerInBed` 끔), MainGame과 같은 달빛·주변광·Volume·카메라 설정, 침대 위 `TitleConsoleGlow`. 방을 고치면 다시 실행한다(MainGame은 저장하지 않는다). 제목 `엄마 몰래`는 임시다. EventSystem은 Lobby 최상위에 있다. |
 | `Assets/Scripts/Manager/MiniGameManager.cs` | Additive 씬 관리, 클리어 집계, 목숨, MainGame의 Tab·Shift 입력, 게임오버·전체 재시작. |
 | `Assets/Scripts/MainGame/MainGameDayTransition.cs` | 씬의 검은 배경과 Galmuri 일차 문구를 유지한 뒤 함께 페이드한다. 기본 유지 1초·페이드 1.5초. 첫 진입 1일차, 확정된 전체 Retry만 일차 증가, 로비 새 게임은 1일차다. |
 | `Assets/Scripts/Utilities/SingletonMono.cs` | 싱글턴 생성·중복 방지·수명 관리. 상속 클래스의 `Awake`와 `OnDestroy`에서 기존 기본 처리를 보존한다. |
@@ -78,18 +79,19 @@ Lobby
 | `Assets/Scripts/MainGame/MainGameEventBase.cs` | 개별 이벤트의 실행·완료·취소·발각 구간 계약. 새로운 이벤트는 이 타입을 상속해 Director 목록에 등록한다. |
 | `Assets/Scripts/MainGame/MotherDoorVisitEvent.cs` | 발걸음 → 문 열기 → 침대 관찰 → 퇴장 → 문 닫기의 순서와 발각 시간. |
 | `Assets/Scripts/MainGame/MotherDoorRushEvent.cs` | 같은 문 방문 경고 → 완전 개방 뒤 뜸 → 빠른 왕복·짧은 관찰. 별도 가중치 항목이며 공용 배우·문·경로를 사용한다. |
-| `Assets/Scripts/MainGame/MotherWindowPeekEvent.cs` | 노크 두 번 → 무음 개방 → 수평 상체·얼굴을 방 안으로 들이밀기 → 퇴장 → 무음 닫힘. 표시 시작부터 완전 닫힘까지 발각 구간이다. |
+| `Assets/Scripts/MainGame/MotherWindowPeekEvent.cs` | 노크 두 번 → 무음 개방 → 수평 상체·얼굴을 방 안으로 들이밀기(생성 클립 `Peek` 자세) → 퇴장 → 무음 닫힘. 표시 시작부터 완전 닫힘까지 발각 구간이다. |
 | `Assets/Scripts/MainGame/MotherWindowScareEvent.cs` | 같은 노크 두 번과 간격 → 무음 개방 → 완전 개방 뒤 1초 유지 → 무음 닫힘. 엄마 참조 없이 항상 무발각이며 간격·유지·개폐 시간을 Inspector에서 조절한다. |
 | `Assets/Scripts/MainGame/MotherClosetVisitEvent.cs`, `ClosetDoors.cs` | 옷장 소리 세 번 → 두 문짝 개방·등장 → 침대 앞 돌진·관찰 → 방문으로 퇴장. `ClosetDoors`는 문짝 한 쌍의 개폐만 담당한다. |
 | `Assets/Scripts/MainGame/MotherClosetScareEvent.cs` | 75% 음량 소리 두 번 → 원래 음량 소리와 빈 옷장 개방 → 완전 개방 뒤 1초 유지 → 완전 폐쇄 뒤 0.5초 → 마지막 소리. 엄마 참조 없이 항상 무발각이며, 네 대기 시간은 Inspector에서 설정한다. |
-| `Assets/Scripts/MainGame/MotherComputerVisitEvent.cs`, `ComputerCrawlPose.cs` | 모니터 잡음·회색 화면 경고 → 작은 크기에서 커지며 모니터에서 기어 나옴 → 침대 관찰 → 방문 퇴장. `ComputerCrawlPose`는 이 이벤트 동안만 공용 Humanoid 관절을 덮어쓰고 종료 시 복원한다. |
+| `Assets/Scripts/MainGame/MotherComputerVisitEvent.cs`, `ComputerCrawlPose.cs` | 모니터 잡음·회색 화면 경고 → 작은 크기에서 커지며 모니터에서 기어 나옴 → 침대 관찰 → 방문 퇴장. `ComputerCrawlPose`는 이 이벤트 동안만 공용 Humanoid 관절을 덮어쓰고 종료 시 복원한다. 덮어쓸 기준은 Animator가 그 프레임에 새로 쓴 자세라, `Standing`에서 가중치가 줄면 생성 클립 `GetUp`이 드러난다. |
 | `Assets/Scripts/MainGame/MotherComputerScareEvent.cs` | 같은 모니터 경고·잡음 → 화면 복원과 동시에 의자 이동 → 도착 후 0.5초 유지 → 복귀. 항상 무발각이며 목표는 `ComputerScareWaypoints/ChairMovedPosition`, 네 시간은 Inspector에서 조절한다. 취소 시 모니터·소리·의자 위치를 복원한다. |
 | `Assets/Scripts/MainGame/HandheldConsoleView.cs` | `Base/Main Camera/HandheldConsoleRig`(게임기 + 쥔 손)에 붙어, 게임기 화면이 매니저의 `MiniGameViewportRect`를 덮도록 매 프레임 위치·크기를 맞춘다. `IsMiniGameHidden`·`IsGameFinished`를 조회만 하며, 숨김이면 게임기를 이불 쪽으로 눕히며 내린 뒤(기본 0.3초) 게임기·손 렌더러를 끄고 `PlayerInBed/Arms`(배 위 쉬는 팔)를 켜며, 해제 시 0.12초 만에 다시 든다. 이 연출은 화면용이며 숨김·발각 판정 시점은 매니저의 Shift 처리 그대로다. 게임기가 움직이는 동안에만 미니게임 카메라의 `targetTexture`를 RenderTexture로 빌려 게임기 화면에 그리고, 제자리에 오면 null로 되돌린다(rect·depth·enabled는 건드리지 않음). 미니게임 카메라의 출력 대상을 다루는 다른 코드를 추가할 때는 이 동작과 겹치지 않는지 확인한다. viewport·카메라·숨김 정책은 바꾸지 않는다. 리그는 그림자를 드리우지 않는다. 프리팹은 `Tools > Art > Build Player In Bed`, 씬 배치는 `Tools > Art > Place Handheld Console Rig`로 만든다. |
 | `Assets/Scripts/MainGame/MainGameHeartbeat.cs` | Shift 숨김 동안 심장 소리를 반복하고 Director의 발각 구간에 따라 음량만 바꾼다. 발각 판정을 하지 않는다. |
 | `Assets/Scripts/MainGame/WindowController.cs` | 기존 아래 창짝의 수직 슬라이드와 열림 상태. 소리와 독립된 Inspector 개폐 시간을 이벤트에서 전달한다. |
 | `Assets/Scripts/MainGame/MotherAppearance.cs`, `MotherAppearanceProfile.cs` | 모든 엄마 프리팹의 공통 어두운 외형. 공유 프로필과 PropertyBlock을 사용해 원본 머티리얼·텍스처·알파를 보존한다. |
 | `Assets/Scripts/MainGame/MotherFootstepsOnlyEvent.cs` | 접근 발소리 → 1초 대기 → 돌아가는 발소리. 문·엄마를 제어하지 않고 발각 판정은 항상 false다. |
-| `Assets/Scripts/MainGame/MotherActorController.cs` | Inspector 이동 지점을 따라 이동·회전하고 기존 Run을 감속한다. 이벤트 주기나 게임오버를 관리하지 않는다. |
+| `Assets/Scripts/MainGame/MotherActorController.cs` | Inspector 이동 지점을 따라 이동·회전한다. 이동 중 Animator `Speed`에 실제 이동 속도(m/s)를 넣어 `Locomotion` 블렌드 트리(0 Idle·1.2 Walk·4+ Run)가 고르게 하고, `Animator.speed`는 일반 0.45·돌진은 이벤트 값·그 외 1로 유지한다(테스트가 이 값을 검사한다). `LookAt`은 `lookTurnSpeed`로 제자리에서 돈다. `PlayPose`/`SetPoseProgress`로 Peek·GetUp에 들어가고 다음 이동·`ShowAt`에서 Locomotion으로 돌아온다. 이벤트 주기나 게임오버를 관리하지 않는다. |
+| `Assets/_Art/Editor/MotherAnimationBuilder.cs` | `Tools > Art > Build Mother Generated Animations`. Idle·Run을 바탕으로 Humanoid 근육 값으로 `Generated/Mother_Walk·Peek·GetUp`을 만들고 `Mother.controller` Base Layer를 다시 구성한다. Walk 배율은 실측 보폭으로 일반 방문의 발 미끄러짐을 없애게 계산한다. 클립을 덮어써 GUID를 유지한다. 근육 부호와 조절 기준은 [MainGame 가이드](Assets/Scripts/MainGame/README.md)의 엄마 애니메이션 절을 따른다. |
 | `Assets/Scripts/MainGame/DoorController.cs` | 기존 경첩 회전과 Open/Close/IsOpen/IsClosed API. 입력과 발각 판정은 외부 책임이다. |
 | `Assets/Scripts/MainGame/MainGameDeveloperTools.cs` | Editor·Development Build 전용 텍스트 버튼 UI. 이벤트 즉시 실행과 지정 미니게임 로드를 매니저 API에 위임한다. |
 | `Assets/Scripts/MainGame/MiniGameScreenGlow.cs` | `Base/MiniGameScreenLight`(Point Light)에 붙어 미니게임 viewport의 평균 색을 화면 복사·비동기 읽기로 샘플링해 조명 색·세기로 옮긴다. 매니저는 Inspector 참조로 조회만 하며(`IsMiniGameHidden`, `MiniGameViewportRect`), 숨김·게임오버·미니게임 없음이면 꺼진다. 방 주변광·달빛 값은 [셰이더 가이드 9장](Assets/Rendering/RetroScreen/SHADER_GUIDE.md)을 따른다. |
@@ -225,7 +227,7 @@ MainGame
 - 시작 가중치는 일반 문 방문 38, 돌진 방문 7, 창문 등장 10, 옷장 등장 10, 컴퓨터 등장 10으로 엄마 등장 합계 75다. 안전 연출은 발소리만 8, 빈 옷장 7, 빈 창문 5, 컴퓨터·의자 5로 합계 25다. 실행 성공마다 `Probability Reduction Percent`(기본 4%p)를 줄이고 `Minimum Event Probability Percent`(기본 1%)를 하한으로 적용한다. 줄인 확률은 다른 후보들에게 나눠 합계 100%를 보장하므로 진행 중 엄마/안전 비율도 바뀐다. 기본 가중치를 변경하지 않고 현재 후보·발생 이력으로 재계산하며, 전체 MainGame 재시작으로 이력을 초기화한다. 각 항목의 `Current Probability Percent`·`Occurrence Count`는 조회용이다. 가중치 0은 계속 제외하며 후보가 하나면 100%다. 기존 `events` 목록은 자동 이전용으로 보존하고 Director에 이벤트 타입별 선택 분기를 추가하지 않는다.
 - 옷장 등장은 `Closet_Sound`를 75% 음량으로 두 번 재생한 뒤 원래 음량과 함께 두 문짝을 연다. 공용 `DoorVisitWaypoints/Bedside`에서 멈춘 뒤 방문으로 나간다. 발각 구간은 옷장 문틈으로 배우가 보일 때부터 방문이 완전히 닫힐 때까지다.
 - 컴퓨터 등장은 `Computer_Noise`와 모니터 화면 슬롯의 회색 재질로 경고한 뒤 공용 Humanoid의 크기와 관절을 잠시 바꿔 기어 나온다. `ComputerVisitWaypoints`에서 등장·책상 끝·바닥에 서는 자세를 편집한다. 발각은 배우가 보일 때부터 방문이 닫힐 때까지 유지한다. 취소 시 임시 화면 재질과 배우 상태를 복원한다.
-- `MotherDoorRush`의 뜸·관찰 시간은 기본 각 1초이며 Inspector에서 독립적으로 조절한다. 완전 개방 뒤 뜸을 세지만 발각은 기존처럼 문 열기 시작 +1초부터 완전 닫힘까지다. `MotherActorController.FollowPath`의 속도 인자는 이번 이동에만 적용하며 공유 배우의 기본 이동 속도·Run 속도를 덮어쓰지 않는다. 취소·관찰 시 애니메이션 속도를 복원한다.
+- `MotherDoorRush`의 뜸·관찰 시간은 기본 각 1초이며 Inspector에서 독립적으로 조절한다. 완전 개방 뒤 뜸을 세지만 발각은 기존처럼 문 열기 시작 +1초부터 완전 닫힘까지다. `MotherActorController.FollowPath`의 속도 인자는 이번 이동에만 적용하며 공유 배우의 기본 이동 속도·재생 속도를 덮어쓰지 않는다. 돌진·옷장 등장의 `Rush Playback Speed`는 MainGame에서 3배다(Run 보폭 약 2.4 m/s 기준, 8.25 m/s에서 발 미끄러짐을 줄이는 값). 취소·관찰 시 애니메이션 속도를 복원한다.
 - 창문 이벤트는 침대 옆 `Map/wallWindowSlide/windowBottom`만 움직인다. `MotherWindowPeek`의 두 노크 뒤 대기·관찰·무음 개폐 시간은 각각 Inspector에서 조절한다. `Open_Window`는 어떤 단계에서도 재생하지 않는다. 기존 배우를 `BlendPose`로 수평 자세에 놓아 얼굴과 상체가 방 안으로 나오게 하며, 위치·회전은 `WindowPeekWaypoints`에서 조절한다. 다음 문 이벤트는 자신의 ShowAt 지점으로 서 있는 자세를 복원한다. 엄마가 사라진 후에도 창문이 완전히 닫힐 때까지 발각 구간을 유지하고, 종료·취소 시 소리·배우·창문을 함께 복원한다.
 - 모든 엄마 외형은 `Assets/_Art/Settings/MotherDarkAppearance.asset`을 공유한다. 두 엄마 프리팹의 `MotherAppearance`를 유지하고 피부·머리·옷의 원본 공유 머티리얼을 직접 어둡게 덮어쓰지 않는다. 이 설정은 공용 배우를 쓰는 모든 등장(문 방문·돌진·창문·옷장·컴퓨터)에 함께 적용된다.
 
