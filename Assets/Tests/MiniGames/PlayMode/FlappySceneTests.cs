@@ -96,18 +96,20 @@ namespace GE.MiniGames.Tests
             game.KeyboardInputEnabled = false;
             game.enabled = false;
             var rules = (FlappyRules)typeof(FlappyGame).GetField("rules", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(game);
-            // 고정 시드마다 실제 씬의 그림과 판정이 같은 배율인지 확인한 후 15쌍을 끝까지 진행합니다.
+            // 고정 시드마다 실제 씬의 그림과 판정이 같은 배율인지 확인한 후 18쌍을 끝까지 진행합니다.
             foreach (int seed in new[] { 0, 17, 42 })
             {
                 rules.randomSeed = seed;
                 game.StartGame();
                 view.Refresh();
                 var bird = (Image)typeof(FlappyView).GetField("bird", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(view);
-                Assert.That(Vector2.Distance(bird.rectTransform.sizeDelta, bird.sprite.rect.size * 1.8f), Is.LessThan(0.001f));
+                Assert.That(Vector2.Distance(bird.rectTransform.sizeDelta, bird.sprite.rect.size * (1.8f * FlappyRules.BirdSizeScale)), Is.LessThan(0.001f));
                 Assert.That(Vector2.Distance(game.Model.BirdHalfSize * 120f, bird.rectTransform.sizeDelta), Is.LessThan(0.001f));
                 foreach (string field in new[] { "lowerPipes", "upperPipes" })
                 {
                     var images = (Image[])typeof(FlappyView).GetField(field, BindingFlags.Instance | BindingFlags.NonPublic).GetValue(view);
+                    // 목표가 늘어도 마지막 쌍까지 렌더 슬롯과 판정이 일치해야 합니다.
+                    Assert.That(images.Length, Is.EqualTo(18));
                     for (int i = 0; i < images.Length; i++)
                     {
                         var image = images[i];
@@ -142,7 +144,7 @@ namespace GE.MiniGames.Tests
                     model.Step(1f / 60f);
                 }
                 Assert.That(model.Result, Is.EqualTo(FlappyStep.Success), "seed " + seed);
-                Assert.That(model.Passed, Is.EqualTo(15));
+                Assert.That(model.Passed, Is.EqualTo(18));
                 game.ResetGame();
             }
         }

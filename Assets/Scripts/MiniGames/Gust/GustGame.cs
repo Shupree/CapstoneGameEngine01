@@ -10,11 +10,11 @@ namespace GE.MiniGames.Gust
         
         public GustModel Model { get; private set; }
         public override string GameId => "MiniGame16";
-        public override int Progress => Mathf.FloorToInt((float)(6 - (Model?.TimeLeft ?? 6)));
-        public override int Target => 6;
+        public override int Progress => Mathf.FloorToInt((float)(10 - (Model?.TimeLeft ?? 10)));
+        public override int Target => 10;
         // 실제 모델의 조작·목표·실패 조건을 안내하며, 공통 시작 화면과 씬 전용 View가 이 문구를 사용합니다.
         public override string StartInstructions =>
-            $"바람이 왼쪽으로 밀어냅니다.\nSPACE를 한 번 누를 때마다 오른쪽으로 이동합니다.\n누르는 간격을 조절해 {Target}초 버티세요.\n어느 쪽이든 벽에 닿으면 실패합니다.";
+            $"바람이 왼쪽으로 밀어냅니다.\nSPACE를 한 번 누를 때마다 오른쪽으로 이동합니다.\n반전 예고 후 역풍에서는 연타를 멈추고 {Target}초 버티세요.\n어느 쪽이든 벽에 닿으면 실패합니다.";
         protected override void OnResetGame() { Model = new GustModel(); }
         internal override void OnGameInput(GameButtons pressed)
         {
@@ -27,7 +27,7 @@ namespace GE.MiniGames.Gust
 #endif
             if (Model == null) return;
             
-            // 새 눌림만 공격·선택으로 사용합니다. 방향 동시 입력은 기존 게임처럼 W→A→S→D 우선입니다.
+            // Space 새 눌림에만 추진력을 가해 길게 누르기로 연타를 대신할 수 없게 합니다.
             if ((pressed & GameButtons.Space) != 0) Model.Push();
             CheckResult();
         }
@@ -40,7 +40,7 @@ namespace GE.MiniGames.Gust
         }
         private void CheckResult()
         {
-            if (Model.Result == GustStep.Success) Finish(MiniGameOutcome.Success, "6초 동안 버텼습니다!"); else if (Model.Result == GustStep.WallHit) Finish(MiniGameOutcome.Failure, "벽에 부딪혔습니다!");
+            if (Model.Result == GustStep.Success) Finish(MiniGameOutcome.Success, "10초 동안 버텼습니다!"); else if (Model.Result == GustStep.WallHit) Finish(MiniGameOutcome.Failure, "벽에 부딪혔습니다!");
         }
         // 상태 전환 때 누른 이동 키는 해제 후 다시 눌러야 합니다. 새 눌림 차단은 공통 컨트롤러가 담당합니다.
         protected override void OnClearInput() {  }

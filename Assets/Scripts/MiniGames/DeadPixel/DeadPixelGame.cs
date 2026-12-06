@@ -11,7 +11,7 @@ namespace GE.MiniGames.DeadPixel
         public DeadPixelModel Model { get; private set; }
         public override string GameId => "MiniGame18";
         public override int Progress => Model?.Score ?? 0;
-        public override int Target => 15;
+        public override int Target => DeadPixelModel.Goal; // 모델의 목표를 공통 진행도 UI에 전달합니다.
         // 실제 모델의 조작·목표·실패 조건을 안내하며, 공통 시작 화면과 씬 전용 View가 이 문구를 사용합니다.
         public override string StartInstructions =>
             $"W A S D  선택 이동    SPACE  확인\n더 밝은 한 칸을 찾으세요. 6/10/15번째부터 판이 4×4/5×5/6×6으로 커집니다.\n전체 제한 시간 18초 안에 {Target}번 찾으면 성공!\n오답을 고르거나 시간이 끝나면 실패합니다.";
@@ -40,7 +40,7 @@ namespace GE.MiniGames.DeadPixel
         }
         private void CheckResult()
         {
-            if (Model.Result == DeadPixelStep.Success) Finish(MiniGameOutcome.Success, "15개 모두 찾았습니다!"); else if (Model.Result == DeadPixelStep.Wrong) Finish(MiniGameOutcome.Failure, "틀렸습니다!"); else if (Model.Result == DeadPixelStep.Timeout) Finish(MiniGameOutcome.Failure, "시간 초과!");
+            if (Model.Result == DeadPixelStep.Success) Finish(MiniGameOutcome.Success, $"{Target}개 모두 찾았습니다!"); else if (Model.Result == DeadPixelStep.Wrong) Finish(MiniGameOutcome.Failure, "틀렸습니다!"); else if (Model.Result == DeadPixelStep.Timeout) Finish(MiniGameOutcome.Failure, "시간 초과!");
         }
         // 상태 전환 때 누른 이동 키는 해제 후 다시 눌러야 합니다. 새 눌림 차단은 공통 컨트롤러가 담당합니다.
         protected override void OnClearInput() {  }

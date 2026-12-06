@@ -18,7 +18,8 @@ namespace GE.MiniGames.SafeZone
         {
             if (game == null || game.Model == null) return;
             player.anchoredPosition = new Vector2(game.Model.Player.x - 200, 150 - game.Model.Player.y);
-            timer.text = $"남은 시간 {game.Model.TimeLeft:F1}초";
+            // 기존 시간 라벨을 회피 진행도로 연결해 공통 숫자 UI와 같은 목표를 표시합니다.
+            timer.text = $"회피 {game.Progress} / {game.Target}";
             for (int i = 0; i < regions.Length; i++)
             {
                 bool active = i < game.Model.Attacks.Count; regions[i].gameObject.SetActive(active);

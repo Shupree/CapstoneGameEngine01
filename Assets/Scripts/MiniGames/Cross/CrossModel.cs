@@ -20,23 +20,23 @@ namespace GE.MiniGames.Cross
     // 차량 생성·격자 이동·충돌만 담당합니다. 시간 공급, 정지, 결과 통지는 공통 컨트롤러의 책임입니다.
     public sealed class CrossModel
     {
-        // 출발 행을 제외한 전진 25칸이 목표입니다. 5·15번째 안전지대와 마지막 도착 행도 진행에 포함합니다.
-        public const int CellSize = 50, Columns = 10, RoadRows = 25, Rows = RoadRows + 1;
+        // 출발 행을 제외한 전진 18칸이 목표입니다. 5번째 안전지대와 마지막 도착 행도 진행에 포함합니다.
+        public const int CellSize = 50, Columns = 10, RoadRows = 18, Rows = RoadRows + 1;
         public const int Width = Columns * CellSize, Height = Rows * CellSize;
         public const float PlayerSize = 36, CarWidth = 75, CarHeight = 36;
         private readonly List<CrossCar> cars = new List<CrossCar>();
         public IReadOnlyList<CrossCar> Cars => cars;
         public int PlayerColumn { get; private set; } = Columns / 2;
         public int PlayerRow { get; private set; } = Rows - 1;
-        // 출발 위치부터 전진한 칸 수를 표시하며, 뒤로 이동하면 진행률도 되돌아갑니다. 25칸 전진하면 0행입니다.
+        // 출발 위치부터 전진한 칸 수를 표시하며, 뒤로 이동하면 진행률도 되돌아갑니다. 18칸 전진하면 0행입니다.
         public int CrossedLanes => Rows - 1 - PlayerRow;
         public float PlayerX => PlayerColumn * CellSize + (CellSize - PlayerSize) / 2;
         public float PlayerY => PlayerRow * CellSize + (CellSize - PlayerSize) / 2;
         public CrossStep Result { get; private set; }
 
-        // 출발점 기준 5·15칸과 양 끝 행은 차량 생성과 화면 표시가 공유하는 안전 구간입니다.
+        // 출발점 기준 5칸과 양 끝 행은 차량 생성과 화면 표시가 공유하는 안전 구간입니다.
         public static bool IsSafeRow(int row) => row == 0 || row == Rows - 1
-            || Rows - 1 - row == 5 || Rows - 1 - row == 15;
+            || Rows - 1 - row == 5;
 
         public CrossModel(int? seed = null)
         {

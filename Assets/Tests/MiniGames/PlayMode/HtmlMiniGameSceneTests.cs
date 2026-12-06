@@ -46,10 +46,19 @@ namespace GE.MiniGames.PlayModeTests
         {
             if (game is RopeGame rope) return rope.Model.TimeLeft;
             if (game is FlyGame fly) return fly.Model.Position;
-            if (game is SafeZoneGame safe) return safe.Model.TimeLeft;
+            if (game is SafeZoneGame safe) return (safe.Model.Player, safe.Model.Dodged); // 정지 중 이동과 회피 집계가 함께 멈추는지 확인합니다.
             return ((StackGame)game).Model.Current;
         }
         [UnityTest] public IEnumerator Rope_CommonLifecycleAndViewport() { yield return Common(10); }
+        // 낙하와 적재가 실제 씬의 교체 View에도 표시되는 시점을 캡처합니다.
+        [UnityTest] public IEnumerator Rope_NewBlocksRenderAfterLanding()
+        {
+            yield return Load(10);var game=Object.FindFirstObjectByType<RopeGame>();
+            game.StartGame();game.enabled=false;
+            for(int i=0;i<60;i++){Set(game.Model,"Angle",0d);game.Model.Step(1d/60,0);}
+            Assert.That(game.Model.AttachedBlocks.Count,Is.GreaterThan(0));
+            game.GetComponent<RopeView>().Refresh();yield return null;Capture(game,"Blocks");
+        }
         [UnityTest] public IEnumerator Fly_CommonLifecycleAndViewport() { yield return Common(17); }
         [UnityTest] public IEnumerator SafeZone_CommonLifecycleAndViewport() { yield return Common(12); }
         [UnityTest] public IEnumerator Stack_CommonLifecycleAndViewport() { yield return Common(14); }
@@ -92,7 +101,7 @@ namespace GE.MiniGames.PlayModeTests
                 yield return Load(number); var game = Object.FindFirstObjectByType<MiniGameController>();
                 int results = 0; game.Completed += _ => results++;
                 yield return Keys(Key.R); yield return Keys();
-                if (game is RopeGame rope) Set(rope.Model, "BallPosition", 110d);
+                if (game is RopeGame rope) Set(rope.Model, "Angle", 47d);
                 else
                 {
                     var model = ((SafeZoneGame)game).Model;

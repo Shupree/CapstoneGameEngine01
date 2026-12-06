@@ -14,6 +14,8 @@ namespace GE.MiniGames.Tomato
     // 바구니는 48×20px, 아이템 반지름은 12px입니다. x 판정은 원본처럼 중심에 좌우 5px 여유를 줍니다.
     public sealed class TomatoModel
     {
+        // 돌은 집계하지 않고 토마토 18개를 받은 즉시 성공합니다.
+        public const int Goal = 18;
         private readonly Random random;
         private readonly List<FallingItem> items = new List<FallingItem>();
         private double accumulator, spawnTimer = 1;
@@ -55,7 +57,7 @@ namespace GE.MiniGames.Tomato
                     {
                         items.RemoveAt(i);
                         if (item.Rock) Result = TomatoStep.RockCaught;
-                        else if (++Catches >= 7) Result = TomatoStep.Success;
+                        else if (++Catches >= Goal) Result = TomatoStep.Success;
                         if (Result != TomatoStep.Running) break;
                     }
                     else if (item.Y - 12 > 300)

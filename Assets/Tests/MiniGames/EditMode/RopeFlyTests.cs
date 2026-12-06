@@ -12,37 +12,36 @@ namespace GE.MiniGames.Tests
     {
         private static void Set(object model, string property, object value)
         { model.GetType().GetProperty(property).SetValue(model, value); }
+        // 새 중심잡기의 고정 물리·적재·시간 경계를 확인합니다.
         [Test]
         public void Rope_FixedStepMatchesAcrossFrameRates()
         {
-            var a = new RopeModel(23); var b = new RopeModel(23);
-            Assert.That(System.Math.Abs(a.Angle), Is.InRange(10, 15));
-            Assert.That(a.BallPosition, Is.InRange(-20, 20));
-            for (int i = 0; i < 60; i++) a.Step(1.0 / 60, -1);
-            for (int i = 0; i < 120; i++) b.Step(1.0 / 120, -1);
-            Assert.That(a.Angle, Is.EqualTo(b.Angle).Within(1e-8));
-            Assert.That(a.BallPosition, Is.EqualTo(b.BallPosition).Within(1e-8));
-            Assert.That(a.TimeLeft, Is.EqualTo(b.TimeLeft));
+            var a=new RopeModel(23);var b=new RopeModel(23);
+            Assert.That(System.Math.Abs(a.Angle),Is.EqualTo(9));
+            for(int i=0;i<60;i++)a.Step(1d/60,-1);
+            for(int i=0;i<120;i++)b.Step(1d/120,-1);
+            Assert.That(a.Angle,Is.EqualTo(b.Angle).Within(1e-8));
+            Assert.That(a.AttachedBlocks.Count,Is.EqualTo(b.AttachedBlocks.Count));
+            Assert.That(a.TimeLeft,Is.EqualTo(b.TimeLeft));
         }
         [Test]
         public void Rope_BothFailureReasonsFreezeSimulation()
         {
-            var angle = new RopeModel(1); Set(angle, "Angle", 49d); angle.Step(1.0 / 60, 0);
-            Assert.That(angle.Result, Is.EqualTo(RopeStep.Tilted));
-            var ball = new RopeModel(1); Set(ball, "BallPosition", 101d); ball.Step(1.0 / 60, 0);
-            // 판 끝을 넘은 즉시 종료하지 않고 낙하가 끝난 뒤 실패합니다.
-            Assert.That(ball.Falling, Is.True); Assert.That(ball.Result, Is.EqualTo(RopeStep.Running));
-            ball.Step(1, 0); Assert.That(ball.Result, Is.EqualTo(RopeStep.BallDropped));
-            double position = ball.BallPosition; ball.Step(10, -1); Assert.That(ball.BallPosition, Is.EqualTo(position));
+            var angle=new RopeModel(1);Set(angle,"Angle",47d);angle.Step(1d/60,0);
+            Assert.That(angle.Result,Is.EqualTo(RopeStep.Tilted));
+            var model=new RopeModel(1);
+            var list=(System.Collections.Generic.List<RopeBlock>)typeof(RopeModel).GetField("attached",BindingFlags.Instance|BindingFlags.NonPublic).GetValue(model);
+            list.Add(new RopeBlock {X=126,Size=20,Weight=1.8});model.Step(1d/60,0);
+            Assert.That(model.Result,Is.EqualTo(RopeStep.BallDropped));
+            double left=model.TimeLeft;model.Step(1,1);Assert.That(model.TimeLeft,Is.EqualTo(left));
         }
         [Test]
         public void Rope_SurvivingFinalTickSucceedsAndRetryResets()
         {
-            var model = new RopeModel(2);
-            typeof(RopeModel).GetField("ticks", BindingFlags.Instance | BindingFlags.NonPublic).SetValue(model, 299);
-            model.Step(1.0 / 60, 0); Assert.That(model.Result, Is.EqualTo(RopeStep.Success));
-            Assert.That(model.TimeLeft, Is.Zero); model.Step(1, 1); Assert.That(model.TimeLeft, Is.Zero);
-            Assert.That(new RopeModel(2).TimeLeft, Is.EqualTo(5));
+            var model=new RopeModel(2);
+            typeof(RopeModel).GetField("ticks",BindingFlags.Instance|BindingFlags.NonPublic).SetValue(model,599);
+            model.Step(1d/60,0);Assert.That(model.Result,Is.EqualTo(RopeStep.Success));
+            Assert.That(new RopeModel(2).TimeLeft,Is.EqualTo(10));
         }
         [Test]
         public void Fly_SwingBoundaryAndFiveHitsFreezeUntilRetry()

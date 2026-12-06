@@ -6,7 +6,7 @@ namespace GE.MiniGames.Sorting
     [DisallowMultipleComponent]
     public sealed class SortingGame : MiniGameController
     {
-        [SerializeField, Min(1)] private int targetCount = 30;
+        [SerializeField, Min(1)] private int targetCount = 18; // 곰·로봇 정답만 목표에 포함하고 기타 장난감은 제외합니다.
         [Tooltip("-1: 매 시도 무작위 / 0 이상: 테스트용 고정 출현 순서")]
         [SerializeField] private int randomSeed = -1;
         public SortingModel Model { get; private set; }
@@ -20,7 +20,7 @@ namespace GE.MiniGames.Sorting
         // 메인 안내 UI도 같은 문구를 사용하므로 새 그림의 분류 대상을 여기에서 함께 안내합니다.
         // 실제 모델의 조작·목표·실패 조건을 안내하며, 공통 시작 화면과 씬 전용 View가 이 문구를 사용합니다.
         public override string StartInstructions =>
-            $"A  곰 인형    D  로봇\nSPACE  오리 · 닭 · 파란 새\n장난감 {Target}개를 분류하면 성공!\n한 번이라도 잘못 분류하면 실패합니다.";
+            $"A  곰 인형    D  로봇\nSPACE  오리 · 닭 · 파란 새\n곰·로봇 {Target}개를 분류하면 성공! 기타는 집계하지 않습니다.\n한 번이라도 잘못 분류하면 실패합니다.";
 
         // 재시도마다 새 묶음을 만들고 정답 수와 남은 수를 초기화합니다. 누적 목숨은 메인이 유지합니다.
         protected override void OnResetGame()

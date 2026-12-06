@@ -68,10 +68,10 @@ namespace GE.MiniGames.Tests
             double x=left.PlayerX; left.Push(); left.Step(1); Assert.That(left.PlayerX,Is.EqualTo(x));
         }
         [Test]
-        public void Gust_ControlledPushesSurviveSixSeconds()
+        public void Gust_ControlledPushesSurviveTenSecondsWithReversal()
         {
             var model=new GustModel(8);
-            for(int i=0;i<720;i++) { if(model.PlayerX<200) model.Push(); model.Step(1d/120); }
+            for(int i=0;i<1200;i++) { if(model.PlayerX<200 && !model.Warning && model.WindDirection<0) model.Push(); model.Step(1d/120); }
             Assert.That(model.Result,Is.EqualTo(GustStep.Success)); Assert.That(model.TimeLeft,Is.Zero);
             Assert.That(new GustModel(8).PlayerX,Is.EqualTo(200));
         }
@@ -99,11 +99,11 @@ namespace GE.MiniGames.Tests
             }
         }
         [Test]
-        public void Tomato_SevenCatchesWinAndOnlyCountEachItemOnce()
+        public void Tomato_EighteenCatchesWinAndOnlyCountEachItemOnce()
         {
             var model=new TomatoModel(1); Field(model,"spawnTimer",100d);
-            for(int i=0;i<7;i++) { Items(model).Add(new FallingItem { X=200,Y=247,Speed=400 }); model.Step(.1,0); Assert.That(model.Catches,Is.EqualTo(i+1)); }
-            Assert.That(model.Result,Is.EqualTo(TomatoStep.Success)); model.Step(10,1); Assert.That(model.Catches,Is.EqualTo(7));
+            for(int i=0;i<18;i++) { Items(model).Add(new FallingItem { X=200,Y=247,Speed=400 }); model.Step(.1,0); Assert.That(model.Catches,Is.EqualTo(i+1)); }
+            Assert.That(model.Result,Is.EqualTo(TomatoStep.Success)); model.Step(10,1); Assert.That(model.Catches,Is.EqualTo(18));
             Assert.That(new TomatoModel(1).Items.Count,Is.Zero);
         }
         [Test]
@@ -150,10 +150,10 @@ namespace GE.MiniGames.Tests
             Assert.That(targets.Count,Is.EqualTo(8));
         }
         [Test]
-        public void DeadPixel_FifteenCorrectSelectionsWinWithoutResettingTime()
+        public void DeadPixel_EighteenCorrectSelectionsWinWithoutResettingTime()
         {
             var model=new DeadPixelModel(7); model.Step(1);
-            for(int i=0;i<15;i++)
+            for(int i=0;i<18;i++)
             {
                 // 문제 번호의 경계와 확장된 판의 끝 칸까지 이동/선택이 같은 크기를 사용하는지 검사합니다.
                 int size=i>=14?6:i>=9?5:i>=5?4:3;
@@ -167,7 +167,7 @@ namespace GE.MiniGames.Tests
                 Assert.That(model.CursorX,Is.EqualTo(previousX)); Assert.That(model.CursorY,Is.EqualTo(previousY));
             }
             Assert.That(model.Result,Is.EqualTo(DeadPixelStep.Success)); Assert.That(model.TimeLeft,Is.EqualTo(17));
-            model.Select(); model.Step(100); Assert.That(model.Score,Is.EqualTo(15));
+            model.Select(); model.Step(100); Assert.That(model.Score,Is.EqualTo(18));
         }
         [Test]
         public void DeadPixel_WrongSelectionAndTimeoutFail_RetryResets()

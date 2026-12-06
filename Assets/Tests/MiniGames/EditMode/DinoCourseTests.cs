@@ -24,7 +24,8 @@ namespace GE.MiniGames.Tests
             var rules = new DinoRules();
             Assert.That(rules.jumpSpeed * rules.jumpSpeed / (2 * rules.gravity), Is.EqualTo(100));
             Assert.That(rules.FlightTime, Is.EqualTo(2f / 3).Within(.00001));
-            Assert.That(rules.goalDistance / rules.speed, Is.EqualTo(26.75585f).Within(.001));
+            // 추가 배수 없이 정확히 18000에서 종료해야 합니다.
+            Assert.That(rules.GoalDistance, Is.EqualTo(18000));
             Assert.That(rules.GroundY, Is.EqualTo(64));
         }
 

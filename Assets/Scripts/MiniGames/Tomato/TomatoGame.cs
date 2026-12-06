@@ -11,7 +11,7 @@ namespace GE.MiniGames.Tomato
         public TomatoModel Model { get; private set; }
         public override string GameId => "MiniGame15";
         public override int Progress => Model?.Catches ?? 0;
-        public override int Target => 7;
+        public override int Target => TomatoModel.Goal; // 모델과 공통 목표 UI가 같은 개수를 사용합니다.
         // 실제 모델의 조작·목표·실패 조건을 안내하며, 공통 시작 화면과 씬 전용 View가 이 문구를 사용합니다.
         public override string StartInstructions =>
             $"A / D를 눌러 바구니를 좌우로 옮기세요.\n돌을 피해 토마토 {Target}개를 받으면 성공!\n토마토를 놓치거나 돌을 받으면 실패합니다.";
@@ -40,7 +40,7 @@ namespace GE.MiniGames.Tomato
         }
         private void CheckResult()
         {
-            if (Model.Result == TomatoStep.Success) Finish(MiniGameOutcome.Success, "토마토 7개를 모두 받았습니다!"); else if (Model.Result == TomatoStep.RockCaught) Finish(MiniGameOutcome.Failure, "돌을 받았습니다!"); else if (Model.Result == TomatoStep.Missed) Finish(MiniGameOutcome.Failure, "토마토를 놓쳤습니다!");
+            if (Model.Result == TomatoStep.Success) Finish(MiniGameOutcome.Success, $"토마토 {Target}개를 모두 받았습니다!"); else if (Model.Result == TomatoStep.RockCaught) Finish(MiniGameOutcome.Failure, "돌을 받았습니다!"); else if (Model.Result == TomatoStep.Missed) Finish(MiniGameOutcome.Failure, "토마토를 놓쳤습니다!");
         }
         // 상태 전환 때 누른 이동 키는 해제 후 다시 눌러야 합니다. 새 눌림 차단은 공통 컨트롤러가 담당합니다.
         protected override void OnClearInput() { blocked |= held; if (isActiveAndEnabled && Keyboard.current != null) blocked |= ReadButtons(); held = GameButtons.None; }

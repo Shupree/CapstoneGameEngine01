@@ -10,16 +10,15 @@ namespace GE.MiniGames.Tests
     // 낙하 중 성공 방지와 이동 중 정지·중복 입력, 보정된 날갯짓을 실제 모델/컨트롤러로 확인합니다.
     public sealed class BalanceMotionTests
     {
+        // 실패와 시간 만료가 겹치면 물건 낙하 실패를 우선합니다.
         [Test]
-        public void Rope_FallsBeforeFailing_AndCannotWinDuringFall()
+        public void Rope_DroppedBlockCannotWinAtDeadline()
         {
-            var model = new RopeModel(1);
-            typeof(RopeModel).GetProperty("BallPosition").SetValue(model,101d);
-            typeof(RopeModel).GetField("ticks",BindingFlags.NonPublic|BindingFlags.Instance).SetValue(model,299);
-            model.Step(1d/60,0); Assert.That(model.Falling,Is.True);
-            double y=model.FallY; model.Step(.2,0);
-            Assert.That(model.Result,Is.EqualTo(RopeStep.Running)); Assert.That(model.FallY,Is.LessThan(y));
-            model.Step(1,0); Assert.That(model.Result,Is.EqualTo(RopeStep.BallDropped));
+            var model=new RopeModel(1);
+            typeof(RopeModel).GetField("ticks",BindingFlags.NonPublic|BindingFlags.Instance).SetValue(model,599);
+            var blocks=(System.Collections.Generic.List<RopeBlock>)typeof(RopeModel).GetField("attached",BindingFlags.NonPublic|BindingFlags.Instance).GetValue(model);
+            blocks.Add(new RopeBlock {X=126,Size=15,Weight=1.1});
+            model.Step(1d/60,0);Assert.That(model.Result,Is.EqualTo(RopeStep.BallDropped));
         }
         [TestCase(SortingChoice.Left)] [TestCase(SortingChoice.Right)] [TestCase(SortingChoice.Discard)]
         public void Sorting_MovesChosenDirection_AndPauseFreezesPendingJudgment(SortingChoice choice)

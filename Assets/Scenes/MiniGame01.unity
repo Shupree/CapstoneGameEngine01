@@ -857,7 +857,7 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 1, y: 1}
   m_AnchorMax: {x: 1, y: 1}
-  m_AnchoredPosition: {x: -215.99998, y: -21.99999}
+  m_AnchoredPosition: {x: -216, y: -22}
   m_SizeDelta: {x: 48, y: 48}
   m_Pivot: {x: 1, y: 1}
 --- !u!1 &80758908
@@ -2970,7 +2970,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: "\uC2A4\uB124\uC774\uD06C\n\uBAA9\uD45C: \uC0AC\uACFC 10\uAC1C \uBA39\uAE30\n\uC870\uC791:
+  m_text: "\uC2A4\uB124\uC774\uD06C\n\uBAA9\uD45C: \uC0AC\uACFC 18\uAC1C \uBA39\uAE30\n\uC870\uC791:
     WASD \uBC29\uD5A5 \uC804\uD658 \xB7 R \uC2DC\uC791"
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: 69666f9ff15e30b42bd607938e3cdc96, type: 2}
@@ -10507,7 +10507,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Texture: {fileID: 2800000, guid: 60860d3c79ecdc241918b980d0e64077, type: 3}
+  m_Texture: {fileID: 2800000, guid: 0c8534cd7b9148c4a9fd68ebb7fcad6e, type: 3}
   m_UVRect:
     serializedVersion: 2
     x: 0
@@ -10538,7 +10538,7 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 1, y: 1}
   m_AnchorMax: {x: 1, y: 1}
-  m_AnchoredPosition: {x: -161.99998, y: -21.99999}
+  m_AnchoredPosition: {x: -162, y: -22}
   m_SizeDelta: {x: 48, y: 48}
   m_Pivot: {x: 1, y: 1}
 --- !u!1 &979019452
@@ -10800,7 +10800,7 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 1, y: 1}
   m_AnchorMax: {x: 1, y: 1}
-  m_AnchoredPosition: {x: -153.99998, y: -9.99999}
+  m_AnchoredPosition: {x: -154, y: -10}
   m_SizeDelta: {x: 208, y: 72}
   m_Pivot: {x: 1, y: 1}
 --- !u!114 &992417387
@@ -15491,7 +15491,7 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 1, y: 1}
   m_AnchorMax: {x: 1, y: 1}
-  m_AnchoredPosition: {x: -270, y: -21.99999}
+  m_AnchoredPosition: {x: -270, y: -22}
   m_SizeDelta: {x: 24, y: 48}
   m_Pivot: {x: 1, y: 1}
 --- !u!1 &1450577167
@@ -18049,7 +18049,7 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 1, y: 1}
   m_AnchorMax: {x: 1, y: 1}
-  m_AnchoredPosition: {x: -300, y: -21.99999}
+  m_AnchoredPosition: {x: -300, y: -22}
   m_SizeDelta: {x: 48, y: 48}
   m_Pivot: {x: 1, y: 1}
 --- !u!1 &1725251862
@@ -20228,7 +20228,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: "WASD \uBC29\uD5A5 \uC804\uD658 \xB7 \uC0AC\uACFC 10\uAC1C \uBA39\uAE30"
+  m_text: "WASD \uBC29\uD5A5 \uC804\uD658 \xB7 \uC0AC\uACFC 18\uAC1C \uBA39\uAE30"
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: 6c368e90ed3d69c4e948e9a37b3d5b79, type: 2}
   m_sharedMaterial: {fileID: -2519454883644831193, guid: 6c368e90ed3d69c4e948e9a37b3d5b79, type: 2}

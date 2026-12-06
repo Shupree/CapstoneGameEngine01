@@ -7,6 +7,8 @@ namespace GE.MiniGames.DeadPixel
     // 정답 수에 따라 판을 확장하며 명도가 다른 한 칸을 찾습니다. Score는 이미 맞힌 문제 수입니다.
     public sealed class DeadPixelModel
     {
+        // 18문제를 맞히면 성공하며 15번째부터 마지막까지 6×6 판을 유지합니다.
+        public const int Goal = 18;
         private readonly System.Random random;
         public int CursorX { get; private set; } = 1;
         public int CursorY { get; private set; } = 1;
@@ -45,7 +47,7 @@ namespace GE.MiniGames.DeadPixel
         {
             if (Result != DeadPixelStep.Running) return;
             if (CursorY * BoardSize + CursorX != TargetIndex) { Result = DeadPixelStep.Wrong; return; }
-            if (++Score >= 15) Result = DeadPixelStep.Success; else NextPixel();
+            if (++Score >= Goal) Result = DeadPixelStep.Success; else NextPixel();
         }
         // 다음 문제·판 크기로 넘어가도 18초 전체 제한 시간을 초기화하지 않습니다.
         public void Step(double dt)

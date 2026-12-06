@@ -74,10 +74,11 @@ namespace GE.MiniGames.Tests
         }
 
         [Test]
+        // 현재 보정된 물고기 판정 폭을 기준으로 통과 시점과 중복 집계를 검사합니다.
         public void TrailingEdge_MustClearEntireBird_AndScoresOnlyOnce()
         {
             var model = new FlappyModel(new FlappyRules());
-            model.Pipes[0].X = FlappyRules.BirdX - FlappyRules.BirdHalfWidth - model.Rules.pipeWidth / 2f + 0.05f;
+            model.Pipes[0].X = FlappyRules.BirdX - model.BirdHalfSize.x - model.Rules.pipeWidth / 2f + 0.05f;
             model.Step(0.001f); Assert.That(model.Passed, Is.Zero);
             model.Step(0.03f); Assert.That(model.Passed, Is.EqualTo(1));
             model.Step(0.1f); Assert.That(model.Passed, Is.EqualTo(1));
@@ -94,7 +95,7 @@ namespace GE.MiniGames.Tests
         }
 
         [Test]
-        public void FifteenthPair_SendsSuccessExactlyOnce()
+        public void EighteenthPair_SendsSuccessExactlyOnce()
         {
             var owner = new GameObject("Flappy success test");
             try
@@ -103,16 +104,16 @@ namespace GE.MiniGames.Tests
                 int completions = 0;
                 game.Completed += result => { completions++; Assert.That(result.Outcome, Is.EqualTo(MiniGameOutcome.Success)); };
                 game.StartGame(); game.ProcessFrame(0, GameButtons.None);
-                for (int i = 0; i < 15; i++)
+                for (int i = 0; i < FlappyRules.Goal; i++)
                 {
                     game.Model.Pipes[i].X = -5f;
                     game.ProcessFrame(0.001f, GameButtons.None);
                     Assert.That(game.Progress, Is.EqualTo(i + 1));
-                    Assert.That(game.State, Is.EqualTo(i == 14 ? MiniGameState.Succeeded : MiniGameState.Playing));
+                    Assert.That(game.State, Is.EqualTo(i == FlappyRules.Goal - 1 ? MiniGameState.Succeeded : MiniGameState.Playing));
                 }
                 game.ProcessFrame(1f, GameButtons.Space);
                 Assert.That(completions, Is.EqualTo(1));
-                Assert.That(game.Progress, Is.EqualTo(15));
+                Assert.That(game.Progress, Is.EqualTo(18));
             }
             finally { Object.DestroyImmediate(owner); }
         }
@@ -145,7 +146,7 @@ namespace GE.MiniGames.Tests
         [TestCase(0)]
         [TestCase(17)]
         [TestCase(42)]
-        public void DefaultBalance_AllFifteenPairsAreReachable(int seed)
+        public void DefaultBalance_AllEighteenPairsAreReachable(int seed)
         {
             var model = new FlappyModel(new FlappyRules { randomSeed = seed });
             // 간단한 자동 조작으로 모든 기본 배치의 도달 가능성을 검사합니다. 실제 난이도 평가는 별도입니다.
@@ -158,7 +159,7 @@ namespace GE.MiniGames.Tests
                 model.Step(1f / 60f);
             }
             Assert.That(model.Result, Is.EqualTo(FlappyStep.Success));
-            Assert.That(model.Passed, Is.EqualTo(15));
+            Assert.That(model.Passed, Is.EqualTo(18));
         }
 
         // 원본 1.8배 물고기의 앞부분이 닿는 시점과 넓이가 다른 위·아래 해초를 각각 검증합니다.

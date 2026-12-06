@@ -474,7 +474,7 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 1, y: 1}
   m_AnchorMax: {x: 1, y: 1}
-  m_AnchoredPosition: {x: -134, y: -21.999998}
+  m_AnchoredPosition: {x: -188, y: -21.999998}
   m_SizeDelta: {x: 48, y: 48}
   m_Pivot: {x: 1, y: 1}
 --- !u!1 &255642942
@@ -618,7 +618,7 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 1, y: 1}
   m_AnchorMax: {x: 1, y: 1}
-  m_AnchoredPosition: {x: -104, y: -21.999998}
+  m_AnchoredPosition: {x: -158, y: -21.999998}
   m_SizeDelta: {x: 24, y: 48}
   m_Pivot: {x: 1, y: 1}
 --- !u!1 &313317732
@@ -1094,8 +1094,8 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 1, y: 1}
   m_AnchorMax: {x: 1, y: 1}
-  m_AnchoredPosition: {x: -42, y: -9.999998}
-  m_SizeDelta: {x: 154, y: 72}
+  m_AnchoredPosition: {x: -42, y: -10}
+  m_SizeDelta: {x: 208, y: 72}
   m_Pivot: {x: 1, y: 1}
 --- !u!114 &442648615
 MonoBehaviour:
@@ -3275,7 +3275,7 @@ MonoBehaviour:
     m_PersistentCalls:
       m_Calls: []
   m_text: "\uD1A0\uB9C8\uD1A0 \uBC1B\uAE30\n\uBAA9\uD45C: \uB3CC\uC744 \uD53C\uD574
-    \uD1A0\uB9C8\uD1A0 7\uAC1C \uBC1B\uAE30\n\uC870\uC791: A/D \uC774\uB3D9 \xB7
+    \uD1A0\uB9C8\uD1A0 18\uAC1C \uBC1B\uAE30\n\uC870\uC791: A/D \uC774\uB3D9 \xB7
     R \uC2DC\uC791"
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: 69666f9ff15e30b42bd607938e3cdc96, type: 2}
@@ -3801,7 +3801,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 0
+  m_IsActive: 1
 --- !u!114 &1259060001
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -3822,7 +3822,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Texture: {fileID: 2800000, guid: 60860d3c79ecdc241918b980d0e64077, type: 3}
+  m_Texture: {fileID: 2800000, guid: 0c8534cd7b9148c4a9fd68ebb7fcad6e, type: 3}
   m_UVRect:
     serializedVersion: 2
     x: 0
@@ -3853,8 +3853,8 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 1, y: 1}
   m_AnchorMax: {x: 1, y: 1}
-  m_AnchoredPosition: {x: -93, y: -18}
-  m_SizeDelta: {x: 28, y: 28}
+  m_AnchoredPosition: {x: -50, y: -21.999998}
+  m_SizeDelta: {x: 48, y: 48}
   m_Pivot: {x: 1, y: 1}
 --- !u!114 &1283494119
 MonoBehaviour:
@@ -5773,7 +5773,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: "A/D \uC774\uB3D9 \xB7 \uB3CC\uC744 \uD53C\uD574 \uD1A0\uB9C8\uD1A0 7\uAC1C
+  m_text: "A/D \uC774\uB3D9 \xB7 \uB3CC\uC744 \uD53C\uD574 \uD1A0\uB9C8\uD1A0 18\uAC1C
     \uBC1B\uAE30"
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: 6c368e90ed3d69c4e948e9a37b3d5b79, type: 2}
@@ -5892,7 +5892,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Texture: {fileID: 2800000, guid: cdff6608ae88113418f4382508f53247, type: 3}
+  m_Texture: {fileID: 2800000, guid: a4fce300bab6c4744b4e0db3f0a87789, type: 3}
   m_UVRect:
     serializedVersion: 2
     x: 0
@@ -5923,7 +5923,7 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 1, y: 1}
   m_AnchorMax: {x: 1, y: 1}
-  m_AnchoredPosition: {x: -50, y: -21.999998}
+  m_AnchoredPosition: {x: -104, y: -21.999998}
   m_SizeDelta: {x: 48, y: 48}
   m_Pivot: {x: 1, y: 1}
 --- !u!1660057539 &9223372036854775807

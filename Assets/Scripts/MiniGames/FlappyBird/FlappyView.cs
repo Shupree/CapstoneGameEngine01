@@ -69,6 +69,9 @@ namespace GE.MiniGames.FlappyBird
             var model = game.Model;
             if (model != null)
             {
+                // 기존 씬의 15쌍 슬롯도 목표 수만큼 확장하여 추가 해초가 보이지 않는 판정으로 남지 않게 합니다.
+                lowerPipes = EnsurePipeCapacity(lowerPipes, model.Pipes.Count);
+                upperPipes = EnsurePipeCapacity(upperPipes, model.Pipes.Count);
                 RefreshBackground(model);
                 bird.sprite = birdSprite;
                 bird.color = birdSprite == null ? new Color32(255, 215, 75, 255) : Color.white;
@@ -97,9 +100,24 @@ namespace GE.MiniGames.FlappyBird
             else if (state == MiniGameState.Failed || state == MiniGameState.Succeeded)
             {
                 heading.text = state == MiniGameState.Succeeded ? "성공!" : "다시 도전!";
-                description.text = $"{game.ResultReason}\n파이프 {game.Progress} / {game.Target}";
+                description.text = $"{game.ResultReason}\n해초 {game.Progress} / {game.Target}";
                 hint.text = "R로 재시도";
             }
+        }
+
+        // 저장된 이미지의 부모·배율·표시 순서를 복제하고 재시도에는 이미 확보한 슬롯을 재사용합니다.
+        private static Image[] EnsurePipeCapacity(Image[] images, int count)
+        {
+            if (images.Length >= count) return images;
+            int previous = images.Length;
+            System.Array.Resize(ref images, count);
+            for (int i = previous; i < count; i++)
+            {
+                images[i] = Instantiate(images[0], images[0].transform.parent);
+                images[i].name = images[0].name + " extra " + (i + 1);
+                images[i].transform.SetSiblingIndex(images[0].transform.GetSiblingIndex());
+            }
+            return images;
         }
 
         // 별도 타이머 대신 실제 장애물 이동 거리를 사용합니다. 정지·숨김·결과 화면에서는

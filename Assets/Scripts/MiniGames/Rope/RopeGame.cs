@@ -10,11 +10,11 @@ namespace GE.MiniGames.Rope
         private GameButtons held, blocked;
         public RopeModel Model { get; private set; }
         public override string GameId => "MiniGame10";
-        public override int Progress => Mathf.FloorToInt((float)(5 - (Model?.TimeLeft ?? 5)));
-        public override int Target => 5;
+        public override int Progress => Mathf.FloorToInt((float)(10 - (Model?.TimeLeft ?? 10)));
+        public override int Target => 10;
         // 실제 모델의 조작·목표·실패 조건을 안내하며, 공통 시작 화면과 씬 전용 View가 이 문구를 사용합니다.
         public override string StartInstructions =>
-            $"A / D를 눌러 판의 균형을 조절하세요.\n공을 판 위에 올린 채 {Target}초 버티면 성공!\n공이 떨어지거나 판이 48도 이상 기울면 실패합니다.";
+            $"A / D를 눌러 판의 균형을 조절하세요.\n떨어지는 물건을 판 위에 올린 채 {Target}초 버티면 성공!\n물건이 떨어지거나 판이 46도 이상 기울면 실패합니다.";
         protected override void OnResetGame() { Model = new RopeModel(); }
         internal override void OnGameInput(GameButtons pressed)
         {
@@ -29,15 +29,15 @@ namespace GE.MiniGames.Rope
             blocked &= held; held &= ~blocked;
             
         }
-        // 공통 Playing 상태에서만 진행하므로 정지 중 물리·타이머·파리 이동이 모두 유지됩니다.
+        // 공통 Playing 상태에서만 진행하므로 정지 중 물건 이동·판의 관성·타이머이 모두 유지됩니다.
         protected override void OnGameTick(float deltaTime)
         {
             if (Model == null) return;
             int horizontal = ((held & GameButtons.D) != 0 ? 1 : 0) - ((held & GameButtons.A) != 0 ? 1 : 0);
             Model.Step(deltaTime, horizontal);
-            if (Model.Result == RopeStep.Success) Finish(MiniGameOutcome.Success, "5초 동안 균형을 지켰습니다!");
+            if (Model.Result == RopeStep.Success) Finish(MiniGameOutcome.Success, "10초 동안 균형을 지켰습니다!");
             else if (Model.Result == RopeStep.Tilted) Finish(MiniGameOutcome.Failure, "판이 너무 기울었습니다.");
-            else if (Model.Result == RopeStep.BallDropped) Finish(MiniGameOutcome.Failure, "공이 떨어졌습니다.");
+            else if (Model.Result == RopeStep.BallDropped) Finish(MiniGameOutcome.Failure, "물건이 떨어졌습니다.");
         }
         // 시작·정지·재개 때 누른 이동 키는 놓은 뒤 다시 눌러야 합니다. 기존 Invaders 입력 처리와 같습니다.
         protected override void OnClearInput()

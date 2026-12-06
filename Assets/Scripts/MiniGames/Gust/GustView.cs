@@ -3,7 +3,7 @@ using UnityEngine;
 
 namespace GE.MiniGames.Gust
 {
-    // 원본의 매 프레임 무작위 바람 이펙트는 생략하고 실제 위치와 바람 세기만 표시합니다.
+    // 실제 벽 판정 크기와 바람의 예고·반전 상태를 표시합니다. 정지 중에는 모델 상태를 그대로 유지합니다.
     public sealed class GustView : MonoBehaviour
     {
         [SerializeField] private GustGame game;
@@ -15,9 +15,23 @@ namespace GE.MiniGames.Gust
         public void Refresh()
         {
             if (game == null || game.Model == null) return;
-            player.anchoredPosition = new Vector2((float)game.Model.PlayerX - 200, 0);
+            player.anchoredPosition = new Vector2((float)game.Model.PlayerX - 200, -20);
             timer.text = $"남은 시간 {game.Model.TimeLeft:F1}초";
-            wind.text = $"왼쪽으로 부는 바람 {game.Model.WindForce:F0}";
+            // 공통 진행 숫자와 별개로 남은 시간을 바람 안내 위에 표시합니다.
+            var group=timer.GetComponent<CanvasGroup>();if(group!=null)group.alpha=1;
+            timer.rectTransform.anchoredPosition=new Vector2(0,100);timer.rectTransform.sizeDelta=new Vector2(180,25);
+            // 반전 예고와 역풍을 명확히 표시해 연타를 멈출 시점을 알립니다.
+            wind.gameObject.SetActive(true);wind.enabled=true;
+            wind.rectTransform.anchoredPosition=new Vector2(0,74);
+            wind.text=game.Model.Warning?"! REVERSE !":game.Model.WindDirection>0?">>> STOP! >>>":"<<< PUSH SPACE <<<";
+            wind.color=game.Model.Warning?Color.yellow:game.Model.WindDirection>0?Color.red:Color.white;
+            player.sizeDelta=Vector2.one*28;
+            player.localRotation=Quaternion.Euler(0,0,-game.Model.WindDirection*10);
+            foreach(string name in new[]{"Left danger","Right danger"})
+            {
+                var wall=player.parent.Find(name) as RectTransform;
+                if(wall!=null){wall.sizeDelta=new Vector2(35,300);wall.anchoredPosition=new Vector2(name=="Left danger"?-182.5f:182.5f,0);}
+            }
         }
     }
 }

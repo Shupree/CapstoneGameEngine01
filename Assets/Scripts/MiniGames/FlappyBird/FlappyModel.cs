@@ -23,7 +23,8 @@ namespace GE.MiniGames.FlappyBird
         public float pipeWidth = 0.9f;
         public float firstPipeX = 6f;
         public int randomSeed = -1;
-        public const int Goal = 15;
+        // 해초 한 쌍을 완전히 통과할 때 한 번씩 집계하여 18회에 성공합니다.
+        public const int Goal = 18;
         public const float Width = 16f, Height = 9f, BirdX = -3.5f;
         public const float BirdHalfWidth = 0.3f, BirdHalfHeight = 0.24f;
         // 스프라이트 유무와 관계없이 표시와 판정의 가로·세로를 모두 30% 줄입니다.

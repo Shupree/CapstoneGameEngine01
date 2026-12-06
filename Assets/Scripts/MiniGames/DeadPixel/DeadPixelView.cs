@@ -42,7 +42,8 @@ namespace GE.MiniGames.DeadPixel
             cursor.sizeDelta = Vector2.one * 64;
             cursor.localScale = Vector3.one * ((spacing - 4) / 64f);
             cursor.anchoredPosition = CellPosition(game.Model.CursorX, game.Model.CursorY, size, spacing);
-            score.text = $"찾음 {game.Model.Score} / 15    남은 시간 {game.Model.TimeLeft:F1}초";
+            // 진행도 표시는 모델 목표와 공유하고 기존 남은 시간 표시는 유지합니다.
+            score.text = $"찾음 {game.Model.Score} / {game.Target}    남은 시간 {game.Model.TimeLeft:F1}초";
         }
         // 기존 중심 (0,-10)을 유지하며 셀과 선택 테두리에 같은 좌표 계산을 적용합니다.
         private static Vector2 CellPosition(int x,int y,int size,float spacing)

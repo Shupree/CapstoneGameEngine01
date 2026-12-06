@@ -79,6 +79,16 @@ namespace GE.MiniGames.PlayModeTests
             Assert.That(game.Model.CaptureY,Is.GreaterThan(paused));
         }
         [UnityTest] public IEnumerator Gust_CommonLifecycleAndViewport() { yield return Common(16); }
+        // 반전 예고·역풍 표시와 역풍 중 추가 연타의 34px 이동을 실제 씬에서 검사합니다.
+        [UnityTest] public IEnumerator Gust_WarningThenReverseShowsStop()
+        {
+            yield return Load(16);var game=Object.FindFirstObjectByType<GustGame>();game.StartGame();game.enabled=false;
+            for(int i=0;i<228;i++){Set(game.Model,"PlayerX",200d);game.Model.Step(1d/120);}
+            Assert.That(game.Model.Warning,Is.True);game.GetComponent<GustView>().Refresh();yield return null;Capture(game,"Warning");
+            game.Model.Step(.45);Assert.That(game.Model.Warning,Is.False);Assert.That(game.Model.WindDirection,Is.EqualTo(1));
+            double x=game.Model.PlayerX;game.Model.Push();Assert.That(game.Model.PlayerX-x,Is.EqualTo(34));
+            game.GetComponent<GustView>().Refresh();yield return null;Capture(game,"Reverse");
+        }
         [UnityTest] public IEnumerator Tomato_CommonLifecycleAndViewport() { yield return Common(15); }
         [UnityTest] public IEnumerator DeadPixel_CommonLifecycleAndViewport() { yield return Common(18); }
         [UnityTest]
@@ -106,7 +116,7 @@ namespace GE.MiniGames.PlayModeTests
                     Set(fishing.Model,"Progress",99.9d); Set(fishing.Model,"FishY",150d);
                     Field(fishing.Model,"target",150d); Field(fishing.Model,"moveTimer",100d);
                 }
-                else { Field(((GustGame)game).Model,"ticks",719); Set(((GustGame)game).Model,"PlayerX",200d); }
+                else { Field(((GustGame)game).Model,"ticks",1199); Set(((GustGame)game).Model,"PlayerX",200d); }
                 yield return new WaitForSeconds(.1f);
                 Assert.That(game.State,Is.EqualTo(MiniGameState.Succeeded)); Assert.That(results,Is.EqualTo(1));
             }
@@ -118,21 +128,21 @@ namespace GE.MiniGames.PlayModeTests
             var item=new FallingItem(); Set(item,"X",200d); Set(item,"Y",248d); Set(item,"Speed",400d); Set(item,"Rock",rock); list.Add(item);
         }
         [UnityTest]
-        public IEnumerator Tomato_SevenCatchesCompleteOnce()
+        public IEnumerator Tomato_EighteenCatchesCompleteOnce()
         {
             yield return Load(15); var game=Object.FindFirstObjectByType<TomatoGame>(); yield return Keys(Key.R); yield return Keys();
             Field(game.Model,"spawnTimer",100d); int results=0; game.Completed += _=>results++;
-            for(int i=1;i<=7;i++) { AddItem(game.Model,false); yield return new WaitForSeconds(.04f); Assert.That(game.Model.Catches,Is.EqualTo(i)); }
+            for(int i=1;i<=18;i++) { AddItem(game.Model,false); yield return new WaitForSeconds(.04f); Assert.That(game.Model.Catches,Is.EqualTo(i)); }
             Assert.That(game.State,Is.EqualTo(MiniGameState.Succeeded)); Assert.That(results,Is.EqualTo(1));
         }
         [UnityTest]
-        public IEnumerator DeadPixel_NewPressMovesOnce_SelectionPersistsAndFifteenWin()
+        public IEnumerator DeadPixel_NewPressMovesOnce_SelectionPersistsAndEighteenWin()
         {
             yield return Load(18); var game=Object.FindFirstObjectByType<DeadPixelGame>(); yield return Keys(Key.R); yield return Keys();
             yield return Keys(Key.A); Assert.That(game.Model.CursorX,Is.Zero); yield return Keys(Key.A); Assert.That(game.Model.CursorX,Is.Zero);
             yield return Keys(); yield return Keys(Key.D); Assert.That(game.Model.CursorX,Is.EqualTo(1));
             int results=0; game.Completed += _=>results++;
-            for(int i=1;i<=15;i++)
+            for(int i=1;i<=18;i++)
             {
                 yield return Keys(); yield return Keys(Key.A); yield return Keys();
                 int previousX=game.Model.CursorX, previousY=game.Model.CursorY;

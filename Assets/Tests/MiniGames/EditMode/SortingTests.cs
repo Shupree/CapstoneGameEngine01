@@ -10,7 +10,7 @@ namespace GE.MiniGames.Tests
         [Test]
         public void Preview_FollowsActualOrderWithoutConsuming_AndShrinksAtEnd()
         {
-            var model = new SortingModel(30, 8);
+            var model = new SortingModel(18, 8);
             while (model.Remaining > 0)
             {
                 int remaining = model.Remaining;
@@ -40,28 +40,34 @@ namespace GE.MiniGames.Tests
         }
 
         [TestCase(-1)]
-        [TestCase(30)]
+        [TestCase(1000)]
         [TestCase(int.MaxValue)]
         public void Preview_InvalidOffsetReturnsFalse(int offset)
         {
             // 큰 오프셋도 인덱스 덧셈 전에 거부하여 표시 코드가 잘못 조회해도 예외를 내지 않습니다.
-            var model = new SortingModel(30, 8);
+            var model = new SortingModel(18, 8);
             Assert.That(model.TryPeek(offset, out _), Is.False);
-            Assert.That(model.Remaining, Is.EqualTo(30));
+            Assert.That(model.Correct, Is.Zero);
         }
 
         [Test]
-        public void ThirtyCorrect_StopsImmediately()
+        public void EighteenToysWin_DiscardOnlyAdvancesQueue()
         {
-            var model = new SortingModel(30, 8);
-            for (int i = 0; i < 30; i++)
+            var model = new SortingModel(18, 8);
+            // 기타는 득점하지 않으며 마지막 곰·로봇 처리만 성공을 반환합니다.
+            int toys = 0, discarded = 0;
+            while (!model.IsFinished)
             {
-                Assert.That(model.Submit(SortingModel.RequiredChoice(model.Current)),
-                    Is.EqualTo(i == 29 ? SortingStep.Success : SortingStep.Correct));
-                Assert.That(model.Remaining, Is.EqualTo(29 - i));
+                int remaining = model.Remaining;
+                var choice = SortingModel.RequiredChoice(model.Current);
+                if (choice == SortingChoice.Discard) discarded++; else toys++;
+                Assert.That(model.Submit(choice), Is.EqualTo(toys == 18 ? SortingStep.Success : SortingStep.Correct));
+                Assert.That(model.Correct, Is.EqualTo(toys));
+                Assert.That(model.Remaining, Is.EqualTo(remaining - 1));
             }
+            Assert.That(discarded, Is.GreaterThan(0));
             Assert.That(model.Submit(SortingChoice.Left), Is.EqualTo(SortingStep.AlreadyFinished));
-            Assert.That(model.Correct, Is.EqualTo(30));
+            Assert.That(model.Correct, Is.EqualTo(18));
         }
 
         [TestCase(SortingItem.Box, SortingChoice.Left)]
@@ -85,9 +91,9 @@ namespace GE.MiniGames.Tests
                 counts[(int)model.Current]++;
                 model.Submit(SortingModel.RequiredChoice(model.Current));
             }
-            Assert.That(counts[0], Is.InRange(29000, 31000));
-            Assert.That(counts[1], Is.InRange(29000, 31000));
-            for (int i = 2; i < 5; i++) Assert.That(counts[i], Is.InRange(9500, 10500));
+            Assert.That(counts[0], Is.InRange(44000, 46000));
+            Assert.That(counts[1], Is.InRange(44000, 46000));
+            for (int i = 2; i < 5; i++) Assert.That(counts[i], Is.InRange(14000, 16000));
         }
 
         [Test]
@@ -101,10 +107,11 @@ namespace GE.MiniGames.Tests
                 game.ProcessFrame(0, GameButtons.A | GameButtons.D | GameButtons.Space);
                 Assert.That(game.Progress, Is.Zero);
                 game.ProcessFrame(0, GameButtons.None);
-                var key = KeyFor(game.Model.Current);
+                var current = game.Model.Current;
+                var key = KeyFor(current);
                 game.ProcessFrame(0, key);
                 for (int i = 0; i < 60; i++) game.ProcessFrame(0.1f, key);
-                Assert.That(game.Progress, Is.EqualTo(1));
+                Assert.That(game.Progress, Is.EqualTo(SortingModel.RequiredChoice(current) == SortingChoice.Discard ? 0 : 1));
                 Assert.That(game.State, Is.EqualTo(MiniGameState.Playing));
             }
             finally { Object.DestroyImmediate(owner); }
@@ -131,13 +138,13 @@ namespace GE.MiniGames.Tests
                 Assert.That(game.Model.Current, Is.EqualTo(current));
                 game.ProcessFrame(0, GameButtons.None);
                 game.ProcessFrame(0, key); FinishMotion(game);
-                Assert.That(game.Progress, Is.EqualTo(1));
+                Assert.That(game.Progress, Is.EqualTo(SortingModel.RequiredChoice(current) == SortingChoice.Discard ? 0 : 1));
             }
             finally { Object.DestroyImmediate(owner); }
         }
 
         [Test]
-        public void FailureAndRetry_ResetThirty_ThenSuccessNotifiesOnce_AndStopCleansModel()
+        public void FailureAndRetry_ResetEighteen_ThenSuccessNotifiesOnce_AndStopCleansModel()
         {
             var owner = new GameObject("Sorting lifecycle test");
             try
@@ -155,9 +162,9 @@ namespace GE.MiniGames.Tests
                 Assert.That(results, Is.EqualTo(1));
                 game.StartGame(); game.ProcessFrame(0, GameButtons.None);
                 Assert.That(game.Progress, Is.Zero);
-                Assert.That(game.Model.Remaining, Is.EqualTo(30));
+                Assert.That(game.Target, Is.EqualTo(18));
                 Assert.That(game.RunId, Is.EqualTo(2));
-                for (int i = 0; i < 30; i++)
+                while (!game.Model.IsFinished)
                 { game.ProcessFrame(0, KeyFor(game.Model.Current)); FinishMotion(game); game.ProcessFrame(0, GameButtons.None); }
                 Assert.That(game.State, Is.EqualTo(MiniGameState.Succeeded));
                 Assert.That(results, Is.EqualTo(2));

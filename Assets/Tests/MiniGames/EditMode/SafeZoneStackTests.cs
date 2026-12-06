@@ -18,7 +18,7 @@ namespace GE.MiniGames.Tests
             for(int seed=0;seed<200;seed++)
             {
                 var model=new SafeZoneModel(seed); ZoneAttack wave=null; int reaction=0;
-                for(int tick=0;tick<840;tick++)
+                for(int tick=0;tick<5000 && model.Result==SafeZoneStep.Running;tick++)
                 {
                     int x=0,y=0;
                     if(model.Attacks.Count==2)
@@ -34,6 +34,8 @@ namespace GE.MiniGames.Tests
                     Assert.That(model.Result,Is.Not.EqualTo(SafeZoneStep.Hit),"seed="+seed+" tick="+tick);
                 }
                 Assert.That(model.Result,Is.EqualTo(SafeZoneStep.Success));
+                Assert.That(model.Dodged,Is.EqualTo(18));
+                model.Step(5,1,1); Assert.That(model.Dodged,Is.EqualTo(18)); // 성공 뒤 중복 집계를 막습니다.
             }
         }
         private static void Field(object model, string name, object value)
@@ -46,9 +48,9 @@ namespace GE.MiniGames.Tests
             var model = new SafeZoneModel(1); Field(model, "spawnTimer", 100d);
             var attacks = (List<ZoneAttack>)typeof(SafeZoneModel).GetField("attacks", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(model);
             attacks.Add(new ZoneAttack { Bounds = new Rect(160, 0, 80, 300) });
-            model.Step(.59, 0, 0); Assert.That(model.Result, Is.EqualTo(SafeZoneStep.Running));
+            model.Step(.79, 0, 0); Assert.That(model.Result, Is.EqualTo(SafeZoneStep.Running));
             model.Step(.01, 0, 0); Assert.That(model.Result, Is.EqualTo(SafeZoneStep.Hit));
-            double left = model.TimeLeft; model.Step(2, 1, 1); Assert.That(model.TimeLeft, Is.EqualTo(left));
+            var position = model.Player; model.Step(2, 1, 1); Assert.That(model.Player, Is.EqualTo(position));
         }
         [Test]
         public void SafeZone_CanEscapeWarning_AndStrikeExpires()
@@ -56,7 +58,7 @@ namespace GE.MiniGames.Tests
             var model = new SafeZoneModel(2); Field(model, "spawnTimer", 100d);
             var attacks = (List<ZoneAttack>)typeof(SafeZoneModel).GetField("attacks", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(model);
             attacks.Add(new ZoneAttack { Bounds = new Rect(160, 0, 80, 300) });
-            model.Step(.6, 1, 0); Assert.That(model.Result, Is.EqualTo(SafeZoneStep.Running));
+            model.Step(.8, 1, 0); Assert.That(model.Result, Is.EqualTo(SafeZoneStep.Running));
             Assert.That(model.Attacks[0].Striking, Is.True);
             model.Step(.2, 0, 0); Assert.That(model.Attacks.Count, Is.Zero);
         }
@@ -64,8 +66,9 @@ namespace GE.MiniGames.Tests
         public void SafeZone_SurvivalAndMovementBoundaryReset()
         {
             var model = new SafeZoneModel(1); Field(model, "spawnTimer", 100d);
-            model.Step(7, -1, -1); Assert.That(model.Result, Is.EqualTo(SafeZoneStep.Success));
-            Assert.That(model.Player, Is.EqualTo(new Vector2(10, 10))); Assert.That(model.TimeLeft, Is.Zero);
+            // 공격을 피하지 않았다면 시간이 지나도 횟수가 증가하지 않습니다.
+            model.Step(7, -1, -1); Assert.That(model.Result, Is.EqualTo(SafeZoneStep.Running));
+            Assert.That(model.Player, Is.EqualTo(new Vector2(10, 10))); Assert.That(model.Dodged, Is.Zero);
             Assert.That(new SafeZoneModel(1).Player, Is.EqualTo(new Vector2(200, 150)));
         }
         [Test]

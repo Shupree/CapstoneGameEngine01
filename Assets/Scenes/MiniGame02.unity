@@ -1403,8 +1403,8 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: "\uD50C\uB798\uD53C\uBC84\uB4DC\n\uBAA9\uD45C: \uD30C\uC774\uD504 15\uC30D
-    \uD1B5\uACFC\n\uC870\uC791: SPACE \uB0A0\uAC2F\uC9D3 \xB7 R \uC2DC\uC791"
+  m_text: "\uD50C\uB798\uD53C\uBC84\uB4DC\n\uBAA9\uD45C: \uD574\uCD08 18\uC30D \uD1B5\uACFC\n\uC870\uC791:
+    SPACE \uD5E4\uC5C4 \xB7 R \uC2DC\uC791"
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: 69666f9ff15e30b42bd607938e3cdc96, type: 2}
   m_sharedMaterial: {fileID: 4344454410503692825, guid: 69666f9ff15e30b42bd607938e3cdc96, type: 2}
@@ -4303,7 +4303,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Texture: {fileID: 2800000, guid: 750d75a49670bbb468d31761fc22be12, type: 3}
+  m_Texture: {fileID: 2800000, guid: 0c8534cd7b9148c4a9fd68ebb7fcad6e, type: 3}
   m_UVRect:
     serializedVersion: 2
     x: 0
@@ -7934,8 +7934,8 @@ MonoBehaviour:
   ready: {fileID: 305063269}
   timer: {fileID: 112269019}
   startTitle: "\uD50C\uB798\uD53C\uBC84\uB4DC"
-  startGoal: "\uD30C\uC774\uD504 {0}\uC30D \uD1B5\uACFC"
-  startControls: "SPACE \uB0A0\uAC2F\uC9D3"
+  startGoal: "\uD574\uCD08 {0}\uC30D \uD1B5\uACFC"
+  startControls: "SPACE \uD5E4\uC5C4"
   startPanel: {fileID: 723286329}
   externalLives: 0
 --- !u!1 &1776693562
@@ -8597,7 +8597,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: "SPACE \uB0A0\uAC2F\uC9D3 \xB7 \uD30C\uC774\uD504 15\uC30D \uD1B5\uACFC"
+  m_text: "SPACE \uD5E4\uC5C4 \xB7 \uD574\uCD08 18\uC30D \uD1B5\uACFC"
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: 6c368e90ed3d69c4e948e9a37b3d5b79, type: 2}
   m_sharedMaterial: {fileID: -2519454883644831193, guid: 6c368e90ed3d69c4e948e9a37b3d5b79, type: 2}

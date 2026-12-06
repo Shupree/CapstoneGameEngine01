@@ -15,9 +15,9 @@ namespace GE.MiniGames.Dino
         public float dinosaurLeft = 96, groundFromTop = 266;
         [Min(1)] public float speed = 299;
         [Min(1)] public float jumpSpeed = 600, gravity = 1800;
-        [Min(1)] public float goalDistance = 8000;
-        // 씬의 기준 거리 8000을 유지하고 실제 목표만 1.5배로 계산해 재시도 시 중복 적용을 막습니다.
-        public float GoalDistance => goalDistance * 1.5f;
+        [Min(1)] public float goalDistance = 18000;
+        // 목표 지점 18000을 그대로 사용합니다. 진행도·가속·코스 종료가 같은 거리를 참조합니다.
+        public float GoalDistance => goalDistance;
         // 진행률에 따라 출발 속도보다 최대 60% 빨라집니다. 코스 최소 간격도 이 최고 속도를 사용합니다.
         public float MaximumSpeed => speed * 1.6f;
         public float SpeedAtDistance(float distance) => Mathf.Lerp(speed, MaximumSpeed, Mathf.Clamp01(distance / GoalDistance));

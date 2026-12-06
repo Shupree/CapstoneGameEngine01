@@ -10,11 +10,11 @@ namespace GE.MiniGames.SafeZone
         private GameButtons held, blocked;
         public SafeZoneModel Model { get; private set; }
         public override string GameId => "MiniGame12";
-        public override int Progress => Mathf.FloorToInt((float)(7 - (Model?.TimeLeft ?? 7)));
-        public override int Target => 7;
+        public override int Progress => Model?.Dodged ?? 0;
+        public override int Target => SafeZoneModel.Goal; // 공통 숫자 UI에는 생존 시간 대신 회피한 공격 묶음 수를 전달합니다.
         // 실제 모델의 조작·목표·실패 조건을 안내하며, 공통 시작 화면과 씬 전용 View가 이 문구를 사용합니다.
         public override string StartInstructions =>
-            $"W A S D를 눌러 이동하세요.\n경고 영역은 0.6초 뒤 공격으로 바뀝니다.\n공격을 피해 {Target}초 생존하면 성공!\n공격 중인 영역에 닿으면 실패합니다.";
+            $"W A S D를 눌러 이동하세요.\n경고 영역은 0.8초 뒤 공격으로 바뀝니다.\n공격을 {Target}번 피하면 성공!\n공격 중인 영역에 닿으면 실패합니다.";
         protected override void OnResetGame() { Model = new SafeZoneModel(); }
         internal override void OnGameInput(GameButtons pressed)
         {
@@ -29,14 +29,14 @@ namespace GE.MiniGames.SafeZone
             blocked &= held; held &= ~blocked;
             
         }
-        // 공통 Playing 상태에서만 진행하므로 정지 중 플레이어·공격 영역·생존 시간이 모두 유지됩니다.
+        // 공통 Playing 상태에서만 진행하므로 정지 중 플레이어·공격 영역·회피 횟수가 모두 유지됩니다.
         protected override void OnGameTick(float deltaTime)
         {
             if (Model == null) return;
             int horizontal = ((held & GameButtons.D) != 0 ? 1 : 0) - ((held & GameButtons.A) != 0 ? 1 : 0);
             int vertical = ((held & GameButtons.S) != 0 ? 1 : 0) - ((held & GameButtons.W) != 0 ? 1 : 0);
             Model.Step(deltaTime, horizontal, vertical);
-            if (Model.Result == SafeZoneStep.Success) Finish(MiniGameOutcome.Success, "7초 동안 생존했습니다!");
+            if (Model.Result == SafeZoneStep.Success) Finish(MiniGameOutcome.Success, $"공격을 {Target}번 피했습니다!");
             else if (Model.Result == SafeZoneStep.Hit) Finish(MiniGameOutcome.Failure, "타격에 맞았습니다.");
         }
         // 시작·정지·재개 때 누른 이동 키는 놓은 뒤 다시 눌러야 합니다. 기존 Invaders 입력 처리와 같습니다.

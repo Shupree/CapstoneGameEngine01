@@ -68,15 +68,15 @@ namespace GE.MiniGames.Editor
             var content = Rect("Content", canvasRoot, Vector2.zero, new Vector2(1080, 800));
             Label("Index", content, font, "MINI GAME  /  02", new Vector2(-280, 349), new Vector2(400, 28), 18, Mint, TextAlignmentOptions.Left);
             Label("Title", content, font, "FLAPPY BIRD", new Vector2(-230, 302), new Vector2(500, 56), 40, Paper, TextAlignmentOptions.Left);
-            var counter = Label("Progress", content, font, "00 / 15", new Vector2(340, 306), new Vector2(280, 50), 34, Mint, TextAlignmentOptions.Right);
+            var counter = Label("Progress", content, font, $"00 / {FlappyRules.Goal}", new Vector2(340, 306), new Vector2(280, 50), 34, Mint, TextAlignmentOptions.Right);
             var track = Panel("Progress track", content, new Vector2(0, 263), new Vector2(960, 5), new Color32(50, 74, 76, 255));
             var fill = Panel("Progress fill", track.transform, Vector2.zero, Vector2.zero, Mint).rectTransform;
             fill.anchorMin = Vector2.zero; fill.anchorMax = new Vector2(0, 1); fill.offsetMin = fill.offsetMax = Vector2.zero;
             var field = Panel("Playfield - collision boundaries", content, new Vector2(0, -20), new Vector2(960, 540), new Color32(195, 227, 221, 255));
             field.gameObject.AddComponent<RectMask2D>();
-            // 30개의 이미지를 미리 저장해 플레이 중 생성/삭제 없이 15쌍을 표시합니다.
-            var lower = new Image[15]; var upper = new Image[15];
-            for (int i = 0; i < 15; i++)
+            // 모델 목표만큼 이미지 쌍을 저장해 마지막 해초까지 표시 슬롯을 확보합니다.
+            var lower = new Image[FlappyRules.Goal]; var upper = new Image[FlappyRules.Goal];
+            for (int i = 0; i < FlappyRules.Goal; i++)
             {
                 lower[i] = Panel("Pipe " + (i + 1) + " lower", field.transform, Vector2.zero, Vector2.one, Mint);
                 upper[i] = Panel("Pipe " + (i + 1) + " upper", field.transform, Vector2.zero, Vector2.one, Mint);
@@ -91,7 +91,7 @@ namespace GE.MiniGames.Editor
             Panel("Upper boundary", content, new Vector2(0, 250), new Vector2(960, 3), Ink);
             Panel("Lower boundary", content, new Vector2(0, -290), new Vector2(960, 3), Ink);
             Label("Controls", content, font, "SPACE  날갯짓     /     TAB  일시정지", new Vector2(0, -332), new Vector2(960, 38), 23, Paper);
-            Label("Goal", content, font, "파이프 15쌍 통과  ·  파이프와 위·아래 경계를 피하세요", new Vector2(0, -371), new Vector2(980, 28), 18, Mint);
+            Label("Goal", content, font, $"해초 {FlappyRules.Goal}쌍 통과  ·  해초와 위·아래 경계를 피하세요", new Vector2(0, -371), new Vector2(980, 28), 18, Mint);
             var panel = Panel("Local state overlay", content, new Vector2(0, -20), new Vector2(960, 540), new Color(0.078f, 0.173f, 0.2f, 0.94f));
             var title = Label("State title", panel.transform, font, "플래피버드", new Vector2(0, 108), new Vector2(800, 70), 42, Paper);
             var body = Label("State description", panel.transform, font, game.StartInstructions, new Vector2(0, -5), new Vector2(850, 130), 25, Paper);

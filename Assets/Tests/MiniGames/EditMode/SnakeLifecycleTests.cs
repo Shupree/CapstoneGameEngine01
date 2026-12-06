@@ -197,19 +197,19 @@ namespace GE.MiniGames.Tests
         }
 
         [Test]
-        public void FiveApples_ReportSuccessOnceAndResetRestoresEntireRun()
+        public void EighteenApples_ReportSuccessOnceAndResetRestoresEntireRun()
         {
             var results = new List<MiniGameResult>();
             game.Completed += results.Add;
             BeginRun();
             DriveToSuccess();
             Assert.That(game.State, Is.EqualTo(MiniGameState.Succeeded));
-            Assert.That(game.Progress, Is.EqualTo(5));
-            Assert.That(game.Model.Body.Count, Is.EqualTo(8));
+            Assert.That(game.Progress, Is.EqualTo(18));
+            Assert.That(game.Model.Body.Count, Is.EqualTo(23));
             Assert.That(results.Count, Is.EqualTo(1));
             Assert.That(results[0].Outcome, Is.EqualTo(MiniGameOutcome.Success));
-            Assert.That(results[0].Progress, Is.EqualTo(5));
-            Assert.That(results[0].Target, Is.EqualTo(5));
+            Assert.That(results[0].Progress, Is.EqualTo(18));
+            Assert.That(results[0].Target, Is.EqualTo(18));
             Vector2Int finalHead = game.Model.Body[0];
             Frame(0f, GameButtons.Tab);
             for (int i = 0; i < 10; i++) Frame(10f, GameButtons.W);
@@ -221,7 +221,7 @@ namespace GE.MiniGames.Tests
             Assert.That(game.State, Is.EqualTo(MiniGameState.Ready));
             Assert.That(game.Progress, Is.Zero);
             Assert.That(game.ResultReason, Is.Empty);
-            Assert.That(game.Model.Body.Count, Is.EqualTo(3));
+            Assert.That(game.Model.Body.Count, Is.EqualTo(5));
             Assert.That(game.Model.Body[0], Is.EqualTo(new Vector2Int(5, 5)));
             Assert.That(game.Model.Direction, Is.EqualTo(Vector2Int.right));
             Assert.That(game.Model.IsFinished, Is.False);
@@ -312,9 +312,10 @@ namespace GE.MiniGames.Tests
 
         private void DriveToSuccess()
         {
+            // 18개 사과가 모두 생성·섭취될 만큼 순환하며 실제 성공 이벤트를 확인합니다.
             // A Hamiltonian cycle through the default 10x10 board starts aligned with
             // the initial right-facing body. Every apple is visited within 100 moves.
-            for (int i = 0; i < 600 && game.State == MiniGameState.Playing; i++)
+            for (int i = 0; i < 1900 && game.State == MiniGameState.Playing; i++)
             {
                 Vector2Int head = game.Model.Body[0];
                 GameButtons next;

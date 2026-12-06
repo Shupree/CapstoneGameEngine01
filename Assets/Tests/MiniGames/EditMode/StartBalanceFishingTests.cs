@@ -26,15 +26,13 @@ namespace GE.MiniGames.Tests
             Assert.That(model.Result, Is.EqualTo(FishingStep.Timeout));
             Assert.That(model.TimeLeft, Is.Zero);
         }
+        // 시작 유예 뒤 새 HTML의 낙하 물건이 생성되는지 확인합니다.
         [Test]
-        public void Rope_OpeningBallMovesLessThanAfterWarmup()
+        public void Rope_FirstWaveAppearsAfterOpeningGrace()
         {
-            var opening = new RopeModel(23); var warmed = new RopeModel(23);
-            typeof(RopeModel).GetField("ticks", BindingFlags.Instance | BindingFlags.NonPublic).SetValue(warmed, 90);
-            double origin = opening.BallPosition;
-            opening.Step(.5, 0); warmed.Step(.5, 0);
-            Assert.That(System.Math.Abs(opening.BallPosition - origin), Is.LessThan(System.Math.Abs(warmed.BallPosition - origin) * .8));
-            Assert.That(opening.Angle, Is.EqualTo(warmed.Angle).Within(1e-8));
+            var model=new RopeModel(23);model.Step(.14,0);
+            Assert.That(model.FallingBlocks.Count,Is.Zero);model.Step(.02,0);
+            Assert.That(model.FallingBlocks.Count,Is.InRange(1,2));
         }
         [Test]
         public void Fishing_GravityAcceleratesAndSpaceReversesAtBounds()

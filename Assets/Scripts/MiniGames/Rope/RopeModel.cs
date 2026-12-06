@@ -1,66 +1,69 @@
 using System;
-
+using System.Collections.Generic;
 namespace GE.MiniGames.Rope
 {
     public enum RopeStep { Running, Success, Tilted, BallDropped }
-
-    // HTML의 60fps 관성·바람 수치를 고정 간격으로 계산해 화면 프레임률과 난도를 분리합니다.
+    public sealed class RopeBlock
+    {
+        public double X, Y, Size, Weight, Speed, StackY;
+    }
+    // GE_JSH의 물건·충격·돌풍·적재 토크를 60Hz로 계산합니다. 상태 전환은 기존 컨트롤러가 담당합니다.
     public sealed class RopeModel
     {
         private readonly Random random;
-        private double accumulator, velocity, wind, ballVelocity;
+        private double accumulator, velocity, spawnTimer=.15, gustTimer=1.2;
         private int ticks;
-        private double fallTime, fallVelocityX, fallVelocityY;
-        public bool Falling { get; private set; }
-        // 판 회전과 분리된 피벗 기준 좌표로 낙하를 보관합니다. 떨어진 뒤에는 조작으로 복귀하지 않습니다.
-        public double FallX { get; private set; }
-        public double FallY { get; private set; }
+        private readonly List<RopeBlock> falling=new List<RopeBlock>(), attached=new List<RopeBlock>();
+        public IReadOnlyList<RopeBlock> FallingBlocks => falling;
+        public IReadOnlyList<RopeBlock> AttachedBlocks => attached;
         public double Angle { get; private set; }
-        public double BallPosition { get; private set; }
-        public double TimeLeft => Math.Max(0, 5 - ticks / 60.0);
+        public double TimeLeft => Math.Max(0,10-ticks/60.0);
         public RopeStep Result { get; private set; }
-        public RopeModel(int? seed = null)
+        public RopeModel(int? seed=null)
+        {random=seed.HasValue?new Random(seed.Value):new Random(); Angle=(random.NextDouble()>.5?1:-1)*9;}
+        private double Torque() {double total=0;foreach(var b in attached)total+=b.X*b.Weight*.42;return total;}
+        // 한쪽 적재 토크가 크면 반대쪽 물건을 생성하는 HTML의 완화 규칙도 유지합니다.
+        private void Spawn(int side=0)
         {
-            random = seed.HasValue ? new Random(seed.Value) : new Random();
-            Angle = (random.NextDouble() > .5 ? 1 : -1) * (10 + random.NextDouble() * 5);
-            BallPosition = (random.NextDouble() - .5) * 40;
+            double torque=Torque(), x=(random.NextDouble()*2-1)*103;
+            if(side!=0)x=side*(35+random.NextDouble()*68);
+            else if(Math.Abs(torque)>95)x=-Math.Sign(torque)*(45+random.NextDouble()*58);
+            double roll=random.NextDouble();
+            falling.Add(new RopeBlock {X=x,Y=30,Size=roll<.32?26:roll<.68?20:15,
+                Weight=roll<.32?2.7:roll<.68?1.8:1.1,Speed=(roll<.32?320:roll<.68?285:250)+random.NextDouble()*50});
         }
-
-        // 실패를 시간 만료보다 먼저 판정합니다. 정지 중에는 컨트롤러가 이 함수를 호출하지 않습니다.
-        public void Step(double dt, int direction)
+        // 실패는 시간 만료보다 우선합니다. 공통 일시정지 중에는 이 함수를 호출하지 않습니다.
+        public void Step(double dt,int direction)
         {
-            if (Result != RopeStep.Running || dt <= 0) return;
-            accumulator += dt;
-            const double step = 1.0 / 60;
-            while (accumulator + 1e-10 >= step && Result == RopeStep.Running)
+            if(Result!=RopeStep.Running || dt<=0)return;
+            accumulator+=dt;const double step=1d/60;
+            while(accumulator+1e-10>=step && Result==RopeStep.Running)
             {
-                accumulator -= step;
-                if (Falling)
+                accumulator-=step;ticks++;spawnTimer-=step;gustTimer-=step;
+                if(spawnTimer<=1e-10){Spawn();if(random.NextDouble()<.35)Spawn(random.NextDouble()>.5?1:-1);spawnTimer=.34+random.NextDouble()*.22;}
+                if(gustTimer<=1e-10){velocity+=(random.NextDouble()>.5?1:-1)*(35+random.NextDouble()*30);gustTimer=1.1+random.NextDouble()*.8;}
+                double sin=Math.Sin(Angle*Math.PI/180);
+                for(int i=falling.Count-1;i>=0;i--)
                 {
-                    fallTime += step;
-                    FallX += fallVelocityX * step;
-                    FallY += fallVelocityY * step - 260 * step * step;
-                    fallVelocityY -= 520 * step;
-                    // 최소 0.35초 낙하를 보여주고 공 전체가 아래 줄을 지나면 실패합니다. 낙하 중 성공 시간은 멈춥니다.
-                    if (fallTime >= .35 && FallY <= -42) Result = RopeStep.BallDropped;
-                    continue;
+                    var b=falling[i];b.Y+=b.Speed*step;
+                    if(b.Y+b.Size/2>=228+sin*b.X){attached.Add(b);velocity+=b.X/125*b.Weight*37;falling.RemoveAt(i);}
                 }
-                wind = random.NextDouble() < .03 ? (random.NextDouble() - .5) * 100 : wind * .88;
-                velocity = (velocity + (Angle + wind + Math.Sign(direction) * 55) * step) * .96;
-                Angle += velocity * step;
-                // 시작 직후 조작을 파악할 여유를 주고 1.5초 동안 공의 가속을 55%에서 기존 값까지 올립니다.
-                double warmup = .55 + .45 * Math.Min(1, ticks / 90.0);
-                ballVelocity = (ballVelocity + Angle * 12 * warmup * step) * .98;
-                BallPosition += ballVelocity * step;
-                if (Math.Abs(Angle) >= 48) Result = RopeStep.Tilted;
-                else if (Math.Abs(BallPosition) > 100)
+                foreach(var b in attached)
                 {
-                    Falling = true;
-                    double angle = Angle * Math.PI / 180, cos = Math.Cos(angle), sin = Math.Sin(angle);
-                    FallX = BallPosition * cos + 32 * sin; FallY = -BallPosition * sin + 32 * cos;
-                    fallVelocityX = ballVelocity * cos; fallVelocityY = -ballVelocity * sin;
+                    b.X+=sin*68*step;
+                    if(Math.Abs(b.X)>125){Result=RopeStep.BallDropped;break;}
                 }
-                else if (++ticks >= 300) Result = RopeStep.Success;
+                if(Result!=RopeStep.Running)break;
+                for(int i=0;i<attached.Count;i++)
+                {
+                    var b=attached[i];b.StackY=0;
+                    for(int j=0;j<i;j++)if(Math.Abs(attached[j].X-b.X)<(attached[j].Size+b.Size)*.45)
+                        b.StackY=Math.Max(b.StackY,attached[j].StackY+attached[j].Size);
+                }
+                velocity=(velocity+(Angle*1.9+Torque()+Math.Sign(direction)*265)*step)*.935;
+                Angle+=velocity*step;
+                if(Math.Abs(Angle)>=46)Result=RopeStep.Tilted;
+                else if(ticks>=600)Result=RopeStep.Success;
             }
         }
     }

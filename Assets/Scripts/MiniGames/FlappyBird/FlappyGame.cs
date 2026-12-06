@@ -40,7 +40,7 @@ namespace GE.MiniGames.FlappyBird
         protected override void OnGameTick(float deltaTime)
         {
             var result = Model.Step(deltaTime);
-            if (result == FlappyStep.Success) Finish(MiniGameOutcome.Success, "해초 사이를 15번 통과했습니다!");
+            if (result == FlappyStep.Success) Finish(MiniGameOutcome.Success, $"해초 사이를 {Target}번 통과했습니다!");
             else if (result == FlappyStep.PipeCollision) Finish(MiniGameOutcome.Failure, "해초에 부딪혔습니다.");
             else if (result == FlappyStep.BoundaryCollision) Finish(MiniGameOutcome.Failure, "화면 경계에 부딪혔습니다.");
             else NotifyChanged();

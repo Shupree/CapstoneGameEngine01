@@ -3,6 +3,7 @@ using System;
 using System.Collections;
 using System.IO;
 using System.Reflection;
+using System.Linq;
 using GE.MiniGames.Sorting;
 using NUnit.Framework;
 using UnityEditor.SceneManagement;
@@ -69,10 +70,11 @@ namespace GE.MiniGames.PlayModeTests
             Assert.That(game.State, Is.EqualTo(MiniGameState.Playing));
             Assert.That(game.Progress, Is.Zero, "시작 R로 첫 물건까지 처리하면 안 됩니다.");
             yield return Keys();
+            int firstScore = SortingModel.RequiredChoice(game.Model.Current) == SortingChoice.Discard ? 0 : 1;
             yield return Keys(KeyFor(game.Model.Current));
-            Assert.That(game.Progress, Is.EqualTo(1));
+            Assert.That(game.Progress, Is.EqualTo(firstScore));
             yield return null; yield return null;
-            Assert.That(game.Progress, Is.EqualTo(1));
+            Assert.That(game.Progress, Is.EqualTo(firstScore));
             Capture(game, "Playing", 1280, 960);
             // 메인에서 사용하는 축소 viewport에서도 화면 비율과 하단 조작 안내를 확인합니다.
             var camera = game.GetComponentInChildren<Camera>();
@@ -90,7 +92,7 @@ namespace GE.MiniGames.PlayModeTests
             yield return Keys(Key.Tab, KeyFor(item));
             yield return Keys(KeyFor(item));
             Assert.That(game.State, Is.EqualTo(MiniGameState.Playing));
-            Assert.That(game.Progress, Is.EqualTo(1));
+            Assert.That(game.Progress, Is.EqualTo(firstScore));
             // Space가 오답이 되는 물건까지 정답 처리한 뒤, 누른 채 결과에 머무는지 확인합니다.
             while (SortingModel.RequiredChoice(game.Model.Current) == SortingChoice.Discard)
             { yield return Keys(); yield return Keys(Key.Space); }
@@ -103,13 +105,16 @@ namespace GE.MiniGames.PlayModeTests
             Assert.That(results, Is.EqualTo(1));
             yield return Keys(); yield return Keys(Key.R);
             Assert.That(game.Progress, Is.Zero);
-            Assert.That(game.Model.Remaining, Is.EqualTo(30));
+            Assert.That(game.Target, Is.EqualTo(18));
             Assert.That(game.RunId, Is.EqualTo(2));
-            for (int i = 0; i < 30; i++)
+            // 버리기는 대기열만 소비하므로 정답 장난감 수를 별도로 누적합니다.
+            int toys = 0;
+            while (!game.Model.IsFinished)
             {
                 yield return Keys();
+                if (SortingModel.RequiredChoice(game.Model.Current) != SortingChoice.Discard) toys++;
                 yield return Keys(KeyFor(game.Model.Current));
-                Assert.That(game.Progress, Is.EqualTo(i + 1));
+                Assert.That(game.Progress, Is.EqualTo(toys));
             }
             Assert.That(game.State, Is.EqualTo(MiniGameState.Succeeded));
             Assert.That(results, Is.EqualTo(2));
@@ -134,8 +139,9 @@ namespace GE.MiniGames.PlayModeTests
             yield return Keys(Key.R);
             yield return Keys();
             // 서로 다른 첫 세 물건을 주입해 미리보기와 실제 소비 순서를 명확하게 비교합니다.
-            var items = (SortingItem[])typeof(SortingModel).GetField("items",
-                BindingFlags.Instance | BindingFlags.NonPublic).GetValue(game.Model);
+            // 미리보기 고정 배치도 곰·로봇 18개 + 기타 2개로 모델 목표를 지킵니다.
+            var items = Enumerable.Repeat(SortingItem.Box, 20).ToArray();
+            typeof(SortingModel).GetField("items", BindingFlags.Instance | BindingFlags.NonPublic).SetValue(game.Model, items);
             items[0] = SortingItem.Box;
             items[1] = SortingItem.Bottle;
             items[2] = SortingItem.Stone;
@@ -211,9 +217,12 @@ namespace GE.MiniGames.PlayModeTests
             type.GetMethod("OnMiniGameFailed").Invoke(host, null);
             Assert.That((int)type.GetField("currentLives", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(host), Is.EqualTo(lives - 1));
             yield return Keys(); yield return Keys(Key.R);
-            for (int i = 0; i < 30; i++)
+            // 기타 개수와 무관하게 곰·로봇 목표가 채워질 때까지 진행합니다.
+            while (game != null && game.Model != null && !game.Model.IsFinished)
             { yield return Keys(); yield return Keys(KeyFor(game.Model.Current)); }
-            for (int i = 0; i < 120 && SceneManager.GetSceneByName("MiniGame03").isLoaded; i++) yield return null;
+            // 결과 화면의 표시 시간은 프레임 속도와 무관하므로 실제 경과 시간으로 기다립니다.
+            float deadline = Time.realtimeSinceStartup + 10f;
+            while (Time.realtimeSinceStartup < deadline && SceneManager.GetSceneByName("MiniGame03").isLoaded) yield return null;
             Assert.That((int)type.GetProperty("CurrentClearedCount").GetValue(host), Is.EqualTo(1));
             Assert.That(SceneManager.GetSceneByName("MiniGame03").isLoaded, Is.False);
         }

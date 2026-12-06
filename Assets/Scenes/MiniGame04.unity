@@ -176,7 +176,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: "SPACE \uC810\uD504 / S \uC219\uC774\uAE30 \xB7 12000 \uAC70\uB9AC \uB2EC\uB9AC\uAE30"
+  m_text: "SPACE \uC810\uD504 / S \uC219\uC774\uAE30 \xB7 18000 \uAC70\uB9AC \uB2EC\uB9AC\uAE30"
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: 6c368e90ed3d69c4e948e9a37b3d5b79, type: 2}
   m_sharedMaterial: {fileID: -2519454883644831193, guid: 6c368e90ed3d69c4e948e9a37b3d5b79, type: 2}
@@ -383,7 +383,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Texture: {fileID: 2800000, guid: 597137978764cf14d99922b6d6795b41, type: 3}
+  m_Texture: {fileID: 2800000, guid: 0c8534cd7b9148c4a9fd68ebb7fcad6e, type: 3}
   m_UVRect:
     serializedVersion: 2
     x: 0
@@ -414,7 +414,7 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 1, y: 1}
   m_AnchorMax: {x: 1, y: 1}
-  m_AnchoredPosition: {x: -179.99998, y: -138}
+  m_AnchoredPosition: {x: -180, y: -138}
   m_SizeDelta: {x: 48, y: 48}
   m_Pivot: {x: 1, y: 1}
 --- !u!1 &296550110
@@ -934,8 +934,9 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: "\uD06C\uB86C \uACF5\uB8E1\n\uBAA9\uD45C: \uAC70\uB9AC 12000\uAE4C\uC9C0
-    \uB2EC\uB9AC\uAE30\n\uC870\uC791: SPACE \uC810\uD504 / S \uC219\uC774\uAE30 \xB7 R \uC2DC\uC791"
+  m_text: "\uD06C\uB86C \uACF5\uB8E1\n\uBAA9\uD45C: \uAC70\uB9AC 18000\uAE4C\uC9C0
+    \uB2EC\uB9AC\uAE30\n\uC870\uC791: SPACE \uC810\uD504 / S \uC219\uC774\uAE30 \xB7
+    R \uC2DC\uC791"
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: 69666f9ff15e30b42bd607938e3cdc96, type: 2}
   m_sharedMaterial: {fileID: 4344454410503692825, guid: 69666f9ff15e30b42bd607938e3cdc96, type: 2}
@@ -1316,7 +1317,7 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 1, y: 1}
   m_AnchorMax: {x: 1, y: 1}
-  m_AnchoredPosition: {x: -17.999985, y: -138}
+  m_AnchoredPosition: {x: -18, y: -138}
   m_SizeDelta: {x: 48, y: 48}
   m_Pivot: {x: 1, y: 1}
 --- !u!1 &568608127
@@ -1794,7 +1795,7 @@ MonoBehaviour:
     speed: 299
     jumpSpeed: 600
     gravity: 1800
-    goalDistance: 8000
+    goalDistance: 18000
     firstArrivalSeconds: 2.5
     cactusSizes:
     - {x: 26, y: 40}
@@ -3231,7 +3232,7 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 1, y: 1}
   m_AnchorMax: {x: 1, y: 1}
-  m_AnchoredPosition: {x: -125.999985, y: -138}
+  m_AnchoredPosition: {x: -126, y: -138}
   m_SizeDelta: {x: 48, y: 48}
   m_Pivot: {x: 1, y: 1}
 --- !u!114 &1138551163
@@ -3454,7 +3455,7 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 1, y: 1}
   m_AnchorMax: {x: 1, y: 1}
-  m_AnchoredPosition: {x: -71.999985, y: -138}
+  m_AnchoredPosition: {x: -72, y: -138}
   m_SizeDelta: {x: 48, y: 48}
   m_Pivot: {x: 1, y: 1}
 --- !u!114 &1329917862

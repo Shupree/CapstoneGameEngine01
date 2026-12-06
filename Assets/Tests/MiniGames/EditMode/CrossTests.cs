@@ -12,9 +12,10 @@ namespace GE.MiniGames.Tests
         public void SeededLanes_MatchPrototypeRangesAndRestartLayout()
         {
             var first = new CrossModel(42); var second = new CrossModel(42);
-            Assert.That(first.PlayerColumn, Is.EqualTo(5)); Assert.That(first.PlayerRow, Is.EqualTo(11));
-            for (int row = 1; row <= 10; row++)
+            Assert.That(first.PlayerColumn, Is.EqualTo(5)); Assert.That(first.PlayerRow, Is.EqualTo(CrossModel.RoadRows));
+            for (int row = 1; row < CrossModel.RoadRows; row++)
             {
+                if (CrossModel.IsSafeRow(row)) { Assert.That(first.Cars.Any(c => c.Row == row), Is.False); continue; } // 휴식 행에는 차가 없어야 합니다.
                 var cars = first.Cars.Where(c => c.Row == row).ToArray();
                 Assert.That(cars.Length, Is.InRange(1, 2));
                 foreach (var car in cars)
@@ -32,7 +33,7 @@ namespace GE.MiniGames.Tests
         {
             var model = new CrossModel(0);
             model.Move(0, 1); model.Move(1, -1);
-            Assert.That(model.PlayerRow, Is.EqualTo(11)); Assert.That(model.PlayerColumn, Is.EqualTo(5));
+            Assert.That(model.PlayerRow, Is.EqualTo(CrossModel.RoadRows)); Assert.That(model.PlayerColumn, Is.EqualTo(5));
             for (int i = 0; i < 20; i++) model.Move(-1, 0);
             Assert.That(model.PlayerColumn, Is.Zero);
             for (int i = 0; i < 20; i++) model.Move(1, 0);
@@ -40,16 +41,18 @@ namespace GE.MiniGames.Tests
         }
 
         [Test]
-        public void TenthLaneIsNotGoal_UntilSafeZoneEntered()
+        public void EighteenStepsEnterGoal_OnlyFifthStepHasRest()
         {
+            // 18칸 중 중간 휴식은 출발점 기준 5번째 하나만 남깁니다.
+            Assert.That(Enumerable.Range(1, CrossModel.RoadRows - 1).Where(CrossModel.IsSafeRow).ToArray(), Is.EqualTo(new[] { CrossModel.RoadRows - 5 }));
             var model = new CrossModel(0); ClearColumn(model);
-            for (int i = 0; i < 10; i++) model.Move(0, -1);
-            Assert.That(model.PlayerRow, Is.EqualTo(1)); Assert.That(model.CrossedLanes, Is.EqualTo(9));
+            for (int i = 0; i < CrossModel.RoadRows - 1; i++) model.Move(0, -1);
+            Assert.That(model.PlayerRow, Is.EqualTo(1)); Assert.That(model.CrossedLanes, Is.EqualTo(CrossModel.RoadRows - 1));
             Assert.That(model.Result, Is.EqualTo(CrossStep.Running));
             Assert.That(model.Move(0, -1), Is.EqualTo(CrossStep.Success));
             var positions = model.Cars.Select(c => c.X).ToArray();
             model.Step(10); model.Move(0, 1);
-            Assert.That(model.PlayerRow, Is.Zero); Assert.That(model.CrossedLanes, Is.EqualTo(10));
+            Assert.That(model.PlayerRow, Is.Zero); Assert.That(model.CrossedLanes, Is.EqualTo(18));
             Assert.That(model.Cars.Select(c => c.X), Is.EqualTo(positions));
         }
 
@@ -57,7 +60,7 @@ namespace GE.MiniGames.Tests
         public void EnteringOccupiedCell_FailsImmediatelyAndFreezes()
         {
             var model = new CrossModel(1); ClearColumn(model);
-            model.Cars.First(c => c.Row == 10).X = model.PlayerX;
+            model.Cars.First(c => c.Row == CrossModel.RoadRows - 1).X = model.PlayerX;
             Assert.That(model.Move(0, -1), Is.EqualTo(CrossStep.Collision));
             float x = model.Cars[0].X;
             model.Step(1); model.Move(1, 0);
@@ -68,7 +71,7 @@ namespace GE.MiniGames.Tests
         public void RectangleEdges_OnlyOverlapCountsAsCollision()
         {
             var model = new CrossModel(0); ClearColumn(model); model.Move(0, -1);
-            var car = model.Cars.First(c => c.Row == 10);
+            var car = model.Cars.First(c => c.Row == CrossModel.RoadRows - 1);
             car.X = model.PlayerX - CrossModel.CarWidth;
             Assert.That(model.HasCollision(), Is.False);
             car.X += .01f; Assert.That(model.HasCollision(), Is.True);
@@ -78,7 +81,7 @@ namespace GE.MiniGames.Tests
         public void LongFrame_CannotSkipVehicleCollision()
         {
             var model = new CrossModel(0); ClearColumn(model); model.Move(0, -1);
-            var car = model.Cars.First(c => c.Row == 10);
+            var car = model.Cars.First(c => c.Row == CrossModel.RoadRows - 1);
             car.X = car.Direction == 1 ? model.PlayerX - CrossModel.CarWidth - 1 : model.PlayerX + CrossModel.PlayerSize + 1;
             Assert.That(model.Step(1), Is.EqualTo(CrossStep.Collision));
         }
@@ -87,10 +90,10 @@ namespace GE.MiniGames.Tests
         public void Wrapping_DoesNotSweepAcrossWholeRoad()
         {
             var model = new CrossModel(0); ClearColumn(model); model.Move(0, -1);
-            foreach (var car in model.Cars.Where(c => c.Row == 10))
+            foreach (var car in model.Cars.Where(c => c.Row == CrossModel.RoadRows - 1))
                 car.X = car.Direction == 1 ? CrossModel.Width - .01f : -CrossModel.CarWidth + .01f;
             Assert.That(model.Step(.01f), Is.EqualTo(CrossStep.Running));
-            foreach (var car in model.Cars.Where(c => c.Row == 10))
+            foreach (var car in model.Cars.Where(c => c.Row == CrossModel.RoadRows - 1))
                 Assert.That(car.X, car.Direction == 1 ? Is.LessThan(0) : Is.GreaterThan(490));
         }
 
@@ -114,16 +117,16 @@ namespace GE.MiniGames.Tests
                 var game = owner.AddComponent<CrossGame>(); game.KeyboardInputEnabled = false;
                 game.StartGame(); ClearColumn(game.Model); game.ProcessFrame(0, GameButtons.None);
                 game.ProcessFrame(0, GameButtons.Space | GameButtons.W);
-                Assert.That(game.Model.PlayerRow, Is.EqualTo(10));
+                Assert.That(game.Model.PlayerRow, Is.EqualTo(CrossModel.RoadRows - 1));
                 game.ProcessFrame(0, GameButtons.Space | GameButtons.W);
-                Assert.That(game.Model.PlayerRow, Is.EqualTo(10));
+                Assert.That(game.Model.PlayerRow, Is.EqualTo(CrossModel.RoadRows - 1));
                 game.PauseGame(); float x = game.Model.Cars[0].X;
                 game.ProcessFrame(1, GameButtons.W);
                 Assert.That(game.Model.Cars[0].X, Is.EqualTo(x));
                 game.ResumeGame(); game.ProcessFrame(0, GameButtons.W); game.ProcessFrame(0, GameButtons.W);
-                Assert.That(game.Model.PlayerRow, Is.EqualTo(10));
+                Assert.That(game.Model.PlayerRow, Is.EqualTo(CrossModel.RoadRows - 1));
                 game.ProcessFrame(0, GameButtons.None); game.ProcessFrame(0, GameButtons.W);
-                Assert.That(game.Model.PlayerRow, Is.EqualTo(9));
+                Assert.That(game.Model.PlayerRow, Is.EqualTo(CrossModel.RoadRows - 2));
                 game.StopGame(); Assert.That(game.Model, Is.Null);
             }
             finally { Object.DestroyImmediate(owner); }
@@ -139,16 +142,16 @@ namespace GE.MiniGames.Tests
                 int results = 0; MiniGameResult last = default;
                 game.Completed += result => { results++; last = result; };
                 game.StartGame(); game.ProcessFrame(0, GameButtons.None);
-                game.Model.Cars.First(c => c.Row == 10).X = game.Model.PlayerX;
+                game.Model.Cars.First(c => c.Row == CrossModel.RoadRows - 1).X = game.Model.PlayerX;
                 game.ProcessFrame(0, GameButtons.W); game.ProcessFrame(1, GameButtons.W);
                 Assert.That(results, Is.EqualTo(1)); Assert.That(last.Outcome, Is.EqualTo(MiniGameOutcome.Failure));
                 game.StartGame(); ClearColumn(game.Model); game.ProcessFrame(0, GameButtons.None);
                 Assert.That(game.Progress, Is.Zero); Assert.That(game.RunId, Is.EqualTo(2));
-                for (int i = 0; i < 11; i++)
+                for (int i = 0; i < CrossModel.RoadRows; i++)
                 { game.ProcessFrame(0, GameButtons.W); game.ProcessFrame(0, GameButtons.None); }
                 game.ProcessFrame(1, GameButtons.W);
                 Assert.That(results, Is.EqualTo(2)); Assert.That(last.Outcome, Is.EqualTo(MiniGameOutcome.Success));
-                Assert.That(last.GameId, Is.EqualTo("MiniGame05")); Assert.That(last.Progress, Is.EqualTo(10));
+                Assert.That(last.GameId, Is.EqualTo("MiniGame05")); Assert.That(last.Progress, Is.EqualTo(18));
             }
             finally { Object.DestroyImmediate(owner); }
         }

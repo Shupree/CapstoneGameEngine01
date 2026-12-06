@@ -18,7 +18,8 @@ namespace GE.MiniGames.Tomato
         {
             if (game == null || game.Model == null) return;
             basket.anchoredPosition = new Vector2((float)game.Model.BasketX + 24 - 200, -120);
-            score.text = $"받은 토마토 {game.Model.Catches} / 7";
+            // 목표 변경은 모델과 공유하여 전용 표시에도 반영합니다.
+            score.text = $"받은 토마토 {game.Model.Catches} / {game.Target}";
             for (int i = 0; i < items.Length; i++)
             {
                 bool active = i < game.Model.Items.Count; items[i].gameObject.SetActive(active); if (!active) continue;
