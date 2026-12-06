@@ -95,17 +95,25 @@ namespace GE.MiniGames.Tests
             model.Step(10, 1, true); Assert.That(model.Elapsed, Is.EqualTo(elapsed)); Assert.That(model.PlayerShots, Is.EqualTo(shots));
         }
 
-        [Test]
-        public void EnemyFire_GraceAndGlobalIntervalStayConstantAfterKills()
+        [TestCase(0, .55f)]
+        [TestCase(9, .3666667f)]
+        [TestCase(17, .2828571f)]
+        public void EnemyFire_GraceAndIntervalFollowKills(int kills, float interval)
         {
-            var model = NewGame(); model.Step(2.499f); Assert.That(model.EnemyShots, Is.Zero);
+            var model = NewGame();
+            for (int i=0;i<kills;i++) Kill(model,model.Enemies[i]);
+            Assert.That(model.EnemyFireInterval,Is.EqualTo(interval).Within(.000001));
+            // 유예 시간을 보존하고 실제 연속 발사의 직전·직후를 검사합니다.
+            model.Step((float)(2.499-model.Elapsed)); Assert.That(model.EnemyShots, Is.Zero);
             model.Step(.001f); Assert.That(model.EnemyShots, Is.EqualTo(1));
-            for (int i = 0; i < 17; i++) Kill(model, model.Enemies[i]);
-            // 적 처치 처리에 흐른 시간까지 포함해 새 0.55초 간격의 직전/직후를 검사합니다.
-            model.Step(.548f); Assert.That(model.EnemyShots, Is.EqualTo(1));
-            model.Step(.002f); Assert.That(model.EnemyShots, Is.EqualTo(2));
+            for(int shotNumber=2;shotNumber<=6;shotNumber++)
+            {
+                model.Step(interval-.002f); Assert.That(model.EnemyShots,Is.EqualTo(shotNumber-1));
+                model.Step(.002f); Assert.That(model.EnemyShots,Is.EqualTo(shotNumber));
+            }
             var shot = model.Bullets.First(b => !b.FromPlayer); float y = shot.Position.y, x = shot.Position.x;
             model.Step(.1f, 1); Assert.That(shot.Position.x, Is.EqualTo(x)); Assert.That(shot.Position.y - y, Is.EqualTo(.1f).Within(.001));
+            Assert.That(NewGame().EnemyFireInterval,Is.EqualTo(.55f));
         }
 
         [Test]

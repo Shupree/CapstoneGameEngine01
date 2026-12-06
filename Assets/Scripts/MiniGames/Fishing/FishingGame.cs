@@ -13,7 +13,7 @@ namespace GE.MiniGames.Fishing
         public override int Target => 100;
         // 실제 모델의 조작·목표·실패 조건을 안내하며, 공통 시작 화면과 씬 전용 View가 이 문구를 사용합니다.
         public override string StartInstructions =>
-            $"Space를 누를 때마다 위로 힘이 가해집니다.\n연타로 높이를 조절하세요. 길게 눌러도 힘은 한 번만 적용됩니다.\n중력으로 내려오는 영역 안에 물고기를 유지하세요.\n10초 안에 포획률 {Target}%를 채우면 성공!";
+            $"Space를 누를 때마다 위로 힘이 가해집니다.\n연타로 높이를 조절하세요. 길게 눌러도 힘은 한 번만 적용됩니다.\n물고기가 영역 밖에 있을 때만 10초 제한시간이 줄어듭니다.\n시간이 끝나기 전에 포획률 {Target}%를 채우면 성공!";
         protected override void OnResetGame() { Model = new FishingModel(); }
         internal override void OnGameInput(GameButtons pressed)
         {

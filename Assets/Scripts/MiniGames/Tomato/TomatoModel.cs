@@ -17,6 +17,7 @@ namespace GE.MiniGames.Tomato
         private readonly Random random;
         private readonly List<FallingItem> items = new List<FallingItem>();
         private double accumulator, spawnTimer = 1;
+        private int tomatoStreak, rockStreak;
         public IReadOnlyList<FallingItem> Items { get; }
         public double BasketX { get; private set; } = 176;
         public int Catches { get; private set; }
@@ -25,7 +26,14 @@ namespace GE.MiniGames.Tomato
         { random = seed.HasValue ? new Random(seed.Value) : new Random(); Items = items.AsReadOnly(); }
         private void Spawn()
         {
-            bool rock = random.NextDouble() < .35; double speed = 180 + random.NextDouble() * 220;
+            // 평소 돌 확률은 35%이며 토마토 3연속 뒤에는 돌, 돌 4연속 뒤에는 토마토로 전환합니다.
+            // 잡은 횟수가 아닌 생성 순서를 세고, 새 모델로 재시도하면 연속 횟수도 초기화됩니다.
+            bool rock = random.NextDouble() < .35;
+            if (tomatoStreak >= 3) rock = true;
+            else if (rockStreak >= 4) rock = false;
+            tomatoStreak = rock ? 0 : tomatoStreak + 1;
+            rockStreak = rock ? rockStreak + 1 : 0;
+            double speed = 180 + random.NextDouble() * 220;
             items.Add(new FallingItem { X = 20 + random.NextDouble() * 360, Y = -20, Speed = speed, Rock = rock });
             // 원본의 도착 시간 간격 보정: 다음 아이템이 최고 속도여도 약 1.1초 여유를 확보합니다.
             spawnTimer += 280 / speed - 280.0 / 400 + 1.1;

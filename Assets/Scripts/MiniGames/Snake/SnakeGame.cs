@@ -11,7 +11,7 @@ namespace GE.MiniGames.Snake
         [SerializeField, Min(0.05f)] private float moveInterval = 0.25f;
         // 기존 씬에 저장된 5개 목표 대신 코드의 10개 목표를 사용해 씬 수정 없이 밸런스를 적용합니다.
         private const int TargetApples = 10;
-        [SerializeField, Min(1)] private int initialLength = 3;
+        [SerializeField, Min(1)] private int initialLength = 5; // 시작 몸통을 두 칸 늘려 재시도에도 같은 길이를 사용합니다.
         [Tooltip("-1: random each attempt; 0 or more: repeatable testing seed.")]
         [SerializeField] private int randomSeed = -1;
 

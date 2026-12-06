@@ -58,8 +58,8 @@ namespace GE.MiniGames.Merge2048
             }
             // 128을 만든 순간 종료하며 성공 이동 뒤에는 새 타일을 추가하지 않습니다.
             if (HighestTile >= Goal) { if (changed) MoveCount++; Result = MergeStep.Success; return changed; }
-            // 같은 방향을 다시 눌러 이동·병합이 없어도 빈칸에 2를 생성합니다. 생성만 된 입력도 이동 횟수에 포함합니다.
-            changed |= SpawnTile();
+            // 원작처럼 실제 이동·병합이 있을 때만 생성합니다. 같은 방향 반복 자체를 제한하지는 않습니다.
+            if (changed) SpawnTile();
             if (changed) MoveCount++;
             // 가득 차도 인접한 같은 숫자가 있으면 계속할 수 있습니다. 이동과 생성이 모두 불가능하면 횟수는 유지합니다.
             if (!HasAvailableMove()) Result = MergeStep.NoMoves;

@@ -8,12 +8,12 @@ namespace GE.MiniGames.Fishing
     {
         private readonly Random random;
         private double accumulator, moveTimer, target = 150, speed;
-        private int ticks;
+        private int outsideTicks; // 포획 영역 밖에 머문 시간만 차감합니다.
         private double captureVelocity;
         public double CaptureY { get; private set; } = 150;
         public double FishY { get; private set; } = 150;
         public double Progress { get; private set; }
-        public double TimeLeft => Math.Max(0, 10 - ticks / 120.0);
+        public double TimeLeft => Math.Max(0, 10 - outsideTicks / 120.0);
         public bool Captured => Math.Abs(FishY - CaptureY) <= 35;
         public FishingStep Result { get; private set; }
         public FishingModel(int? seed = null) { random = seed.HasValue ? new Random(seed.Value) : new Random(); }
@@ -30,7 +30,7 @@ namespace GE.MiniGames.Fishing
             accumulator += dt; const double step = 1.0 / 120;
             while (accumulator + 1e-10 >= step && Result == FishingStep.Running)
             {
-                accumulator -= step; ticks++;
+                accumulator -= step;
                 // 아래쪽이 양수이며 키 유지 여부와 관계없이 중력은 항상 작용합니다.
                 captureVelocity = Math.Min(200, captureVelocity + 480 * step);
                 CaptureY = Math.Max(35, Math.Min(265, CaptureY + captureVelocity * step));
@@ -40,10 +40,11 @@ namespace GE.MiniGames.Fishing
                 if (moveTimer <= 1e-10)
                 { target = 20 + random.NextDouble() * 260; speed = 80 + random.NextDouble() * 250; moveTimer = .4 + random.NextDouble() * .9; }
                 FishY += Math.Sign(target - FishY) * Math.Min(speed * step, Math.Abs(target - FishY));
+                if (!Captured) outsideTicks++;
                 Progress = Math.Max(0, Math.Min(100, Progress + (Captured ? 25 : -10) * step));
                 // 제한 시간과 포획 완료가 겹치면 원본처럼 포획 성공을 우선합니다.
                 if (Progress >= 100 - 1e-9) { Progress = 100; Result = FishingStep.Success; }
-                else if (ticks >= 1200) Result = FishingStep.Timeout;
+                else if (outsideTicks >= 1200) Result = FishingStep.Timeout;
             }
         }
     }

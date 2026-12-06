@@ -35,7 +35,7 @@ namespace GE.MiniGames.Dino
             flag.sprite = art.flag;
             int animation = model?.AnimationFrame ?? 0;
             dinosaur.sprite = model != null && !model.Grounded ? art.dinosaurJump.sprite : art.dinosaurRun[animation % art.dinosaurRun.Length].sprite;
-            Place(dinosaur.rectTransform, rules, new Vector2(rules.dinosaurLeft, rules.GroundY + (model?.Height ?? 0)), rules.dinosaurSize);
+            Place(dinosaur.rectTransform, rules, new Vector2(rules.dinosaurLeft, rules.GroundY + (model?.Height ?? 0)), model?.Ducking == true ? rules.DuckSize : rules.dinosaurSize); // 표시와 판정 높이를 일치시킵니다.
             float ratio = model?.Progress01 ?? 0;
             percentage.text = (ratio >= 1 ? 100 : Mathf.FloorToInt(ratio * 100)) + "%";
             progressFill.anchorMax = new Vector2(ratio, 1);

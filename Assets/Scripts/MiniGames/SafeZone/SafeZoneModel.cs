@@ -26,17 +26,19 @@ namespace GE.MiniGames.SafeZone
         public SafeZoneModel(int? seed = null)
         { random = seed.HasValue ? new System.Random(seed.Value) : new System.Random(); Attacks = attacks.AsReadOnly(); }
 
-        // 경고·타격 중인 영역과 겹치지 않는 패턴을 최대 10번 찾고, 없으면 이번 생성은 건너뜁니다.
+        // 가로/세로 공격 사이에 폭 80의 통로를 남깁니다. 중심 이동은 최대 90px이므로
+        // 몸 반경 10을 포함해도 60px(0.34초) 안에 진입하며 경고 0.6초 중 반응 여유가 남습니다.
+        // 이전 타격이 끝난 뒤 생성하여 안전 통로로 가는 길이 다른 공격에 막히지 않게 합니다.
         private void SpawnAttack()
         {
-            for (int attempt = 0; attempt < 10; attempt++)
-            {
-                bool horizontal = random.NextDouble() > .5;
-                var bounds = horizontal ? new Rect(0, (float)random.NextDouble() * 220, 400, 80)
-                    : new Rect((float)random.NextDouble() * 320, 0, 80, 300);
-                if (attacks.Exists(attack => attack.Bounds.Overlaps(bounds))) continue;
-                attacks.Add(new ZoneAttack { Bounds = bounds }); return;
-            }
+            if (attacks.Count != 0) return;
+            bool horizontal = random.NextDouble() > .5;
+            float extent = horizontal ? 300 : 400;
+            float origin = horizontal ? Player.y : Player.x;
+            float center = Mathf.Clamp(origin + (float)(random.NextDouble() * 180 - 90), 50, extent - 50);
+            float low = center - 40, high = center + 40;
+            attacks.Add(new ZoneAttack { Bounds = horizontal ? new Rect(0, 0, 400, low) : new Rect(0, 0, low, 300) });
+            attacks.Add(new ZoneAttack { Bounds = horizontal ? new Rect(0, high, 400, extent-high) : new Rect(high, 0, extent-high, 300) });
         }
 
         // 타격과 제한 시간이 같은 틱에 끝나면 원본처럼 피격을 먼저 판정합니다. 경고 중에는 피해가 없습니다.
@@ -52,7 +54,7 @@ namespace GE.MiniGames.SafeZone
                     Mathf.Clamp(Player.y + Math.Sign(vertical) * 180 * (float)step, 10, 290));
                 spawnTimer -= step;
                 if (spawnTimer <= 1e-10)
-                { SpawnAttack(); if (random.NextDouble() > .6) SpawnAttack(); spawnTimer += .8; }
+                { SpawnAttack(); spawnTimer += 1.1; } // 경고·타격 0.8초 뒤 정비 시간 0.3초를 확보합니다.
                 var body = new Rect(Player.x - 10, Player.y - 10, 20, 20);
                 for (int i = attacks.Count - 1; i >= 0; i--)
                 {

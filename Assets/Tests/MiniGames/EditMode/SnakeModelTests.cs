@@ -115,7 +115,9 @@ namespace GE.MiniGames.Tests
         [Test]
         public void AppleAddsOneSegmentAndExactlyOnePoint()
         {
-            var model = FindModel(3, m => m.Apple == m.Body[0] + Vector2Int.right);
+            var model = FindModel(3, m => m.Apple == m.Body[0] + Vector2Int.down * 3);
+            model.QueueDirection(Vector2Int.down); // 가장자리 한 줄을 피한 안쪽 사과로 접근합니다.
+            model.Step(); model.Step(); // 머리에서 세 칸 떨어진 사과까지 접근한 뒤 성장 틱을 검사합니다.
             Vector2Int previousTail = model.Body[model.Body.Count - 1];
 
             Assert.That(model.Step(), Is.EqualTo(SnakeStepResult.AteApple));
@@ -129,10 +131,11 @@ namespace GE.MiniGames.Tests
         [Test]
         public void ResetClearsGrowthFinishAndPendingInputAndRecreatesSeededStart()
         {
-            var model = FindModel(3, m => m.Apple == m.Body[0] + Vector2Int.right);
+            var model = FindModel(3, m => m.Apple == m.Body[0] + Vector2Int.down * 3);
             Vector2Int initialApple = model.Apple;
             var initialBody = new List<Vector2Int>(model.Body);
-            model.Step();
+            model.QueueDirection(Vector2Int.down);
+            model.Step(); model.Step(); model.Step(); // 거리 제한을 지킨 사과를 먹은 뒤 재시도합니다.
             while (!model.IsFinished)
                 model.Step();
             model.Reset();
@@ -145,32 +148,32 @@ namespace GE.MiniGames.Tests
             Assert.That(model.Direction, Is.EqualTo(Vector2Int.right));
             Assert.That(model.Apple, Is.EqualTo(initialApple));
             Assert.That(model.HasApple, Is.True);
+            model.QueueDirection(Vector2Int.down);
+            model.Step(); model.Step();
             Assert.That(model.Step(), Is.EqualTo(SnakeStepResult.AteApple));
-            Assert.That(model.Body[0], Is.EqualTo(new Vector2Int(6, 5)));
+            Assert.That(model.Body[0], Is.EqualTo(new Vector2Int(5, 2)));
         }
 
         [TestCase(5)]
-        [TestCase(15)]
-        public void SafeCycleReachesGoalAndHandlesCompletelyFullBoard(int target)
+        [TestCase(8)]
+        public void SafeCycleReachesGoalWithDeferredSpawns(int target)
         {
-            // A Hamiltonian cycle visits every cell once. Following it guarantees
-            // a legal solution even when all 16 cells eventually contain the body.
-            var cycle = new[]
-            {
-                new Vector2Int(0, 0), new Vector2Int(1, 0), new Vector2Int(2, 0), new Vector2Int(3, 0),
-                new Vector2Int(3, 1), new Vector2Int(2, 1), new Vector2Int(1, 1), new Vector2Int(1, 2),
-                new Vector2Int(2, 2), new Vector2Int(3, 2), new Vector2Int(3, 3), new Vector2Int(2, 3),
-                new Vector2Int(1, 3), new Vector2Int(0, 3), new Vector2Int(0, 2), new Vector2Int(0, 1)
-            };
+            // 모든 칸을 도는 경로로 이동하며 먼 빈칸이 없어 생성이 보류되는 경우도 검사합니다.
+            // 바깥 한 줄을 제외한 생성 공간이 남는 8×8 보드로 순환합니다.
+            var route = new List<Vector2Int>();
+            for(int x=0;x<8;x++) route.Add(new Vector2Int(x,0));
+            for(int y=1;y<8;y++) for(int x=1;x<8;x++) route.Add(new Vector2Int(y%2==1?8-x:x,y));
+            for(int y=7;y>0;y--) route.Add(new Vector2Int(0,y));
+            var cycle=route.ToArray();
 
             for (int seed = 0; seed < 32; seed++)
             {
-                var model = new SnakeModel(4, 4, target, 1, seed);
+                var model = new SnakeModel(8, 8, target, 1, seed);
                 int index = Array.IndexOf(cycle, model.Body[0]);
                 SnakeStepResult result = SnakeStepResult.Moved;
-                for (int step = 0; step < cycle.Length * target && !model.IsFinished; step++)
+                for (int step = 0; step < cycle.Length * target * 3 && !model.IsFinished; step++)
                 {
-                    AssertAppleIsFree(model);
+                    if(model.HasApple) AssertAppleIsFree(model);
                     int next = (index + 1) % cycle.Length;
                     model.QueueDirection(cycle[next] - cycle[index]);
                     result = model.Step();
@@ -188,6 +191,21 @@ namespace GE.MiniGames.Tests
                 Assert.That(model.Step(), Is.EqualTo(SnakeStepResult.AlreadyFinished));
                 Assert.That(model.Body, Is.EqualTo(body));
             }
+        }
+
+        [Test]
+        public void AppleNeverSpawnsWithinTwoCellsOfHeadOrOuterRow()
+        {
+            // 고정 시드 집합으로 머리 거리 제한과 가장자리 한 줄의 완전 제외를 검사합니다.
+            int edges=0;
+            for(int seed=0;seed<5000;seed++)
+            {
+                var model=new SnakeModel(10,10,5,seed:seed);
+                var a=model.Apple; var h=model.Body[0];
+                Assert.That(Math.Abs(a.x-h.x)+Math.Abs(a.y-h.y),Is.GreaterThan(2));
+                if(a.x<1 || a.x>=9 || a.y<1 || a.y>=9) edges++;
+            }
+            Assert.That(edges,Is.Zero);
         }
 
         [Test]
@@ -221,6 +239,8 @@ namespace GE.MiniGames.Tests
             Assert.That(model.HasApple, Is.True);
             Assert.That(model.Apple.x, Is.InRange(0, model.Width - 1));
             Assert.That(model.Apple.y, Is.InRange(0, model.Height - 1));
+            Assert.That(model.Apple.x, Is.InRange(1, model.Width - 2));
+            Assert.That(model.Apple.y, Is.InRange(1, model.Height - 2));
             Assert.That(model.Body, Has.No.Member(model.Apple));
         }
     }

@@ -73,6 +73,8 @@ namespace GE.MiniGames.Dino
                 for (int p = 0; p < maximum; p++) { colliders[p] = root.AddComponent<PolygonCollider2D>(); colliders[p].isTrigger = true; }
                 SetFrame(0);
             }
+            // 발 위치를 유지하며 그림과 같은 높이 배율을 충돌 실루엣에도 적용합니다.
+            public void SetHeightScale(float scale) { root.transform.localScale = new Vector3(1, scale, 1); }
             public void Place(Vector2 bottomLeft) { body.position = bottomLeft * UnitsPerPixel; }
             public void SetActive(bool active) { if (root != null) root.SetActive(active); }
             public void SetFrame(int index)

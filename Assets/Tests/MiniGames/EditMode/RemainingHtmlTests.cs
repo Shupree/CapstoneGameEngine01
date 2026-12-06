@@ -76,6 +76,28 @@ namespace GE.MiniGames.Tests
             Assert.That(new GustModel(8).PlayerX,Is.EqualTo(200));
         }
         private static List<FallingItem> Items(TomatoModel model) => Get<List<FallingItem>>(model,"items");
+        // 생성 순서에서 토마토 최대 3연속·돌 최대 4연속 제한과 강제 전환을 검사합니다.
+        [Test]
+        public void Tomato_LimitsBothTomatoAndRockStreaks()
+        {
+            var spawn=typeof(TomatoModel).GetMethod("Spawn",BindingFlags.Instance|BindingFlags.NonPublic);
+            for(int seed=0;seed<100;seed++)
+            {
+                var model=new TomatoModel(seed); int streak=0, rocks=0;
+                for(int i=0;i<200;i++)
+                {
+                    spawn.Invoke(model,null);
+                    streak=Items(model)[0].Rock?0:streak+1;
+                    rocks=Items(model)[0].Rock?rocks+1:0;
+                    Assert.That(streak,Is.LessThanOrEqualTo(3)); Assert.That(rocks,Is.LessThanOrEqualTo(4)); Items(model).Clear();
+                }
+                Field(model,"tomatoStreak",3); Field(model,"rockStreak",0); spawn.Invoke(model,null);
+                Assert.That(Items(model)[0].Rock,Is.True);
+                Items(model).Clear(); Field(model,"rockStreak",4); spawn.Invoke(model,null);
+                Assert.That(Items(model)[0].Rock,Is.False);
+                Assert.That(Get<int>(new TomatoModel(seed),"tomatoStreak"),Is.Zero);
+            }
+        }
         [Test]
         public void Tomato_SevenCatchesWinAndOnlyCountEachItemOnce()
         {
@@ -115,23 +137,44 @@ namespace GE.MiniGames.Tests
             Assert.That((Math.Max(t.r,Math.Max(t.g,t.b))+Math.Min(t.r,Math.Min(t.g,t.b)))/2,Is.EqualTo(.62).Within(1e-6));
         }
         [Test]
+        public void DeadPixel_FirstQuestionStartsCenteredButAnswerNeverDoes()
+        {
+            // 재시도는 새 모델을 사용하므로 첫 문제 규칙이 매번 다시 적용됩니다.
+            var targets=new System.Collections.Generic.HashSet<int>();
+            for(int seed=0;seed<1000;seed++)
+            {
+                var model=new DeadPixelModel(seed);
+                Assert.That(model.CursorX,Is.EqualTo(1)); Assert.That(model.CursorY,Is.EqualTo(1));
+                Assert.That(model.TargetIndex,Is.Not.EqualTo(4)); targets.Add(model.TargetIndex);
+            }
+            Assert.That(targets.Count,Is.EqualTo(8));
+        }
+        [Test]
         public void DeadPixel_FifteenCorrectSelectionsWinWithoutResettingTime()
         {
             var model=new DeadPixelModel(7); model.Step(1);
             for(int i=0;i<15;i++)
             {
-                Assert.That(model.CursorX,Is.EqualTo(1)); Assert.That(model.CursorY,Is.EqualTo(1));
-                model.Move(model.TargetIndex%3-1,model.TargetIndex/3-1); model.Select();
+                // 문제 번호의 경계와 확장된 판의 끝 칸까지 이동/선택이 같은 크기를 사용하는지 검사합니다.
+                int size=i>=14?6:i>=9?5:i>=5?4:3;
+                Assert.That(model.BoardSize,Is.EqualTo(size));
+                Assert.That(model.TargetIndex,Is.InRange(0,size*size-1));
+                while(model.CursorX!=model.TargetIndex%size) model.Move(model.TargetIndex%size-model.CursorX,0);
+                while(model.CursorY!=model.TargetIndex/size) model.Move(0,model.TargetIndex/size-model.CursorY);
+                int previousX=model.CursorX, previousY=model.CursorY;
+                model.Select();
+                // 6/10/15번째 판 확장 시점도 커서를 중앙으로 되돌리지 않습니다.
+                Assert.That(model.CursorX,Is.EqualTo(previousX)); Assert.That(model.CursorY,Is.EqualTo(previousY));
             }
-            Assert.That(model.Result,Is.EqualTo(DeadPixelStep.Success)); Assert.That(model.TimeLeft,Is.EqualTo(13));
+            Assert.That(model.Result,Is.EqualTo(DeadPixelStep.Success)); Assert.That(model.TimeLeft,Is.EqualTo(17));
             model.Select(); model.Step(100); Assert.That(model.Score,Is.EqualTo(15));
         }
         [Test]
         public void DeadPixel_WrongSelectionAndTimeoutFail_RetryResets()
         {
             var wrong=new DeadPixelModel(1); Set(wrong,"TargetIndex",0); wrong.Select(); Assert.That(wrong.Result,Is.EqualTo(DeadPixelStep.Wrong));
-            var timeout=new DeadPixelModel(1); timeout.Step(14); Assert.That(timeout.Result,Is.EqualTo(DeadPixelStep.Timeout));
-            Assert.That(new DeadPixelModel(1).TimeLeft,Is.EqualTo(14));
+            var timeout=new DeadPixelModel(1); timeout.Step(18); Assert.That(timeout.Result,Is.EqualTo(DeadPixelStep.Timeout));
+            Assert.That(new DeadPixelModel(1).TimeLeft,Is.EqualTo(18));
         }
     }
 }

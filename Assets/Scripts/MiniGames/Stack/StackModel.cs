@@ -27,8 +27,10 @@ namespace GE.MiniGames.Stack
         }
         private void Spawn()
         {
-            var top = blocks[blocks.Count - 1]; Current = new StackBlock(0, top.Y - 25, top.Width);
-            speed = 180 + (float)random.NextDouble() * 150 + blocks.Count * 25; direction = 1;
+            // 첫 블록은 왼쪽, 이후 좌우 끝을 번갈아 사용합니다. 재시도도 왼쪽부터 안쪽으로 출발합니다.
+            var top = blocks[blocks.Count - 1]; bool fromLeft = Count % 2 == 0;
+            Current = new StackBlock(fromLeft ? 0 : 400-top.Width, top.Y - 25, top.Width);
+            speed = 180 + (float)random.NextDouble() * 150 + blocks.Count * 25; direction = fromLeft ? 1 : -1;
         }
         public void Step(float dt)
         {

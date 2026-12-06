@@ -14,7 +14,7 @@ namespace GE.MiniGames.DeadPixel
         public override int Target => 15;
         // 실제 모델의 조작·목표·실패 조건을 안내하며, 공통 시작 화면과 씬 전용 View가 이 문구를 사용합니다.
         public override string StartInstructions =>
-            $"W A S D  선택 이동    SPACE  확인\n3×3 칸 중 더 밝은 한 칸을 찾으세요.\n전체 제한 시간 14초 안에 {Target}번 찾으면 성공!\n오답을 고르거나 시간이 끝나면 실패합니다.";
+            $"W A S D  선택 이동    SPACE  확인\n더 밝은 한 칸을 찾으세요. 6/10/15번째부터 판이 4×4/5×5/6×6으로 커집니다.\n전체 제한 시간 18초 안에 {Target}번 찾으면 성공!\n오답을 고르거나 시간이 끝나면 실패합니다.";
         protected override void OnResetGame() { Model = new DeadPixelModel(); }
         internal override void OnGameInput(GameButtons pressed)
         {

@@ -9,6 +9,7 @@ namespace GE.MiniGames.Dino
         [SerializeField] private DinoRules rules = new DinoRules();
         [SerializeField] private DinoArt art;
         public DinoModel Model { get; private set; }
+        private bool duckArmed;
         public DinoRules Settings => rules;
         public DinoArt Art => art;
         public override string GameId => "MiniGame04";
@@ -17,7 +18,7 @@ namespace GE.MiniGames.Dino
         public override int Target => Mathf.CeilToInt(Model?.Rules.GoalDistance ?? rules.GoalDistance);
         // 실제 모델의 조작·목표·실패 조건을 안내하며, 공통 시작 화면과 씬 전용 View가 이 문구를 사용합니다.
         public override string StartInstructions =>
-            $"SPACE  점프\n장애물을 피해 목표 깃발까지 달리세요.\n낮은 새는 점프하고 높은 새는 아래로 통과하세요.\n장애물에 닿으면 실패합니다.";
+            $"SPACE 점프 / S 누르는 동안 숙이기\n장애물을 피해 목표 깃발까지 달리세요.\n낮은 새는 점프, 중간 새는 점프 또는 숙이기, 높은 새는 그대로 통과하세요.\n장애물에 닿으면 실패합니다.";
 
         public void Configure(DinoRules settings, DinoArt appearance) { rules = settings; art = appearance; }
         protected override void OnResetGame()
@@ -39,6 +40,10 @@ namespace GE.MiniGames.Dino
                 return;
             }
 #endif
+            // 숙이기는 유지 입력, 점프는 새 눌림으로 받습니다. 정지 시 숙이기를 해제합니다.
+            bool held = KeyboardInputEnabled && UnityEngine.InputSystem.Keyboard.current?.sKey.isPressed == true;
+            if (!held) duckArmed = true;
+            Model?.SetDuck(held && duckArmed);
             if ((pressed & GameButtons.Space) != 0) Model?.Jump();
         }
         protected override void OnGameTick(float deltaTime)
@@ -50,8 +55,8 @@ namespace GE.MiniGames.Dino
             else if (result == DinoStep.Success) Finish(MiniGameOutcome.Success, "목표지점에 도착했습니다!");
             else NotifyChanged();
         }
-        // 점프 예약을 보관하지 않으므로 상태 전환 때 추가 입력을 실행할 일이 없습니다.
-        protected override void OnClearInput() { }
+        // 시작·정지·재시도 때 자세를 초기화하고, S를 한 번 놓은 뒤 새 숙이기를 받습니다.
+        protected override void OnClearInput() { duckArmed = false; Model?.SetDuck(false); }
         protected override void OnStopGame() { Model?.Dispose(); Model = null; }
     }
 }

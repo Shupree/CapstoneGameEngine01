@@ -20937,7 +20937,7 @@ MonoBehaviour:
   boardWidth: 10
   boardHeight: 10
   moveInterval: 0.25
-  initialLength: 3
+  initialLength: 5
   randomSeed: -1
 --- !u!4 &2006248538
 Transform:

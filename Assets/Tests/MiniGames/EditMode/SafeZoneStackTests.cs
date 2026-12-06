@@ -11,6 +11,31 @@ namespace GE.MiniGames.Tests
     [Category("HtmlMiniGames")]
     public sealed class SafeZoneStackTests
     {
+        // 0.2초 반응 지연 뒤 통로로 움직여도 매 패턴을 통과하는지 여러 시드로 재현합니다.
+        [Test]
+        public void SafeZone_EveryWaveHasReachableEscapeAfterReactionDelay()
+        {
+            for(int seed=0;seed<200;seed++)
+            {
+                var model=new SafeZoneModel(seed); ZoneAttack wave=null; int reaction=0;
+                for(int tick=0;tick<840;tick++)
+                {
+                    int x=0,y=0;
+                    if(model.Attacks.Count==2)
+                    {
+                        var a=model.Attacks[0]; var b=model.Attacks[1];
+                        if(wave!=a) {wave=a;reaction=24;}
+                        bool horizontal=a.Bounds.width==400;
+                        float target=horizontal?(a.Bounds.yMax+b.Bounds.yMin)*.5f:(a.Bounds.xMax+b.Bounds.xMin)*.5f;
+                        float delta=target-(horizontal?model.Player.y:model.Player.x);
+                        if(reaction--<=0 && Mathf.Abs(delta)>1.5f) {if(horizontal)y=System.Math.Sign(delta);else x=System.Math.Sign(delta);}
+                    }
+                    model.Step(1d/120,x,y);
+                    Assert.That(model.Result,Is.Not.EqualTo(SafeZoneStep.Hit),"seed="+seed+" tick="+tick);
+                }
+                Assert.That(model.Result,Is.EqualTo(SafeZoneStep.Success));
+            }
+        }
         private static void Field(object model, string name, object value)
         { model.GetType().GetField(name, BindingFlags.Instance | BindingFlags.NonPublic).SetValue(model, value); }
         private static void Property(object model, string name, object value)
@@ -80,6 +105,27 @@ namespace GE.MiniGames.Tests
             Assert.That(model.Result, Is.EqualTo(StackStep.Success)); Assert.That(model.Count, Is.EqualTo(7));
             var current = model.Current; model.Step(1); model.Drop(); Assert.That(model.Count, Is.EqualTo(7));
             Assert.That(model.Current, Is.EqualTo(current)); Assert.That(new StackModel(4).Count, Is.Zero);
+        }
+        [Test]
+        public void Stack_EachBlockAlternatesEdgesAndMovesInward()
+        {
+            // 초기 블록과 후속 블록 모두 양쪽에서 생성되고 화면 안쪽으로 이동해야 합니다.
+            int left=0,right=0;
+            for(int seed=0;seed<100;seed++)
+            {
+                var model=new StackModel(seed);
+                for(int turn=0;turn<7;turn++)
+                {
+                    float x=model.Current.X, width=model.Current.Width;
+                    Assert.That(x,Is.EqualTo(turn%2==0?0:400-width));
+                    if(x==0)left++;else right++;
+                    model.Step(.01f);
+                    Assert.That((model.Current.X-x)*(x==0?1:-1),Is.GreaterThan(0));
+                    var top=model.Blocks[model.Blocks.Count-1];
+                    Property(model,"Current",new StackBlock(top.X,top.Y-25,top.Width)); model.Drop();
+                }
+            }
+            Assert.That(left,Is.EqualTo(400)); Assert.That(right,Is.EqualTo(300));
         }
         [Test]
         public void Stack_BouncesWithoutLeavingField()

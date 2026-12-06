@@ -9,6 +9,15 @@ namespace GE.MiniGames.Tests
     // 시간 간격과 종류의 추첨을 물리/프레임률에 독립적으로 검증합니다.
     public sealed class DinoCourseTests
     {
+        // 진행률에 따른 가속과 재시도 기준 속도를 확인합니다.
+        [Test]
+        public void Speed_RisesToSixtyPercentAboveStart()
+        {
+            var rules=new DinoRules();
+            Assert.That(rules.SpeedAtDistance(0),Is.EqualTo(rules.speed));
+            Assert.That(rules.SpeedAtDistance(rules.GoalDistance/2),Is.EqualTo(rules.speed*1.3f).Within(.001));
+            Assert.That(rules.SpeedAtDistance(rules.GoalDistance),Is.EqualTo(rules.speed*1.6f).Within(.001));
+        }
         [Test]
         public void Defaults_MatchReferenceJumpAndDuration()
         {
@@ -42,7 +51,8 @@ namespace GE.MiniGames.Tests
         [Test]
         public void Course_UsesFrontEdgesUniformKindsAndFinishClearance()
         {
-            int[] kinds = new int[4], cactus = new int[3], rocks = new int[2];
+            // 새 중간 높이 새를 포함한 다섯 종류와 실제 목표 거리 기준으로 생성 범위를 확인합니다.
+            int[] kinds = new int[5], cactus = new int[3], rocks = new int[2];
             for (int seed = 0; seed < 400; seed++)
             {
                 var rules = new DinoRules { randomSeed = seed };
@@ -57,10 +67,10 @@ namespace GE.MiniGames.Tests
                     float interval = (obstacle.CourseX - course[i-1].CourseX) / rules.speed;
                     Assert.That(interval, Is.InRange(.84999f, 2.40001f));
                     Assert.That(obstacle.CourseX + rules.Size(obstacle.Kind, obstacle.Variant).x,
-                        Is.LessThanOrEqualTo(rules.DinosaurFront + rules.goalDistance - rules.finishClearance));
+                        Is.LessThanOrEqualTo(rules.DinosaurFront + rules.GoalDistance - rules.finishClearance));
                 }
             }
-            foreach (int count in kinds) Assert.That((float)count / kinds.Sum(), Is.EqualTo(.25f).Within(.025));
+            foreach (int count in kinds) Assert.That((float)count / kinds.Sum(), Is.EqualTo(.2f).Within(.025));
             foreach (int count in cactus) Assert.That((float)count / cactus.Sum(), Is.EqualTo(1f/3).Within(.04));
             foreach (int count in rocks) Assert.That((float)count / rocks.Sum(), Is.EqualTo(.5f).Within(.04));
         }

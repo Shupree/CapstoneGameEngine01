@@ -22,6 +22,29 @@ namespace GE.MiniGames.PlayModeTests
     public sealed class DinoSceneTests : InputTestFixture
     {
         private Keyboard keyboard;
+        // 같은 중간 높이 새를 서서 맞고, 숙이기/점프로 각각 통과하는 실제 물리 검증입니다.
+        [UnityTest] public IEnumerator MiddleBird_AllSpeedsCanDuckOrJump()
+        {
+            foreach(float speed in new[]{299f,478.4f}) for(int action=0;action<3;action++)
+            {
+                var rules=new DinoRules {speed=speed};
+                var bird=new DinoObstacle {Kind=DinoObstacleKind.DuckBird,CourseX=400};
+                using(var model=new DinoModel(rules,Art,new[]{bird}))
+                {
+                    bool jumped=false;
+                    for(int tick=0;tick<240 && model.Result==DinoStep.Running;tick++)
+                    {
+                        model.SetDuck(action==1);
+                        var timing=rules.ValidatedCopy(); timing.speed=model.CurrentSpeed;
+                        if(action==2 && !jumped && model.ObstacleX(0)<=rules.DinosaurFront+timing.speed*DinoCourse.JumpLead(timing,bird))
+                        {model.Jump();jumped=true;}
+                        model.Step(1f/120);
+                    }
+                    Assert.That(model.Result,Is.EqualTo(action==0?DinoStep.Collision:DinoStep.Running),"action="+action+" speed="+speed);
+                }
+                yield return null;
+            }
+        }
         private MonoBehaviour manager;
         private bool previousBackground;
         private DinoArt Art => AssetDatabase.LoadAssetAtPath<DinoArt>("Assets/MiniGames/Dino/DinoArt.asset");

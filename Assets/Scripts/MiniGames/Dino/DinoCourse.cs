@@ -28,7 +28,7 @@ namespace GE.MiniGames.Dino
                 rules.DinosaurFront + rules.GoalDistance - Mathf.Max(rules.finishClearance, fastest.speed * (rules.FlightTime + rules.landingBuffer)))
             {
                 result.Add(current);
-                var next = Pick(random, rules, (DinoObstacleKind)random.Next(4));
+                var next = Pick(random, rules, (DinoObstacleKind)random.Next(5));
                 float interval = SampleInterval(random, rules);
                 // 무작위 간격은 기존 기준을 유지하고, 가속 후에도 필요한 점프·착지 여유보다 좁아지지 않게 합니다.
                 next.CourseX = current.CourseX + Mathf.Max(rules.speed * interval, fastest.speed * MinimumInterval(fastest, current, next));
@@ -56,6 +56,9 @@ namespace GE.MiniGames.Dino
 
         public static float MinimumInterval(DinoRules rules, DinoObstacle previous, DinoObstacle next)
         {
+            // 숙이기 패턴 전후에 최고 속도에서도 착지·자세 전환 여유를 확보합니다.
+            if (previous.Kind == DinoObstacleKind.DuckBird || next.Kind == DinoObstacleKind.DuckBird)
+                return rules.FlightTime + (rules.dinosaurSize.x + rules.birdSize.x) / rules.speed + .15f;
             if (previous.NeedsJump && next.NeedsJump)
                 return rules.FlightTime + rules.landingBuffer + JumpLead(rules, next) - JumpLead(rules, previous);
             float headClearance = Mathf.Max(0, rules.highBirdBottom - rules.dinosaurSize.y);

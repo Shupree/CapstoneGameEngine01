@@ -19,7 +19,7 @@ namespace GE.MiniGames.Invaders
         public const float PlayerY = 440, DefenseY = 420;
         public const float PlayerWidth = 32, PlayerHeight = 24, EnemyWidth = 32, EnemyHeight = 24;
         public const float BulletWidth = 4, BulletHeight = 10;
-        // 밸런스 조정: 적 발사 간격을 기존 1.1초의 절반으로 줄이고 최초 발사 유예는 유지합니다.
+        // 최초 발사 유예와 시작 간격입니다. 처치에 따른 실제 간격은 모델에서 계산합니다.
         public const float PlayerInterval = .4f, EnemyGrace = 2.5f, EnemyInterval = .55f, Invulnerability = 1.2f;
         // 조각 크기는 원래 10×10px로 복구하고, 방어막마다 6개를 한 줄로 배치합니다. 표시와 충돌이 같은 크기를 사용합니다.
         public const float ShieldPieceSize = 10f;
@@ -74,6 +74,8 @@ namespace GE.MiniGames.Invaders
         public int Kills { get; private set; }
         public int Direction { get; private set; } = 1;
         public float FormationSpeed => 32 + Kills * 2;
+        // 발사 빈도를 처치 수에 비례해 올립니다. 18기: 0.55초, 9기: 약 0.367초, 1기: 약 0.283초입니다.
+        public float EnemyFireInterval => InvadersRules.EnemyInterval / (1f + Kills / 18f);
         public double Elapsed { get; private set; }
         public bool Invulnerable => Elapsed < invulnerableUntil;
         public int PlayerShots { get; private set; }
@@ -133,7 +135,7 @@ namespace GE.MiniGames.Invaders
                 SpawnBullet(false, shooter.Position + Vector2.up * (InvadersRules.EnemyHeight / 2 + InvadersRules.BulletHeight / 2));
                 EnemyShots++;
             }
-            nextEnemyShot += InvadersRules.EnemyInterval;
+            nextEnemyShot += EnemyFireInterval;
         }
 
         private void MoveFormation(float dt)

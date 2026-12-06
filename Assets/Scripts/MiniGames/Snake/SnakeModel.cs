@@ -127,6 +127,8 @@ namespace GE.MiniGames.Snake
             if (!grows)
             {
                 body.RemoveAt(body.Count - 1);
+                // 먼 빈칸이 없어서 생성을 보류했다면 머리가 이동한 뒤 다시 후보를 찾습니다.
+                if (!HasApple) SpawnApple();
                 return SnakeStepResult.Moved;
             }
 
@@ -155,16 +157,20 @@ namespace GE.MiniGames.Snake
                 return;
             }
 
-            // 빈칸 중 하나를 균등 추첨합니다. 보드가 차더라도 빈칸이 나올 때까지 반복 추첨하지 않습니다.
-            int selected = random.Next(freeCount);
+            // 머리에서 이동 거리 2칸 이내와 보드 바깥쪽 한 줄은 생성 후보에서 완전히 제외합니다.
+            // 후보가 없으면 가까운 곳에 강제 생성하지 않고 다음 이동까지 보류합니다.
+            int totalWeight = 0;
+            for (int y = 0; y < Height; y++) for (int x = 0; x < Width; x++)
+                totalWeight += AppleWeight(new Vector2Int(x, y));
+            if (totalWeight == 0) { HasApple = false; return; }
+            int selected = random.Next(totalWeight);
             for (int y = 0; y < Height; y++)
             {
                 for (int x = 0; x < Width; x++)
                 {
                     var cell = new Vector2Int(x, y);
-                    if (body.Contains(cell))
-                        continue;
-                    if (selected-- != 0)
+                    selected -= AppleWeight(cell);
+                    if (selected >= 0)
                         continue;
 
                     Apple = cell;
@@ -172,6 +178,14 @@ namespace GE.MiniGames.Snake
                     return;
                 }
             }
+        }
+
+        // 몸통 점유와 머리 거리 제한은 초기 생성·섭취 후 생성·보류 재시도에 동일하게 적용합니다.
+        private int AppleWeight(Vector2Int cell)
+        {
+            if (body.Contains(cell) || Math.Abs(cell.x-body[0].x)+Math.Abs(cell.y-body[0].y) <= 2) return 0;
+            int edge = Math.Min(Math.Min(cell.x, Width-1-cell.x), Math.Min(cell.y, Height-1-cell.y));
+            return edge < 1 ? 0 : 1;
         }
 
         private static bool IsCardinal(Vector2Int direction)

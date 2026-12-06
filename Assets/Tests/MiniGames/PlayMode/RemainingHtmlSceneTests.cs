@@ -126,7 +126,7 @@ namespace GE.MiniGames.PlayModeTests
             Assert.That(game.State,Is.EqualTo(MiniGameState.Succeeded)); Assert.That(results,Is.EqualTo(1));
         }
         [UnityTest]
-        public IEnumerator DeadPixel_NewPressMovesOnce_SelectionResetsAndFifteenWin()
+        public IEnumerator DeadPixel_NewPressMovesOnce_SelectionPersistsAndFifteenWin()
         {
             yield return Load(18); var game=Object.FindFirstObjectByType<DeadPixelGame>(); yield return Keys(Key.R); yield return Keys();
             yield return Keys(Key.A); Assert.That(game.Model.CursorX,Is.Zero); yield return Keys(Key.A); Assert.That(game.Model.CursorX,Is.Zero);
@@ -134,8 +134,19 @@ namespace GE.MiniGames.PlayModeTests
             int results=0; game.Completed += _=>results++;
             for(int i=1;i<=15;i++)
             {
-                yield return Keys(); Set(game.Model,"TargetIndex",4); yield return Keys(Key.Space); Assert.That(game.Model.Score,Is.EqualTo(i));
-                yield return Keys(Key.Space); Assert.That(game.Model.Score,Is.EqualTo(i)); Assert.That(game.Model.CursorX,Is.EqualTo(1));
+                yield return Keys(); yield return Keys(Key.A); yield return Keys();
+                int previousX=game.Model.CursorX, previousY=game.Model.CursorY;
+                Set(game.Model,"TargetIndex",previousY*game.Model.BoardSize+previousX);
+                yield return Keys(Key.Space); Assert.That(game.Model.Score,Is.EqualTo(i));
+                yield return Keys(Key.Space); Assert.That(game.Model.Score,Is.EqualTo(i));
+                Assert.That(game.Model.CursorX,Is.EqualTo(previousX)); Assert.That(game.Model.CursorY,Is.EqualTo(previousY));
+                // 실제 씬의 셀 풀과 선택 테두리가 단계별 판 크기와 함께 줄어드는지 확인합니다.
+                var view=game.GetComponent<DeadPixelView>(); view.Refresh();
+                var cells=(UnityEngine.UI.Image[])typeof(DeadPixelView).GetField("cells",BindingFlags.Instance|BindingFlags.NonPublic).GetValue(view);
+                int active=0; foreach(var cell in cells) if(cell.gameObject.activeSelf) active++;
+                Assert.That(active,Is.EqualTo(game.Model.BoardSize*game.Model.BoardSize));
+                var cursor=(RectTransform)typeof(DeadPixelView).GetField("cursor",BindingFlags.Instance|BindingFlags.NonPublic).GetValue(view);
+                Assert.That(cursor.rect.width*cursor.localScale.x,Is.EqualTo(210f/game.Model.BoardSize-4).Within(.001));
             }
             Assert.That(game.State,Is.EqualTo(MiniGameState.Succeeded)); Assert.That(results,Is.EqualTo(1));
         }
@@ -147,7 +158,7 @@ namespace GE.MiniGames.PlayModeTests
                 yield return Load(number); var game=Object.FindFirstObjectByType<MiniGameController>(); yield return Keys(Key.R); yield return Keys();
                 int results=0; game.Completed += _=>results++;
                 if(game is BaseballGame baseball) { Set(baseball.Model,"Active",false); yield return Keys(Key.Space); }
-                else if(game is FishingGame fishing) { Field(fishing.Model,"ticks",1199); }
+                else if(game is FishingGame fishing) { Field(fishing.Model,"outsideTicks",1199); Set(fishing.Model,"FishY",20d); Set(fishing.Model,"CaptureY",265d); }
                 else if(game is GustGame gust) { Set(gust.Model,"PlayerX",14d); }
                 else if(game is TomatoGame tomato) { AddItem(tomato.Model,true); }
                 else { Set(((DeadPixelGame)game).Model,"TargetIndex",0); yield return Keys(Key.Space); }

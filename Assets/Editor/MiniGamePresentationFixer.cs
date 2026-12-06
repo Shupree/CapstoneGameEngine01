@@ -62,7 +62,7 @@ public static class MiniGamePresentationFixer
     {
         string[] titles={"","스네이크","플래피버드","좌우 분류","크롬 공룡","길건너 친구들","우주 방어전","BOMB","DANCE","2048","중심잡기","낚시","안전지대","야구","박스 쌓기","토마토 받기","강풍 버티기","파리잡기","틀린그림 찾기"};
         string[] goals={"","사과 {0}개 먹기","파이프 {0}쌍 통과","장난감 {0}개 분류","거리 {0}까지 달리기","차선 {0}개 건너기","적 {0}기 모두 처치","순서대로 전선 {0}개 절단","{0}라운드 완료","{0} 타일 만들기","공을 떨어뜨리지 않고 {0}초 버티기","물고기 포획 {0}% 달성","공격을 피해 {0}초 생존","공 {0}번 타격","블록 {0}개 쌓기","돌을 피해 토마토 {0}개 받기","벽에 닿지 않고 {0}초 버티기","파리 {0}마리 잡기","다른 색 타일 {0}개 찾기"};
-        string[] controls={"","WASD 방향 전환","SPACE 날갯짓","A 곰 / D 로봇 / SPACE 기타","SPACE 점프","WASD 이동","A/D 이동, SPACE 발사","A/D 선택, SPACE 절단","WASD 표시 순서대로 입력","WASD 타일 밀기","A/D 균형 조절","SPACE 연타로 상승 · 중력 하강","WASD 이동","SPACE 타격","WASD 또는 SPACE 쌓기","A/D 이동","SPACE 연타","WASD 이동, SPACE 휘두르기","WASD 선택, SPACE 확인"};
+        string[] controls={"","WASD 방향 전환","SPACE 날갯짓","A 곰 / D 로봇 / SPACE 기타","SPACE 점프 / S 숙이기","WASD 이동","A/D 이동, SPACE 발사","A/D 선택, SPACE 절단","WASD 표시 순서대로 입력","WASD 타일 밀기","A/D 균형 조절","SPACE 연타로 상승 · 중력 하강","WASD 이동","SPACE 타격","WASD 또는 SPACE 쌓기","A/D 이동","SPACE 연타","WASD 이동, SPACE 휘두르기","WASD 선택, SPACE 확인"};
         ui.startTitle=titles[number]; ui.startGoal=goals[number]; ui.startControls=controls[number];
         if(ui.startPanel==null)
         {
