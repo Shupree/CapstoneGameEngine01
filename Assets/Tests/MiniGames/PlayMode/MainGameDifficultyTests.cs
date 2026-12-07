@@ -99,10 +99,13 @@ namespace GE.MiniGames.PlayModeTests
             Assert.That(Property<object>(director, "AppliedDifficulty").ToString(), Is.EqualTo("Normal"));
             Assert.That(Field<Vector2>(director, "intervalSeconds"), Is.EqualTo(new Vector2(30f, 120f)));
             Assert.That(Field<float>(director, "minimumDelayReduction"), Is.EqualTo(1f));
-            Assert.That(Field<float>(director, "maximumDelayReduction"), Is.EqualTo(2f));
+            // 보통의 기존 씬 설정(사용자가 조정한 1초·4초)을 어려움 프로필로 덮어쓰지 않아야 합니다.
+            Assert.That(Field<float>(director, "maximumDelayReduction"), Is.EqualTo(4f));
             Assert.That(Field<float>(Find("MotherDoorRushEvent"), "watchSeconds"), Is.EqualTo(2f));
             Assert.That(Weights(director).Values.Sum(), Is.EqualTo(100));
-            Assert.That(Weights(director)["MotherDoorVisitEvent"], Is.EqualTo(38));
+            // 천장에 10%p를 옮겨도 보통의 다른 설정과 총 엄마 등장 비중은 유지합니다.
+            Assert.That(Weights(director)["MotherDoorVisitEvent"], Is.EqualTo(28));
+            Assert.That(Weights(director)["MotherCeilingVisitEvent"], Is.EqualTo(10));
             yield return WaitFor(() => !Property<bool>(manager, "IsTransitioning"));
             Assert.That(Property<int>(manager, "CurrentLives"), Is.EqualTo(3));
             Assert.That(Property<int>(manager, "CurrentClearedCount"), Is.Zero);
@@ -149,8 +152,9 @@ namespace GE.MiniGames.PlayModeTests
             var weights = Weights(director);
             Assert.That(weights.Values.Sum(), Is.EqualTo(100));
             Assert.That(weights["MotherDoorVisitEvent"] + weights["MotherDoorRushEvent"] + weights["MotherWindowPeekEvent"] +
-                weights["MotherClosetVisitEvent"] + weights["MotherComputerVisitEvent"], Is.EqualTo(90));
-            // 경고·관찰·연출 시간이 아홉 이벤트 모두에 전달되는지 확인합니다. 안전 이벤트의 발각 계약도 유지합니다.
+                weights["MotherClosetVisitEvent"] + weights["MotherComputerVisitEvent"] + weights["MotherCeilingVisitEvent"], Is.EqualTo(90));
+            // 천장 등장을 포함한 열 이벤트의 난이도 연결과 안전 이벤트의 발각 계약을 확인합니다.
+            Assert.That(Field<float>(Find("MotherCeilingVisitEvent"), "crawlSeconds"), Is.EqualTo(3f));
             Assert.That(Field<float>(Find("MotherDoorVisitEvent"), "detectionDelay"), Is.EqualTo(0.6f));
             Assert.That(Field<float>(Find("MotherDoorRushEvent"), "beforeRushDelay"), Is.EqualTo(0.5f));
             Assert.That(Field<float>(Find("MotherWindowPeekEvent"), "afterFirstKnockDelay"), Is.EqualTo(0.6f));

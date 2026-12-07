@@ -81,8 +81,10 @@ namespace GE.MiniGames.PlayModeTests
         public IEnumerator WeightedSelection_KeepsMotherVisitsAt75Percent_AndMatchesSafeEventWeights()
         {
             var entries = MainGameTestEvents.Entries(director);
-            var events = new[] { visit, rush, windowEvent, closetEvent, computerEvent, footsteps, closetScare, computerScare, windowScare };
-            int[] weights = { 38, 7, 10, 10, 10, 8, 7, 5, 5 };
+            // 천장도 엄마 등장 묶음에 포함하고 일반 문 방문에서 옮긴 10%p를 합산합니다.
+            var ceilingEvent = Find("MotherCeilingVisitEvent");
+            var events = new[] { visit, rush, windowEvent, closetEvent, computerEvent, ceilingEvent, footsteps, closetScare, computerScare, windowScare };
+            int[] weights = { 28, 7, 10, 10, 10, 10, 8, 7, 5, 5 };
             int[] counts = new int[events.Length];
             Assert.That(entries.Count, Is.EqualTo(events.Length));
             for (int i = 0; i < events.Length; i++)
@@ -109,7 +111,7 @@ namespace GE.MiniGames.PlayModeTests
                 Assert.That(Select(cumulative / 100f + 0.000001f), Is.SameAs(events[i + 1]));
             }
             Assert.That(Select(0.75f), Is.SameAs(footsteps));
-            Assert.That(Select(0.749999f), Is.SameAs(computerEvent));
+            Assert.That(Select(0.749999f), Is.SameAs(ceilingEvent));
             Assert.That(Select(1f), Is.SameAs(windowScare));
             MainGameTestEvents.SetWeight(entries[0], 2);
             for (int i = 1; i < events.Length - 1; i++) MainGameTestEvents.SetWeight(entries[i], 0);

@@ -88,6 +88,18 @@ public sealed class MainGameDifficultyProfile : ScriptableObject
         [Min(0.01f), InspectorName("창문 닫기 시간")] public float windowCloseSeconds = 0.6f;
     }
 
+    [Serializable] public sealed class CeilingVisitTiming
+    {
+        [Min(0f), InspectorName("발소리 종료 후 등장 대기")] public float afterFootstepsDelay = 0.6f;
+        [Min(0.01f), InspectorName("작은 크기에서 성장하는 시간")] public float growSeconds = 0.7f;
+        [Min(0.01f), InspectorName("천장 전체 이동 시간")] public float crawlSeconds = 3f;
+        [Min(0.01f), InspectorName("바닥으로 내려오는 시간")] public float descendSeconds = 0.8f;
+        [Min(0f), InspectorName("침대 앞 관찰 시간")] public float watchSeconds = 1.5f;
+        [Min(0.1f), InspectorName("기는 동작 재생 배율")] public float crawlAnimationSpeed = 1.25f;
+        [Min(0.01f), InspectorName("퇴장 이동 속도")] public float exitMoveSpeed = 2.4f;
+        [Min(0.1f), InspectorName("퇴장 걷기 재생 배율")] public float exitPlaybackSpeed = 0.85f;
+    }
+
     [Header("이벤트별 시간 (초)")]
     [InspectorName("문 방문")] public DoorVisitTiming doorVisit = new DoorVisitTiming();
     [InspectorName("문 돌진 방문")] public DoorRushTiming doorRush = new DoorRushTiming();
@@ -98,6 +110,7 @@ public sealed class MainGameDifficultyProfile : ScriptableObject
     [InspectorName("빈 옷장")] public ClosetScareTiming closetScare = new ClosetScareTiming();
     [InspectorName("빈 컴퓨터")] public ComputerScareTiming computerScare = new ComputerScareTiming();
     [InspectorName("빈 창문")] public WindowScareTiming windowScare = new WindowScareTiming();
+    [InspectorName("천장 등장")] public CeilingVisitTiming ceilingVisit = new CeilingVisitTiming();
 
     // 종류별 분기는 Director에 추가하지 않습니다. 새 이벤트는 목록에 클래스명·가중치를 추가하고 ApplyDifficulty를 구현합니다.
     public bool TryGetWeight(MainGameEventBase eventBehaviour, out int weight)

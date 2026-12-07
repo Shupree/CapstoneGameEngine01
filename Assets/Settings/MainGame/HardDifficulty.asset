@@ -20,7 +20,7 @@ MonoBehaviour:
   eventWeights:
   - name: "\uBB38 \uBC29\uBB38"
     eventTypeName: MotherDoorVisitEvent
-    weight: 35
+    weight: 25
   - name: "\uBB38 \uB3CC\uC9C4 \uBC29\uBB38"
     eventTypeName: MotherDoorRushEvent
     weight: 15
@@ -33,6 +33,9 @@ MonoBehaviour:
   - name: "\uCEF4\uD4E8\uD130 \uB4F1\uC7A5"
     eventTypeName: MotherComputerVisitEvent
     weight: 13
+  - name: "\uCC9C\uC7A5 \uB4F1\uC7A5"
+    eventTypeName: MotherCeilingVisitEvent
+    weight: 10
   - name: "\uBC1C\uC18C\uB9AC\uB9CC"
     eventTypeName: MotherFootstepsOnlyEvent
     weight: 4
@@ -89,3 +92,12 @@ MonoBehaviour:
     openHoldSeconds: 2
     windowOpenSeconds: 0.6
     windowCloseSeconds: 0.6
+  ceilingVisit:
+    afterFootstepsDelay: 0.6
+    growSeconds: 0.7
+    crawlSeconds: 3
+    descendSeconds: 0.8
+    watchSeconds: 1.5
+    crawlAnimationSpeed: 1.25
+    exitMoveSpeed: 2.4
+    exitPlaybackSpeed: 0.85

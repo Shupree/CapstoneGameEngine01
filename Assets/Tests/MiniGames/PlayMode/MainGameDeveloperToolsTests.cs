@@ -254,8 +254,8 @@ namespace GE.MiniGames.PlayModeTests
             yield return PointerClick(Field<UnityEngine.UI.Button>(tools, "menuButton"));
             yield return Keys(Key.LeftShift);
             var shortcuts = Field<IEnumerable>(tools, "eventShortcuts").Cast<object>().ToArray();
-            // 빈 창문을 포함한 모든 이벤트를 실제 패널에서 클릭할 수 있어야 합니다.
-            Assert.That(shortcuts.Length, Is.EqualTo(9));
+            // 천장 등장을 포함한 모든 이벤트를 실제 패널에서 클릭할 수 있어야 합니다.
+            Assert.That(shortcuts.Length, Is.EqualTo(10));
             var entries = MainGameTestEvents.Entries(director);
             // 가중치 0인 연출도 직접 재현하되 버튼이 제품 확률이나 현재 미니게임을 바꾸지 않아야 합니다.
             foreach (var entry in entries) MainGameTestEvents.SetWeight(entry, 0);

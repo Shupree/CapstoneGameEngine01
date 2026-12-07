@@ -1,6 +1,6 @@
 using UnityEngine;
 
-// 기존 Humanoid의 Idle 자세에서 팔과 다리를 번갈아 뻗습니다. 컴퓨터 등장 동안에만 적용되는 절차적 자세입니다.
+// 기존 Humanoid의 Idle 자세에서 팔과 다리를 번갈아 뻗습니다. 컴퓨터·천장 등장 동안 빌려 쓰고 종료 시 복원합니다.
 internal sealed class ComputerCrawlPose
 {
     private readonly struct Limb
@@ -61,7 +61,7 @@ internal sealed class ComputerCrawlPose
 
     private static void PoseArm(Transform root, Limb arm, float side, float reach, float weight)
     {
-        // 누운 상태에서 모델의 로컬 위쪽은 진행 방향이고 로컬 앞쪽은 책상 바닥을 향합니다.
+        // 기는 모델의 로컬 위쪽은 진행 방향이고 로컬 앞쪽은 지지면(책상 또는 천장)을 향합니다.
         Aim(root, arm.Upper, arm.Lower, new Vector3(side * 0.35f, 0.12f + 0.74f * reach, 0.82f - 0.52f * reach), weight);
         Aim(root, arm.Lower, arm.End, new Vector3(side * 0.08f, 0.88f, 0.15f + 0.32f * reach), weight);
     }
