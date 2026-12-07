@@ -32,6 +32,9 @@ public sealed class MainGameEventDirector : MonoBehaviour
             occurrenceCount = count;
         }
 
+        // 프로필은 이번 실행 인스턴스에만 적용됩니다. 보통 씬의 직렬화 데이터는 바꾸지 않습니다.
+        internal void SetDifficultyWeight(int value) => weight = Mathf.Max(0, value);
+
         public EventEntry(MainGameEventBase eventBehaviour, int weight)
         {
             this.eventBehaviour = eventBehaviour;
@@ -40,6 +43,10 @@ public sealed class MainGameEventDirector : MonoBehaviour
     }
 
     [SerializeField] private MiniGameManager miniGameManager;
+    [Header("어려움 난이도")]
+    [Tooltip("어려움으로 진입할 때만 적용합니다. 에셋에서 확률·발생 주기·이벤트별 시간을 조절하고 MainGame에 다시 진입하거나 Retry하면 반영됩니다. 보통은 기존 씬 설정을 사용합니다.")]
+    [SerializeField] private MainGameDifficultyProfile hardDifficultyProfile;
+    public MainGameDifficulty AppliedDifficulty { get; private set; }
     // 이전 씬의 단순 참조 목록을 유지해 역직렬화 시 참조를 잃지 않습니다. 새 목록으로 옮긴 뒤 비웁니다.
     [SerializeField, HideInInspector]
     private List<MainGameEventBase> events = new List<MainGameEventBase>();
@@ -79,6 +86,33 @@ public sealed class MainGameEventDirector : MonoBehaviour
     public float SecondsUntilNextEvent => secondsUntilNextEvent;
     // 실제 발각 판정과 심장 소리가 각 이벤트의 같은 위험 구간을 읽습니다.
     public bool IsDetectionActive => state == DirectorState.Running && activeEvent != null && activeEvent.IsDetectionActive;
+
+    // Awake는 이 컴포넌트의 OnEnable보다 먼저 실행되어 첫 이벤트 예약부터 선택한 난이도를 사용합니다.
+    private void Awake()
+    {
+        AppliedDifficulty = MainGameDifficultySession.Selected;
+        if (AppliedDifficulty != MainGameDifficulty.Hard) return;
+        if (hardDifficultyProfile == null)
+        {
+            Debug.LogError("[MainGame Difficulty] 어려움 난이도 설정 에셋이 필요합니다.", this);
+            return;
+        }
+        UpgradeLegacyEvents();
+        var profile = hardDifficultyProfile;
+        intervalSeconds = profile.intervalSeconds;
+        intervalSeconds.x = Mathf.Max(0f, intervalSeconds.x);
+        intervalSeconds.y = Mathf.Max(intervalSeconds.x, intervalSeconds.y);
+        minimumDelayReduction = Mathf.Max(0f, profile.minimumDelayReduction);
+        maximumDelayReduction = Mathf.Max(0f, profile.maximumDelayReduction);
+        probabilityReductionPercent = Mathf.Max(0f, profile.probabilityReductionPercent);
+        minimumEventProbabilityPercent = Mathf.Max(0f, profile.minimumEventProbabilityPercent);
+        foreach (var entry in eventEntries)
+        {
+            if (entry == null || entry.Event == null) continue;
+            if (profile.TryGetWeight(entry.Event, out int weight)) entry.SetDifficultyWeight(weight);
+            entry.Event.ApplyDifficulty(profile);
+        }
+    }
 
     private void OnEnable()
     {

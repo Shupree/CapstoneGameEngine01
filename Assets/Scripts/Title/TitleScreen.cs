@@ -14,6 +14,10 @@ public sealed class TitleScreen : MonoBehaviour
 
     [Header("메뉴")]
     [SerializeField] private CanvasGroup mainMenu;
+    [SerializeField] private GameObject difficultySelector;
+    [SerializeField] private TMP_Text difficultyLabel;
+    private MainGameDifficulty selectedDifficulty;
+    public MainGameDifficulty SelectedDifficulty => selectedDifficulty;
 
     [Header("패널")]
     [SerializeField] private GameObject settingsPanel;
@@ -52,6 +56,8 @@ public sealed class TitleScreen : MonoBehaviour
             fadeOverlay.blocksRaycasts = false;
         }
         CloseAllPanels();
+        selectedDifficulty = MainGameDifficulty.Normal;
+        UpdateDifficultyLabel();
     }
 
     private void Start()
@@ -68,18 +74,38 @@ public sealed class TitleScreen : MonoBehaviour
             consoleGlow.intensity = glowBaseIntensity * (1f - glowFlicker + glowFlicker * 2f * noise);
         }
 
-        // Esc는 열린 패널만 닫습니다. 타이틀에서 게임을 끄는 동작은 '게임 종료' 버튼으로만 합니다.
-        if (!starting && IsPanelOpen && Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame)
+        // 난이도 선택도 Esc로 접습니다. 게임을 끄는 동작은 '게임 종료' 버튼으로만 합니다.
+        if (!starting && Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame)
             CloseAllPanels();
     }
 
-    // '게임 시작' 버튼. 연속 클릭은 한 번만 처리합니다.
+    // 첫 버튼은 선택 UI만 펼칩니다. 기존 페이드·씬 전환은 난이도 버튼을 눌러 확정한 뒤 실행합니다.
     public void StartGame()
     {
         if (starting) return;
+        if (difficultySelector != null) difficultySelector.SetActive(true);
+    }
+
+    public void ToggleDifficulty()
+    {
+        if (starting) return;
+        selectedDifficulty = selectedDifficulty == MainGameDifficulty.Normal ? MainGameDifficulty.Hard : MainGameDifficulty.Normal;
+        UpdateDifficultyLabel();
+    }
+
+    // 이 시점에만 세션 난이도를 확정합니다. Retry는 이 경로를 거치지 않아 선택값을 그대로 유지합니다.
+    public void StartSelectedDifficulty()
+    {
+        if (starting || difficultySelector == null || !difficultySelector.activeSelf) return;
         starting = true;
+        MainGameDifficultySession.Select(selectedDifficulty);
         SetMenuInteractable(false);
         StartCoroutine(StartRoutine());
+    }
+
+    private void UpdateDifficultyLabel()
+    {
+        if (difficultyLabel != null) difficultyLabel.text = selectedDifficulty == MainGameDifficulty.Normal ? "보통" : "어려움";
     }
 
     private IEnumerator StartRoutine()
@@ -108,6 +134,7 @@ public sealed class TitleScreen : MonoBehaviour
     // 패널의 '닫기' 버튼과 Esc가 함께 사용합니다.
     public void CloseAllPanels()
     {
+        if (difficultySelector != null) difficultySelector.SetActive(false);
         if (settingsPanel != null) settingsPanel.SetActive(false);
         if (creditsPanel != null) creditsPanel.SetActive(false);
         if (!starting) SetMenuInteractable(true);

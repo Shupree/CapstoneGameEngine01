@@ -30,6 +30,15 @@ public sealed class MotherDoorVisitEvent : MainGameEventBase
     // 문 애니메이션 완료를 기다리는 구간과 독립된 시계입니다. Open() 시작 + 1초부터 닫힘 완료까지 유지합니다.
     public override bool IsDetectionActive => IsRunning && Time.time >= detectionStartsAt && !door.IsClosed;
 
+    // 어려움의 시간만 복사합니다. 배우·소리·경로와 발각 조건은 기존 이벤트 구현을 공유합니다.
+    public override void ApplyDifficulty(MainGameDifficultyProfile profile)
+    {
+        var timing = profile.doorVisit;
+        afterFootstepsDelay = Mathf.Max(0f, timing.afterFootstepsDelay);
+        detectionDelay = Mathf.Max(0f, timing.detectionDelay);
+        watchSeconds = new Vector2(Mathf.Max(0f, timing.watchSeconds.x), Mathf.Max(Mathf.Max(0f, timing.watchSeconds.x), timing.watchSeconds.y));
+    }
+
     protected override IEnumerator ExecuteEvent()
     {
         detectionStartsAt = float.PositiveInfinity;

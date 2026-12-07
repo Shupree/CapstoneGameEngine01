@@ -31,6 +31,17 @@ public sealed class MotherWindowScareEvent : MainGameEventBase
     // Director와 심장 소리가 공유하는 위험 구간은 창문이 열린 동안을 포함해 항상 꺼 둡니다.
     public override bool IsDetectionActive => false;
 
+    // 어려움의 시간만 복사합니다. 배우·소리·경로와 발각 조건은 기존 이벤트 구현을 공유합니다.
+    public override void ApplyDifficulty(MainGameDifficultyProfile profile)
+    {
+        var timing = profile.windowScare;
+        afterFirstKnockDelay = Mathf.Max(0f, timing.afterFirstKnockDelay);
+        afterSecondKnockDelay = Mathf.Max(0f, timing.afterSecondKnockDelay);
+        openHoldSeconds = Mathf.Max(0f, timing.openHoldSeconds);
+        windowOpenSeconds = Mathf.Max(0.01f, timing.windowOpenSeconds);
+        windowCloseSeconds = Mathf.Max(0.01f, timing.windowCloseSeconds);
+    }
+
     protected override IEnumerator ExecuteEvent()
     {
         originalClip = windowSource.clip;

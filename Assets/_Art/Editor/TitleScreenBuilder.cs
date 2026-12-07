@@ -235,7 +235,32 @@ namespace GE.Art.Editor
             layout.childControlHeight = false;
             layout.childForceExpandWidth = true;
             layout.childForceExpandHeight = false;
-            TextButton("StartButton", menu, font, "게임 시작", 48f, screen.StartGame);
+            // 난이도 UI도 씬에 저장합니다. MainMenu의 세로 배치를 유지하면서 첫 줄만 가로로 묶습니다.
+            var startRow = NewRect("StartRow", menu);
+            startRow.sizeDelta = new Vector2(520f, 67.2f);
+            var row = startRow.gameObject.AddComponent<HorizontalLayoutGroup>();
+            row.spacing = 24f;
+            row.childAlignment = TextAnchor.MiddleLeft;
+            row.childControlWidth = false;
+            row.childControlHeight = false;
+            row.childForceExpandWidth = false;
+            row.childForceExpandHeight = false;
+            var startButton = TextButton("StartButton", startRow, font, "게임 시작", 48f, screen.StartGame);
+            ((RectTransform)startButton.transform).sizeDelta = new Vector2(240f, 67.2f);
+            var difficultySelector = NewRect("DifficultySelector", startRow);
+            difficultySelector.sizeDelta = new Vector2(224f, 67.2f);
+            var selectorLayout = difficultySelector.gameObject.AddComponent<HorizontalLayoutGroup>();
+            selectorLayout.spacing = 8f;
+            selectorLayout.childAlignment = TextAnchor.MiddleLeft;
+            selectorLayout.childControlWidth = false;
+            selectorLayout.childControlHeight = false;
+            selectorLayout.childForceExpandWidth = false;
+            selectorLayout.childForceExpandHeight = false;
+            var difficultyButton = TextButton("DifficultyButton", difficultySelector, font, "보통", 48f, screen.StartSelectedDifficulty);
+            ((RectTransform)difficultyButton.transform).sizeDelta = new Vector2(168f, 67.2f);
+            var arrow = TextButton("DifficultyArrowButton", difficultySelector, font, ">", 48f, screen.ToggleDifficulty);
+            ((RectTransform)arrow.transform).sizeDelta = new Vector2(48f, 67.2f);
+            difficultySelector.gameObject.SetActive(false);
             TextButton("SettingsButton", menu, font, "설정", 48f, screen.OpenSettings);
             TextButton("CreditsButton", menu, font, "크레딧", 48f, screen.OpenCredits);
             TextButton("QuitButton", menu, font, "게임 종료", 48f, screen.QuitGame);
@@ -272,6 +297,8 @@ namespace GE.Art.Editor
 
             var so = new SerializedObject(screen);
             so.FindProperty("mainMenu").objectReferenceValue = menuGroup;
+            so.FindProperty("difficultySelector").objectReferenceValue = difficultySelector.gameObject;
+            so.FindProperty("difficultyLabel").objectReferenceValue = difficultyButton.GetComponent<TMP_Text>();
             so.FindProperty("settingsPanel").objectReferenceValue = settings.gameObject;
             so.FindProperty("creditsPanel").objectReferenceValue = credits.gameObject;
             so.FindProperty("masterVolumeSlider").objectReferenceValue = slider;

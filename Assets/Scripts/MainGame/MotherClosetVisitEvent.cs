@@ -17,7 +17,9 @@ public sealed class MotherClosetVisitEvent : MainGameEventBase
     [SerializeField] private AudioClip closetClip;
     [SerializeField] private Transform revealPoint;
     [SerializeField] private Transform[] approachBedPath;
+    [Tooltip("마지막 지점은 방문 회전 범위 밖의 ExitDoorWait입니다. 문이 완전히 열릴 때까지 여기서 멈춥니다.")]
     [SerializeField] private Transform[] approachExitPath;
+    [Tooltip("방문이 완전히 열린 뒤 InsideDoor를 거쳐 문 밖으로 이동하는 경로입니다.")]
     [SerializeField] private Transform[] exitPath;
     [SerializeField] private Transform playerLookTarget;
 
@@ -44,6 +46,16 @@ public sealed class MotherClosetVisitEvent : MainGameEventBase
         closetSource != null && closetSource.isActiveAndEnabled && closetClip != null &&
         revealPoint != null && playerLookTarget != null &&
         ValidPath(approachBedPath) && ValidPath(approachExitPath) && ValidPath(exitPath);
+
+    // 어려움의 시간만 복사합니다. 배우·소리·경로와 발각 조건은 기존 이벤트 구현을 공유합니다.
+    public override void ApplyDifficulty(MainGameDifficultyProfile profile)
+    {
+        var timing = profile.closetVisit;
+        quietSoundInterval = Mathf.Max(0f, timing.quietSoundInterval);
+        revealDelay = Mathf.Max(0f, timing.revealDelay);
+        beforeRushDelay = Mathf.Max(0f, timing.beforeRushDelay);
+        watchSeconds = Mathf.Max(0f, timing.watchSeconds);
+    }
 
     protected override IEnumerator ExecuteEvent()
     {
@@ -82,7 +94,8 @@ public sealed class MotherClosetVisitEvent : MainGameEventBase
         mother.LookAt(playerLookTarget);
         yield return new WaitForSeconds(watchSeconds);
 
-        // 엄마가 침대를 떠나는 동안 옷장 문은 닫히고, 방문 앞에 도착하면 방문을 열어 퇴장합니다.
+        // 옷장은 이동 중 닫습니다. 공용 InsideDoor는 문 회전 범위에 가까우므로 별도 ExitDoorWait에서 기다립니다.
+        // 완전 개방 전에는 출구 경로를 진행하지 않아 문짝이 커진 엄마 모델을 관통하지 않도록 합니다.
         Phase = VisitPhase.Leaving;
         closetDoors.Close();
         yield return mother.FollowPath(approachExitPath);

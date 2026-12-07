@@ -37,6 +37,16 @@ public sealed class MotherDoorRushEvent : MainGameEventBase
     // 기존 문 방문과 같은 발각 시계입니다. 뜸·돌진·퇴장·닫힘을 포함하며 게임오버 처리는 Director에 위임합니다.
     public override bool IsDetectionActive => IsRunning && Time.time >= detectionStartsAt && !door.IsClosed;
 
+    // 어려움의 시간만 복사합니다. 배우·소리·경로와 발각 조건은 기존 이벤트 구현을 공유합니다.
+    public override void ApplyDifficulty(MainGameDifficultyProfile profile)
+    {
+        var timing = profile.doorRush;
+        afterFootstepsDelay = Mathf.Max(0f, timing.afterFootstepsDelay);
+        detectionDelay = Mathf.Max(0f, timing.detectionDelay);
+        beforeRushDelay = Mathf.Max(0f, timing.beforeRushDelay);
+        watchSeconds = Mathf.Max(0f, timing.watchSeconds);
+    }
+
     protected override IEnumerator ExecuteEvent()
     {
         detectionStartsAt = float.PositiveInfinity;

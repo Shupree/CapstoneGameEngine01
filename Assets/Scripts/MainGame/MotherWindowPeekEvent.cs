@@ -36,6 +36,18 @@ public sealed class MotherWindowPeekEvent : MainGameEventBase
     // 등장 시작부터 창문이 완전히 닫힐 때까지 위험합니다. 카메라 방향·Tab 정지는 면제 조건이 아니며 Shift 숨김은 Director가 판정합니다.
     public override bool IsDetectionActive => IsRunning && detectionActive && window != null && !window.IsClosed;
 
+    // 어려움의 시간만 복사합니다. 배우·소리·경로와 발각 조건은 기존 이벤트 구현을 공유합니다.
+    public override void ApplyDifficulty(MainGameDifficultyProfile profile)
+    {
+        var timing = profile.windowPeek;
+        afterFirstKnockDelay = Mathf.Max(0f, timing.afterFirstKnockDelay);
+        afterSecondKnockDelay = Mathf.Max(0f, timing.afterSecondKnockDelay);
+        watchSeconds = Mathf.Max(0f, timing.watchSeconds);
+        peekTransitionSeconds = Mathf.Max(0.01f, timing.peekTransitionSeconds);
+        windowOpenSeconds = Mathf.Max(0.01f, timing.windowOpenSeconds);
+        windowCloseSeconds = Mathf.Max(0.01f, timing.windowCloseSeconds);
+    }
+
     protected override IEnumerator ExecuteEvent()
     {
         detectionActive = false;

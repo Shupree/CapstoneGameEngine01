@@ -1,0 +1,91 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e8545e51eb303b843973ed2aeddc059c, type: 3}
+  m_Name: HardDifficulty
+  m_EditorClassIdentifier: Assembly-CSharp::MainGameDifficultyProfile
+  intervalSeconds: {x: 15, y: 60}
+  minimumDelayReduction: 0.5
+  maximumDelayReduction: 4
+  probabilityReductionPercent: 5
+  minimumEventProbabilityPercent: 1
+  eventWeights:
+  - name: "\uBB38 \uBC29\uBB38"
+    eventTypeName: MotherDoorVisitEvent
+    weight: 35
+  - name: "\uBB38 \uB3CC\uC9C4 \uBC29\uBB38"
+    eventTypeName: MotherDoorRushEvent
+    weight: 15
+  - name: "\uCC3D\uBB38 \uB4F1\uC7A5"
+    eventTypeName: MotherWindowPeekEvent
+    weight: 15
+  - name: "\uC637\uC7A5 \uB4F1\uC7A5"
+    eventTypeName: MotherClosetVisitEvent
+    weight: 12
+  - name: "\uCEF4\uD4E8\uD130 \uB4F1\uC7A5"
+    eventTypeName: MotherComputerVisitEvent
+    weight: 13
+  - name: "\uBC1C\uC18C\uB9AC\uB9CC"
+    eventTypeName: MotherFootstepsOnlyEvent
+    weight: 4
+  - name: "\uBE48 \uC637\uC7A5"
+    eventTypeName: MotherClosetScareEvent
+    weight: 2
+  - name: "\uBE48 \uCEF4\uD4E8\uD130"
+    eventTypeName: MotherComputerScareEvent
+    weight: 2
+  - name: "\uBE48 \uCC3D\uBB38"
+    eventTypeName: MotherWindowScareEvent
+    weight: 2
+  doorVisit:
+    afterFootstepsDelay: 0.6
+    detectionDelay: 0.6
+    watchSeconds: {x: 5, y: 8}
+  doorRush:
+    afterFootstepsDelay: 0.6
+    detectionDelay: 0.5
+    beforeRushDelay: 0.5
+    watchSeconds: 2.5
+  windowPeek:
+    afterFirstKnockDelay: 0.6
+    afterSecondKnockDelay: 0.6
+    watchSeconds: 2.5
+    peekTransitionSeconds: 0.25
+    windowOpenSeconds: 0.6
+    windowCloseSeconds: 0.6
+  closetVisit:
+    quietSoundInterval: 0.3
+    revealDelay: 0.6
+    beforeRushDelay: 0.25
+    watchSeconds: 2.5
+  computerVisit:
+    noiseSeconds: 1
+    crawlSeconds: 1.5
+    standSeconds: 0.5
+    watchSeconds: 2.5
+  footstepsOnly:
+    turnaroundDelay: 0.6
+  closetScare:
+    quietSoundInterval: 0.3
+    beforeOpenDelay: 0.6
+    openHoldSeconds: 1
+    afterCloseDelay: 0.3
+  computerScare:
+    noiseSeconds: 1
+    moveOutSeconds: 0.4
+    chairHoldSeconds: 0.75
+    returnSeconds: 0.4
+  windowScare:
+    afterFirstKnockDelay: 0.6
+    afterSecondKnockDelay: 0.6
+    openHoldSeconds: 2
+    windowOpenSeconds: 0.6
+    windowCloseSeconds: 0.6

@@ -34,7 +34,8 @@
 
 ```text
 Lobby(타이틀 화면)
-→ TitleScreen.StartGame() (게임 시작 버튼, 검은 페이드)
+→ TitleScreen.StartGame() (게임 시작 버튼, 난이도 선택 펼침)
+→ 난이도 선택 표시 → TitleScreen.StartSelectedDifficulty() (보통/어려움 확정, 검은 페이드)
 → MenuManager.NextScene()
 → MainGame 로드
 → MiniGameManager.Start()
@@ -76,12 +77,13 @@ Lobby(타이틀 화면)
 | `Assets/Scripts/Utilities/SingletonMono.cs` | 싱글턴 생성·중복 방지·수명 관리. 상속 클래스의 `Awake`와 `OnDestroy`에서 기존 기본 처리를 보존한다. |
 | `Assets/Scripts/Commons/ComEnum.cs` | `ESceneType`, 확장 가능한 패배 원인 `EGameOverReason`. |
 | `Assets/Scripts/MainGame/MainGameEventDirector.cs` | 이벤트 완료 뒤 대기, 기본 가중치와 발생 이력으로 선택. 실제 시작 성공마다 다음 확률을 기본 4%p 줄이고 1% 하한·합계 100%를 보장한다. 동시 실행 방지와 숨김 상태 기반 공통 발각 판정을 담당한다. |
-| `Assets/Scripts/MainGame/MainGameEventBase.cs` | 개별 이벤트의 실행·완료·취소·발각 구간 계약. 새로운 이벤트는 이 타입을 상속해 Director 목록에 등록한다. |
+| `Assets/Scripts/MainGame/MainGameEventBase.cs` | 개별 이벤트의 실행·완료·취소·발각 구간 계약. 새로운 이벤트는 이 타입을 상속해 Director 목록에 등록한다. `ApplyDifficulty`는 필요한 시간만 초기화할 때 사용한다. |
+| `Assets/Scripts/MainGame/MainGameDifficulty.cs`, `MainGameDifficultyProfile.cs` | 로비 확정 난이도와 어려움 전용 설정. 보통은 기존 씬 값을 보존하고 어려움은 `Assets/Settings/MainGame/HardDifficulty.asset`을 Director의 Awake에서 최초 예약 전에 적용한다. Retry는 난이도를 유지한다. 어려움 설정을 보통 씬에 덮어 저장하지 않는다. 미니게임·목숨·클리어 목표는 공통이다. |
 | `Assets/Scripts/MainGame/MotherDoorVisitEvent.cs` | 발걸음 → 문 열기 → 침대 관찰 → 퇴장 → 문 닫기의 순서와 발각 시간. |
 | `Assets/Scripts/MainGame/MotherDoorRushEvent.cs` | 같은 문 방문 경고 → 완전 개방 뒤 뜸 → 빠른 왕복·짧은 관찰. 별도 가중치 항목이며 공용 배우·문·경로를 사용한다. |
 | `Assets/Scripts/MainGame/MotherWindowPeekEvent.cs` | 노크 두 번 → 무음 개방 → 수평 상체·얼굴을 방 안으로 들이밀기(생성 클립 `Peek` 자세) → 퇴장 → 무음 닫힘. 표시 시작부터 완전 닫힘까지 발각 구간이다. |
 | `Assets/Scripts/MainGame/MotherWindowScareEvent.cs` | 같은 노크 두 번과 간격 → 무음 개방 → 완전 개방 뒤 1초 유지 → 무음 닫힘. 엄마 참조 없이 항상 무발각이며 간격·유지·개폐 시간을 Inspector에서 조절한다. |
-| `Assets/Scripts/MainGame/MotherClosetVisitEvent.cs`, `ClosetDoors.cs` | 옷장 소리 세 번 → 두 문짝 개방·등장 → 침대 앞 돌진·관찰 → 방문으로 퇴장. `ClosetDoors`는 문짝 한 쌍의 개폐만 담당한다. |
+| `Assets/Scripts/MainGame/MotherClosetVisitEvent.cs`, `ClosetDoors.cs` | 옷장 소리 세 번 → 두 문짝 개방·등장 → 침대 앞 돌진·관찰 → 방문으로 퇴장. 컴퓨터 등장과 함께 `DoorVisitWaypoints/ExitDoorWait`에서 문이 완전히 열릴 때까지 대기한 뒤 `InsideDoor`로 합류한다. `InsideDoor`를 개방 전 대기 위치로 되돌리면 문짝과 몸이 겹칠 수 있다. `ClosetDoors`는 문짝 한 쌍의 개폐만 담당한다. |
 | `Assets/Scripts/MainGame/MotherClosetScareEvent.cs` | 75% 음량 소리 두 번 → 원래 음량 소리와 빈 옷장 개방 → 완전 개방 뒤 1초 유지 → 완전 폐쇄 뒤 0.5초 → 마지막 소리. 엄마 참조 없이 항상 무발각이며, 네 대기 시간은 Inspector에서 설정한다. |
 | `Assets/Scripts/MainGame/MotherComputerVisitEvent.cs`, `ComputerCrawlPose.cs` | 모니터 잡음·회색 화면 경고 → 작은 크기에서 커지며 모니터에서 기어 나옴 → 침대 관찰 → 방문 퇴장. `ComputerCrawlPose`는 이 이벤트 동안만 공용 Humanoid 관절을 덮어쓰고 종료 시 복원한다. 덮어쓸 기준은 Animator가 그 프레임에 새로 쓴 자세라, `Standing`에서 가중치가 줄면 생성 클립 `GetUp`이 드러난다. |
 | `Assets/Scripts/MainGame/MotherComputerScareEvent.cs` | 같은 모니터 경고·잡음 → 화면 복원과 동시에 의자 이동 → 도착 후 0.5초 유지 → 복귀. 항상 무발각이며 목표는 `ComputerScareWaypoints/ChairMovedPosition`, 네 시간은 Inspector에서 조절한다. 취소 시 모니터·소리·의자 위치를 복원한다. |

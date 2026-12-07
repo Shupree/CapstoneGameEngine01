@@ -17,7 +17,9 @@ public sealed class MotherComputerVisitEvent : MainGameEventBase
     [SerializeField] private Transform deskEdge;
     [SerializeField] private Transform standInFrontOfDesk;
     [SerializeField] private Transform[] approachBedPath;
+    [Tooltip("마지막 지점은 방문 회전 범위 밖의 ExitDoorWait입니다. 문이 완전히 열릴 때까지 여기서 멈춥니다.")]
     [SerializeField] private Transform[] approachExitPath;
+    [Tooltip("방문이 완전히 열린 뒤 InsideDoor를 거쳐 문 밖으로 이동하는 경로입니다.")]
     [SerializeField] private Transform[] exitPath;
     [SerializeField] private Transform playerLookTarget;
 
@@ -48,6 +50,16 @@ public sealed class MotherComputerVisitEvent : MainGameEventBase
         computerSource != null && computerSource.isActiveAndEnabled && computerClip != null &&
         monitorOpening != null && deskEdge != null && standInFrontOfDesk != null && playerLookTarget != null &&
         ValidPath(approachBedPath) && ValidPath(approachExitPath) && ValidPath(exitPath);
+
+    // 어려움의 시간만 복사합니다. 배우·소리·경로와 발각 조건은 기존 이벤트 구현을 공유합니다.
+    public override void ApplyDifficulty(MainGameDifficultyProfile profile)
+    {
+        var timing = profile.computerVisit;
+        noiseSeconds = Mathf.Max(0f, timing.noiseSeconds);
+        crawlSeconds = Mathf.Max(0.01f, timing.crawlSeconds);
+        standSeconds = Mathf.Max(0.01f, timing.standSeconds);
+        watchSeconds = Mathf.Max(0f, timing.watchSeconds);
+    }
 
     protected override IEnumerator ExecuteEvent()
     {
@@ -86,7 +98,8 @@ public sealed class MotherComputerVisitEvent : MainGameEventBase
         mother.LookAt(playerLookTarget);
         yield return new WaitForSeconds(watchSeconds);
 
-        // 기존 방문의 공용 퇴장 지점을 사용하고 문이 완전히 닫힐 때까지 발각을 유지합니다.
+        // 공용 InsideDoor보다 방 안쪽의 ExitDoorWait에서 문을 엽니다. 완전 개방 뒤에만 기존 출구로 합류합니다.
+        // 문을 기다리는 동안에도 발각은 유지하고, 퇴장 후 문이 완전히 닫혀야 해제합니다.
         Phase = VisitPhase.Leaving;
         yield return mother.FollowPath(approachExitPath);
         Phase = VisitPhase.OpeningExit;

@@ -42,6 +42,16 @@ public sealed class MotherComputerScareEvent : MainGameEventBase
     // Director와 심장 소리가 공유하는 위험 구간은 연출 내내 꺼 둡니다. 게임기를 열어 두어도 안전합니다.
     public override bool IsDetectionActive => false;
 
+    // 어려움의 시간만 복사합니다. 배우·소리·경로와 발각 조건은 기존 이벤트 구현을 공유합니다.
+    public override void ApplyDifficulty(MainGameDifficultyProfile profile)
+    {
+        var timing = profile.computerScare;
+        noiseSeconds = Mathf.Max(0f, timing.noiseSeconds);
+        moveOutSeconds = Mathf.Max(0f, timing.moveOutSeconds);
+        chairHoldSeconds = Mathf.Max(0f, timing.chairHoldSeconds);
+        returnSeconds = Mathf.Max(0f, timing.returnSeconds);
+    }
+
     protected override IEnumerator ExecuteEvent()
     {
         // 매 실행 직전 위치를 저장해 디자이너가 옮긴 의자 배치를 다음 실행과 취소에서도 보존합니다.

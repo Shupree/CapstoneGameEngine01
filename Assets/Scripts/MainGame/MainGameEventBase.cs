@@ -10,6 +10,9 @@ public abstract class MainGameEventBase : MonoBehaviour
     public abstract bool CanRun { get; }
     public abstract bool IsDetectionActive { get; }
 
+    // Director의 최초 예약 전에 호출합니다. 새 종류는 필요한 시간만 덮어쓰며, 기본 구현은 씬 설정을 보존합니다.
+    public virtual void ApplyDifficulty(MainGameDifficultyProfile profile) { }
+
     // Inspector에 등록된 유효한 이벤트만 Director가 시작합니다. 같은 이벤트의 중복 실행은 막습니다.
     public bool TryBegin()
     {

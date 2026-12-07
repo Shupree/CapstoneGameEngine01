@@ -19,6 +19,13 @@ public sealed class MotherFootstepsOnlyEvent : MainGameEventBase
     public override bool CanRun => footstepsSource != null && footstepsSource.isActiveAndEnabled && footstepsClip != null;
     public override bool IsDetectionActive => false;
 
+    // 어려움의 시간만 복사합니다. 배우·소리·경로와 발각 조건은 기존 이벤트 구현을 공유합니다.
+    public override void ApplyDifficulty(MainGameDifficultyProfile profile)
+    {
+        var timing = profile.footstepsOnly;
+        turnaroundDelay = Mathf.Max(0f, timing.turnaroundDelay);
+    }
+
     protected override IEnumerator ExecuteEvent()
     {
         // Inspector에서 정한 원래 크기를 기준으로 줄입니다. 접근 소리와 다음 이벤트에 감쇠된 음량을 넘기지 않습니다.

@@ -31,6 +31,32 @@ MainGame 하이어라키의 `DayTransitionCanvas`에는 검은 `BlackBackground`
 
 `DayTransitionCanvas → Main Game Day Transition`에서 `Hold Seconds`(기본 1초)와 `Fade Seconds`(1.5초)를 조절한다. `MiniGame00`을 검은 화면 뒤에서 준비한 뒤 유지 시간을 세고 페이드아웃한다. 유지·페이드 중에는 시작 R, 시작 버튼, 개발자 도구와 엄마 이벤트를 대기시키며, 완료 후 준비 화면의 원래 키보드 입력을 복원한다. `MiniGameManager.IsTransitioning`은 씬 로드와 이 연출·입력 복원까지 포함하므로 초기화 대기는 이 속성을 사용한다. 전역 Time.timeScale은 변경하지 않는다.
 
+## 로비 난이도 선택
+
+로비의 `게임 시작`은 옆의 난이도 선택을 펼치며, 화살표로 `보통 ↔ 어려움`을 전환한다. 난이도 문구 자체를 클릭하면 기존 검은 페이드와 1일차 화면을 거쳐 시작한다. `TitleCanvas/MainMenu/StartRow/DifficultySelector`에 버튼과 화살표를 미리 저장하며 추가 Image는 없다. 설정·크레딧을 열거나 Esc를 누르면 선택 UI를 접는다. `TitleScreenBuilder`로 로비를 다시 생성해도 이 구조와 버튼 연결이 유지된다.
+
+- **보통**: MainGame 씬의 기존 Director·각 이벤트 설정을 그대로 사용한다. 현재 저장된 주기는 30~120초, 2개 클리어당 감소량은 1초·2초다. 코드의 새 컴포넌트 기본 감소량(0.5초·1초)과 구분한다.
+- **어려움**: Project 창의 `Assets/Settings/MainGame/HardDifficulty.asset`을 선택해 Inspector에서 조절한다. `MainGameEvents/Main Game Event Director/Hard Difficulty Profile`에도 같은 에셋이 연결되어 있다. 주기·클리어당 단축·반복 확률 감소와 아홉 이벤트의 경고·대기·관찰·연출 시간을 한곳에서 설정한다. 변경값은 다음 MainGame 진입 또는 전체 Retry에 반영된다.
+- `MainGameDifficultySession`은 이번 실행의 선택만 보관한다. Retry는 난이도를 유지하고 새 앱 실행은 보통으로 초기화한다. 로비는 매번 보통 선택부터 표시한다. 미니게임 종류·규칙·R 시작·목숨 3개·목표 18회는 난이도와 무관하다.
+
+어려움의 초기 대기는 15~60초이며 2개 클리어마다 0.75초·1.5초씩 줄어든다. 소리 자체의 길이는 유지하고 소리 종료 뒤 대응 시간을 줄인다. 문 방문 발각 유예는 0.6초, 돌진 방문은 0.5초다. 일반 문 방문 관찰은 5~8초, 나머지 엄마 등장 관찰은 2.5초다.
+
+| 이벤트 | 보통 초기 가중치 | 어려움 초기 가중치 |
+| --- | ---: | ---: |
+| 문 방문 | 38 | 35 |
+| 문 돌진 방문 | 7 | 15 |
+| 창문 등장 | 10 | 15 |
+| 옷장 등장 | 10 | 12 |
+| 컴퓨터 등장 | 10 | 13 |
+| 발소리만 | 8 | 4 |
+| 빈 옷장 | 7 | 2 |
+| 빈 창문 | 5 | 2 |
+| 빈 컴퓨터 | 5 | 2 |
+
+두 목록의 합은 각각 100이다. 최초 추첨 기준 실제 엄마 등장은 보통 75%, 어려움 90%다. 이후에는 기존의 발생 시 4%p 감소·최소 1% 규칙을 적용하므로 합계 비중은 변할 수 있다. 안전한 네 이벤트는 어려움에서도 엄마 등장이나 발각을 추가하지 않는다.
+
+Director의 `Awake`는 첫 예약 전에 어려움 프로필을 실행 인스턴스에만 복사한다. 원본 씬·프로필 에셋을 런타임에 저장하지 않는다. 새 이벤트는 기존처럼 Director 목록에 등록하고, 어려움 프로필의 가중치 목록에 클래스명과 가중치를 추가한다. 시간 조정이 필요하면 프로필에 해당 설정 그룹을 추가하고 이벤트의 `ApplyDifficulty`를 구현한다. 미등록 종류는 씬 가중치와 시간을 보존하므로 기존 확장 경로가 끊기지 않는다.
+
 ## 다음 이벤트 대기 시간
 
 MainGame 씬의 `MainGameEvents` 오브젝트에서 `Main Game Event Director → Next Event Delay (Seconds) → Interval Seconds`로 기본 범위를 설정한다. X는 최소, Y는 최대 시간(초)이며 저장된 기본값은 30~120초다.
@@ -115,6 +141,8 @@ Inspector의 `돌진 전 대기 시간 (초)`와 `관찰 시간 (초)`는 각각
 문틈으로 엄마가 보이면 `Before Rush Delay`(0.5초)를 세기 시작한다. 이 시간이 지나고 문짝이 열린 뒤 엄마가 침대 앞으로 달려가 `Watch Seconds` 동안 멈춘다(MainGame 2초, 스크립트 기본 1초). 달리기는 돌진 방문과 같이 `Rush Move Speed` 8.25, `Rush Playback Speed` 3배다. 엄마가 침대 앞을 떠날 때 옷장 문짝이 닫히기 시작한다. 엄마는 방문 앞에서 방문을 열고 나간다. 발각은 옷장 문틈으로 엄마가 보일 때부터 방문을 완전히 닫을 때까지다.
 
 `Map/Wardrobe`의 `ClosetDoors`에서 문짝의 열림 각도와 개폐 시간을 조절한다. `MainGameEvents/ClosetVisitWaypoints`의 `InsideCloset`은 등장 지점이고 `ClosetThreshold`는 옷장에서 방으로 나오는 지점이다. 개발자 도구의 `옷장 등장 즉시 실행`으로 재현할 수 있다.
+
+옷장·컴퓨터 등장은 `DoorVisitWaypoints/ExitDoorWait`에서 방문이 완전히 열릴 때까지 기다린 뒤, `InsideDoor → Doorway → OutsideDoor`로 퇴장한다. `ExitDoorWait`는 기존 `InsideDoor`보다 방 안쪽으로 0.8m 떨어져 있어 1.5배 엄마 모델이 문 회전 범위에 걸리지 않는다. 대기 위치를 조정하려면 이 빈 오브젝트의 Transform을 옮긴다. 일반 문 방문·돌진의 기존 `InsideDoor`와 침대 앞 정지 위치는 변경하지 않는다.
 
 ## 빈 옷장 공포 연출
 

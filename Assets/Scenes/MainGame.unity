@@ -273,8 +273,9 @@ MonoBehaviour:
   - {fileID: 110058840}
   approachExitPath:
   - {fileID: 705971553}
-  - {fileID: 509343332}
+  - {fileID: 1225633286}
   exitPath:
+  - {fileID: 509343332}
   - {fileID: 1437339395}
   - {fileID: 691377414}
   playerLookTarget: {fileID: 369866493}
@@ -2008,7 +2009,7 @@ Transform:
   m_GameObject: {fileID: 228015516}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalPosition: {x: -0.25, y: 0, z: -0.356}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
@@ -2018,6 +2019,7 @@ Transform:
   - {fileID: 705971553}
   - {fileID: 110058840}
   - {fileID: 369866493}
+  - {fileID: 1225633286}
   m_Father: {fileID: 1192064859}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &233860370
@@ -2886,7 +2888,7 @@ Transform:
   m_GameObject: {fileID: 427746364}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalPosition: {x: -0.036, y: 0, z: -0.341}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
@@ -5154,7 +5156,7 @@ Transform:
   m_GameObject: {fileID: 738558636}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalPosition: {x: 0, y: 0, z: -0.19}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
@@ -5696,7 +5698,7 @@ Transform:
   m_GameObject: {fileID: 915629439}
   serializedVersion: 2
   m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalPosition: {x: -0.213, y: 0, z: -0.329}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
@@ -6640,8 +6642,9 @@ MonoBehaviour:
   - {fileID: 110058840}
   approachExitPath:
   - {fileID: 705971553}
-  - {fileID: 509343332}
+  - {fileID: 1225633286}
   exitPath:
+  - {fileID: 509343332}
   - {fileID: 1437339395}
   - {fileID: 691377414}
   playerLookTarget: {fileID: 369866493}
@@ -8140,6 +8143,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::MainGameEventDirector
   miniGameManager: {fileID: 1381342806}
+  hardDifficultyProfile: {fileID: 11400000, guid: 62b26e4e53d93b74c94ef383c6e67cc6, type: 2}
   events: []
   eventEntries:
   - eventBehaviour: {fileID: 1621878956}
@@ -8178,11 +8182,11 @@ MonoBehaviour:
     weight: 5
     currentProbabilityPercent: 0
     occurrenceCount: 0
-  probabilityReductionPercent: 4
+  probabilityReductionPercent: 5
   minimumEventProbabilityPercent: 1
   intervalSeconds: {x: 30, y: 120}
   minimumDelayReduction: 1
-  maximumDelayReduction: 2
+  maximumDelayReduction: 4
   state: 0
   secondsUntilNextEvent: 0
 --- !u!4 &1192064859
@@ -8817,6 +8821,37 @@ MonoBehaviour:
           m_StringArgument: MiniGame18
           m_BoolArgument: 0
         m_CallState: 2
+--- !u!1 &1225633285
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1225633286}
+  m_Layer: 0
+  m_Name: ExitDoorWait
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &1225633286
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1225633285}
+  serializedVersion: 2
+  m_LocalRotation: {x: -0, y: 1, z: -0, w: -0.00000004371139}
+  m_LocalPosition: {x: 2.4, y: 0.1, z: 1.7}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 228015517}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1001 &1243393988
 PrefabInstance:
   m_ObjectHideFlags: 0

@@ -34,6 +34,16 @@ public sealed class MotherClosetScareEvent : MainGameEventBase
     // Director와 심장 소리가 같은 공통 판정을 읽으므로 게임기를 열어 두어도 이 이벤트는 항상 안전합니다.
     public override bool IsDetectionActive => false;
 
+    // 어려움의 시간만 복사합니다. 배우·소리·경로와 발각 조건은 기존 이벤트 구현을 공유합니다.
+    public override void ApplyDifficulty(MainGameDifficultyProfile profile)
+    {
+        var timing = profile.closetScare;
+        quietSoundInterval = Mathf.Max(0f, timing.quietSoundInterval);
+        beforeOpenDelay = Mathf.Max(0f, timing.beforeOpenDelay);
+        openHoldSeconds = Mathf.Max(0f, timing.openHoldSeconds);
+        afterCloseDelay = Mathf.Max(0f, timing.afterCloseDelay);
+    }
+
     protected override IEnumerator ExecuteEvent()
     {
         originalVolume = closetSource.volume;
