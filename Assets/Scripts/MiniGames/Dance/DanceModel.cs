@@ -10,7 +10,8 @@ namespace GE.MiniGames.Dance
     public sealed class DanceModel
     {
         public const int Goal = 10;
-        public const double SecondsPerKey = 1.2, RoundDelay = .4;
+        // 입력 제한만 기존의 60%로 줄입니다. 라운드 사이 0.4초 전환 여유는 그대로 유지합니다.
+        public const double SecondsPerKey = .72, RoundDelay = .4;
         private readonly Random random;
         private double transitionLeft;
         public IReadOnlyList<DanceDirection> Sequence { get; private set; }

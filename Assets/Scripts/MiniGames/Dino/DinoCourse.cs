@@ -19,7 +19,7 @@ namespace GE.MiniGames.Dino
         {
             var random = rules.randomSeed < 0 ? new System.Random() : new System.Random(rules.randomSeed);
             var result = new List<DinoObstacle>();
-            // 후반 가속으로 착지 전에 다음 점프가 강제되지 않도록 최소 간격만 최고 속도 기준으로 확보합니다.
+            // 마지막 장애물 뒤 착지 여유는 현재 최고 속도로 확보합니다. 간격의 100% 기준은 별도로 유지합니다.
             var fastest = rules.ValidatedCopy();
             fastest.speed = rules.MaximumSpeed;
             var current = Pick(random, rules, DinoObstacleKind.Cactus);
@@ -30,12 +30,23 @@ namespace GE.MiniGames.Dino
                 result.Add(current);
                 var next = Pick(random, rules, (DinoObstacleKind)random.Next(5));
                 float interval = SampleInterval(random, rules);
-                // 무작위 간격은 기존 기준을 유지하고, 가속 후에도 필요한 점프·착지 여유보다 좁아지지 않게 합니다.
-                next.CourseX = current.CourseX + Mathf.Max(rules.speed * interval, fastest.speed * MinimumInterval(fastest, current, next));
+                // 최소 간격 보정을 마지막에 적용하면 짧은 구간이 모두 같은 길이가 됩니다.
+                // 기존 실제 간격을 100%로 계산한 뒤 60~110%를 독립 추첨해 최종 배치에 반영합니다.
+                next.CourseX = current.CourseX + ReferenceSpacing(rules, current, next, interval) * SampleSpacingScale(random);
                 current = next;
             }
             return result;
         }
+
+        // 이번 조정 전의 2.2배 최고 속도로 보정되던 간격이 기준입니다.
+        // 회피 검증 후 속도를 낮추더라도 기준 간격까지 같이 줄어들어 이중 압축되지 않게 분리합니다.
+        public static float ReferenceSpacing(DinoRules rules, DinoObstacle previous, DinoObstacle next, float interval)
+        {
+            var reference = rules.ValidatedCopy(); reference.speed = rules.speed * 2.2f;
+            return Mathf.Max(rules.speed * interval, reference.speed * MinimumInterval(reference, previous, next));
+        }
+
+        public static float SampleSpacingScale(System.Random random) => Mathf.Lerp(.6f, 1.1f, (float)random.NextDouble());
 
         private static DinoObstacle Pick(System.Random random, DinoRules rules, DinoObstacleKind kind) =>
             new DinoObstacle { Kind = kind, Variant = random.Next(kind == DinoObstacleKind.Cactus ? rules.cactusSizes.Length

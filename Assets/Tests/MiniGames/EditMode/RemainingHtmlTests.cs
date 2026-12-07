@@ -63,17 +63,53 @@ namespace GE.MiniGames.Tests
         [Test]
         public void Gust_BothWallsFailImmediately_AndNoInputLoses()
         {
-            var right = new GustModel(1); for(int i=0;i<7;i++) right.Push(); Assert.That(right.Result,Is.EqualTo(GustStep.WallHit));
+            var right = new GustModel(1); right.Step(3,1); Assert.That(right.Result,Is.EqualTo(GustStep.WallHit));
             var left = new GustModel(1); left.Step(3); Assert.That(left.Result,Is.EqualTo(GustStep.WallHit));
-            double x=left.PlayerX; left.Push(); left.Step(1); Assert.That(left.PlayerX,Is.EqualTo(x));
+            double x=left.PlayerX; left.Step(1,1); Assert.That(left.PlayerX,Is.EqualTo(x));
         }
         [Test]
-        public void Gust_ControlledPushesSurviveTenSecondsWithReversal()
+        public void Gust_ControlledMovementSurvivesEighteenSeconds()
         {
             var model=new GustModel(8);
-            for(int i=0;i<1200;i++) { if(model.PlayerX<200 && !model.Warning && model.WindDirection<0) model.Push(); model.Step(1d/120); }
+            // 실제 바람 방향을 보고 A/D를 바꾸는 조작으로 전체 18초를 생존합니다.
+            for(int i=0;i<2160;i++) model.Step(1d/120, model.PlayerX<200?1:-1);
             Assert.That(model.Result,Is.EqualTo(GustStep.Success)); Assert.That(model.TimeLeft,Is.Zero);
             Assert.That(new GustModel(8).PlayerX,Is.EqualTo(200));
+        }
+        // STOP 진입마다 약 33%는 반전하지 않아야 하며, 고정 시드는 같은 선택을 재현해야 합니다.
+        [Test]
+        public void Gust_StopCanKeepWind_WithOneThirdProbability()
+        {
+            int unchanged=0;
+            for(int seed=0;seed<1200;seed++)
+            {
+                var a=new GustModel(seed);var b=new GustModel(seed);
+                Field(a,"phaseTimer",1d/120);Field(b,"phaseTimer",1d/120);
+                Set(a,"Warning",true);Set(b,"Warning",true);
+                a.Step(1d/120);b.Step(1d/120);
+                Assert.That(a.StopActive,Is.True);Assert.That(a.Warning,Is.False);
+                Assert.That(a.WindDirection,Is.EqualTo(b.WindDirection));
+                if(a.WindDirection<0)unchanged++;
+                double x=a.PlayerX;a.Step(.1,1);Assert.That(a.PlayerX,Is.GreaterThan(x));
+            }
+            Assert.That(unchanged/1200d,Is.InRange(.30,.36));
+        }
+        // 입력 속도는 그대로이며 모든 바람에 80%가 적용되고 실제 역풍만 1.04초로 늘어납니다.
+        [Test]
+        public void Gust_WindIsTwentyPercentWeaker_AndReverseLastsOnePointZeroFour()
+        {
+            var normal=new GustModel(0);Assert.That(normal.WindForce,Is.EqualTo(-132));normal.Step(.1);
+            Assert.That(normal.WindForce,Is.EqualTo(-(165+.1*5.5+Math.Sin(.5)*20)*.8).Within(1e-8));
+            var warning=new GustModel(0);Set(warning,"Warning",true);Field(warning,"phaseTimer",10d);warning.Step(.1);
+            Assert.That(warning.WindForce,Is.EqualTo(-44));
+            var reverse=new GustModel(0);Set(reverse,"Warning",true);Field(reverse,"phaseTimer",0d);reverse.Step(1d/120);
+            Assert.That(reverse.WindDirection,Is.EqualTo(1));Assert.That(reverse.WindForce,Is.EqualTo(44));
+            reverse.Step(124d/120);Assert.That(reverse.StopActive,Is.True);
+            reverse.Step(1d/120);Assert.That(reverse.StopActive,Is.False);
+            var unchanged=new GustModel(1);Set(unchanged,"Warning",true);Field(unchanged,"phaseTimer",0d);unchanged.Step(1d/120);
+            Assert.That(unchanged.WindDirection,Is.EqualTo(-1));
+            unchanged.Step(77d/120);Assert.That(unchanged.StopActive,Is.True);
+            unchanged.Step(1d/120);Assert.That(unchanged.StopActive,Is.False);
         }
         private static List<FallingItem> Items(TomatoModel model) => Get<List<FallingItem>>(model,"items");
         // 생성 순서에서 토마토 최대 3연속·돌 최대 4연속 제한과 강제 전환을 검사합니다.

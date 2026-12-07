@@ -3338,7 +3338,7 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 1, y: 1}
   m_AnchorMax: {x: 1, y: 1}
-  m_AnchoredPosition: {x: -158, y: -21.999998}
+  m_AnchoredPosition: {x: -158, y: -22}
   m_SizeDelta: {x: 24, y: 48}
   m_Pivot: {x: 1, y: 1}
 --- !u!1 &1421934303
@@ -3614,7 +3614,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Texture: {fileID: 2800000, guid: 60860d3c79ecdc241918b980d0e64077, type: 3}
+  m_Texture: {fileID: 2800000, guid: 0c8534cd7b9148c4a9fd68ebb7fcad6e, type: 3}
   m_UVRect:
     serializedVersion: 2
     x: 0
@@ -3645,7 +3645,7 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 1, y: 1}
   m_AnchorMax: {x: 1, y: 1}
-  m_AnchoredPosition: {x: -50, y: -21.999998}
+  m_AnchoredPosition: {x: -50, y: -22}
   m_SizeDelta: {x: 48, y: 48}
   m_Pivot: {x: 1, y: 1}
 --- !u!1 &1573846057
@@ -3687,7 +3687,7 @@ MonoBehaviour:
     m_PersistentCalls:
       m_Calls: []
   m_text: "\uC911\uC2EC\uC7A1\uAE30\n\uBAA9\uD45C: \uBB3C\uAC74\uC744 \uB5A8\uC5B4\uB728\uB9AC\uC9C0
-    \uC54A\uACE0 10\uCD08 \uBC84\uD2F0\uAE30\n\uC870\uC791: A/D \uADE0\uD615 \uC870\uC808
+    \uC54A\uACE0 18\uCD08 \uBC84\uD2F0\uAE30\n\uC870\uC791: A/D \uADE0\uD615 \uC870\uC808
     \xB7 R \uC2DC\uC791"
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: 69666f9ff15e30b42bd607938e3cdc96, type: 2}
@@ -3934,7 +3934,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: "A/D \uADE0\uD615 \uC870\uC808 \xB7 \uBB3C\uAC74 \uC720\uC9C0 \xB7 10\uCD08
+  m_text: "A/D \uADE0\uD615 \uC870\uC808 \xB7 \uBB3C\uAC74 \uC720\uC9C0 \xB7 18\uCD08
     \uBC84\uD2F0\uAE30"
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: 6c368e90ed3d69c4e948e9a37b3d5b79, type: 2}
@@ -4352,7 +4352,7 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 1, y: 1}
   m_AnchorMax: {x: 1, y: 1}
-  m_AnchoredPosition: {x: -188, y: -21.999998}
+  m_AnchoredPosition: {x: -188, y: -22}
   m_SizeDelta: {x: 48, y: 48}
   m_Pivot: {x: 1, y: 1}
 --- !u!1 &1902622247
@@ -5166,7 +5166,7 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 1, y: 1}
   m_AnchorMax: {x: 1, y: 1}
-  m_AnchoredPosition: {x: -104, y: -21.999998}
+  m_AnchoredPosition: {x: -104, y: -22}
   m_SizeDelta: {x: 48, y: 48}
   m_Pivot: {x: 1, y: 1}
 --- !u!1 &2047359540

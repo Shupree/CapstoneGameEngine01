@@ -18,9 +18,10 @@ namespace GE.MiniGames.Dino
         [Min(1)] public float goalDistance = 18000;
         // 목표 지점 18000을 그대로 사용합니다. 진행도·가속·코스 종료가 같은 거리를 참조합니다.
         public float GoalDistance => goalDistance;
-        // 진행률에 따라 출발 속도보다 최대 60% 빨라집니다. 코스 최소 간격도 이 최고 속도를 사용합니다.
-        public float MaximumSpeed => speed * 1.6f;
-        public float SpeedAtDistance(float distance) => Mathf.Lerp(speed, MaximumSpeed, Mathf.Clamp01(distance / GoalDistance));
+        // 기본 속도 299 기준 후반 최고 속도를 약 580으로 조정합니다.
+        // 12000까지 점진 가속하고 이후 목표 18000까지 1.94배를 유지합니다.
+        public float MaximumSpeed => speed * 1.94f;
+        public float SpeedAtDistance(float distance) => Mathf.Lerp(speed, MaximumSpeed, Mathf.Clamp01(distance / 12000f));
         [Min(0)] public float firstArrivalSeconds = 2.5f;
         public Vector2[] cactusSizes = { new Vector2(26, 40), new Vector2(32, 48), new Vector2(38, 56) };
         public Vector2[] rockSizes = { new Vector2(50, 28), new Vector2(62, 32) };

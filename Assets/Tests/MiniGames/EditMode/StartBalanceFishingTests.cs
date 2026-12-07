@@ -30,9 +30,9 @@ namespace GE.MiniGames.Tests
         [Test]
         public void Rope_FirstWaveAppearsAfterOpeningGrace()
         {
-            var model=new RopeModel(23);model.Step(.14,0);
+            var model=new RopeModel(23);model.Step(.59,0);
             Assert.That(model.FallingBlocks.Count,Is.Zero);model.Step(.02,0);
-            Assert.That(model.FallingBlocks.Count,Is.InRange(1,2));
+            Assert.That(model.FallingBlocks.Count,Is.EqualTo(1));
         }
         [Test]
         public void Fishing_GravityAcceleratesAndSpaceReversesAtBounds()

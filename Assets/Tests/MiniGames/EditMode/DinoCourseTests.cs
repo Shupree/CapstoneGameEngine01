@@ -11,12 +11,15 @@ namespace GE.MiniGames.Tests
     {
         // 진행률에 따른 가속과 재시도 기준 속도를 확인합니다.
         [Test]
-        public void Speed_RisesToSixtyPercentAboveStart()
+        public void Speed_Reaches419At12000AndHoldsUntil18000()
         {
             var rules=new DinoRules();
+            // 좁아진 간격에 맞춰 마지막 6000에서는 더 가속하지 않아야 합니다.
+            Assert.That(rules.SpeedAtDistance(12000),Is.EqualTo(rules.speed*1.4f).Within(.001));
+            Assert.That(rules.SpeedAtDistance(15000),Is.EqualTo(rules.speed*1.4f).Within(.001));
             Assert.That(rules.SpeedAtDistance(0),Is.EqualTo(rules.speed));
             Assert.That(rules.SpeedAtDistance(rules.GoalDistance/2),Is.EqualTo(rules.speed*1.3f).Within(.001));
-            Assert.That(rules.SpeedAtDistance(rules.GoalDistance),Is.EqualTo(rules.speed*1.6f).Within(.001));
+            Assert.That(rules.SpeedAtDistance(rules.GoalDistance),Is.EqualTo(418.6f).Within(.001));
         }
         [Test]
         public void Defaults_MatchReferenceJumpAndDuration()
@@ -27,6 +30,22 @@ namespace GE.MiniGames.Tests
             // 추가 배수 없이 정확히 18000에서 종료해야 합니다.
             Assert.That(rules.GoalDistance, Is.EqualTo(18000));
             Assert.That(rules.GroundY, Is.EqualTo(64));
+        }
+
+        // 짧은 간격을 최소값으로 다시 덮지 않고 요청한 범위 전체를 균등하게 사용하는지 검사합니다.
+        [Test]
+        public void SpacingScales_CoverSixtyToOneHundredTenPercent()
+        {
+            var random=new System.Random(918);float min=2,max=0,sum=0;int shortGaps=0,longGaps=0;
+            for(int i=0;i<10000;i++)
+            {
+                float scale=DinoCourse.SampleSpacingScale(random);
+                Assert.That(scale,Is.InRange(.6f,1.1f));min=Mathf.Min(min,scale);max=Mathf.Max(max,scale);sum+=scale;
+                if(scale<.7f)shortGaps++;if(scale>1f)longGaps++;
+            }
+            Assert.That(min,Is.LessThan(.601f));Assert.That(max,Is.GreaterThan(1.099f));
+            Assert.That(sum/10000,Is.EqualTo(.85f).Within(.01f));
+            Assert.That(shortGaps,Is.InRange(1800,2200));Assert.That(longGaps,Is.InRange(1800,2200));
         }
 
         [Test]
@@ -65,8 +84,11 @@ namespace GE.MiniGames.Tests
                     var obstacle = course[i]; kinds[(int)obstacle.Kind]++;
                     if (obstacle.Kind == DinoObstacleKind.Cactus) cactus[obstacle.Variant]++;
                     if (obstacle.Kind == DinoObstacleKind.Rock) rocks[obstacle.Variant]++;
-                    float interval = (obstacle.CourseX - course[i-1].CourseX) / rules.speed;
-                    Assert.That(interval, Is.InRange(.84999f, 2.40001f));
+                    // 기존 간격의 60~110% 안에서 배치하며 현재 최고 속도로 다시 보정해 균일화하지 않습니다.
+                    float gap = obstacle.CourseX - course[i-1].CourseX;
+                    float minimum = DinoCourse.ReferenceSpacing(rules,course[i-1],obstacle,.85f)*.6f;
+                    float maximum = DinoCourse.ReferenceSpacing(rules,course[i-1],obstacle,2.4f)*1.1f;
+                    Assert.That(gap, Is.InRange(minimum-.003f,maximum+.003f));
                     Assert.That(obstacle.CourseX + rules.Size(obstacle.Kind, obstacle.Variant).x,
                         Is.LessThanOrEqualTo(rules.DinosaurFront + rules.GoalDistance - rules.finishClearance));
                 }

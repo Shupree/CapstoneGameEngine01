@@ -14,7 +14,7 @@ namespace GE.MiniGames.SafeZone
         public override int Target => SafeZoneModel.Goal; // 공통 숫자 UI에는 생존 시간 대신 회피한 공격 묶음 수를 전달합니다.
         // 실제 모델의 조작·목표·실패 조건을 안내하며, 공통 시작 화면과 씬 전용 View가 이 문구를 사용합니다.
         public override string StartInstructions =>
-            $"W A S D를 눌러 이동하세요.\n경고 영역은 0.8초 뒤 공격으로 바뀝니다.\n공격을 {Target}번 피하면 성공!\n공격 중인 영역에 닿으면 실패합니다.";
+            $"W A S D를 눌러 이동하세요.\n한 줄기 또는 두 줄기 경고 영역이 1초 뒤 공격으로 바뀝니다.\n공격을 {Target}번 피하면 성공!\n공격 중인 영역에 닿으면 실패합니다.";
         protected override void OnResetGame() { Model = new SafeZoneModel(); }
         internal override void OnGameInput(GameButtons pressed)
         {

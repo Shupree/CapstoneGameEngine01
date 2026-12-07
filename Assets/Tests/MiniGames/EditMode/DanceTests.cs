@@ -6,7 +6,7 @@ using UnityEngine;
 
 namespace GE.MiniGames.Tests
 {
-    // HTML의 난이도 표와 공통 상태 연결을 검사하며 다른 게임/메인 시스템을 생성하지 않습니다.
+    // 입력 제한을 40% 단축한 난이도 표와 공통 상태 연결을 확인합니다. 전환 대기 시간은 유지합니다.
     public sealed class DanceTests
     {
         [Test]
@@ -17,7 +17,7 @@ namespace GE.MiniGames.Tests
             for (int round = 1; round <= 10; round++)
             {
                 Assert.That(model.Round, Is.EqualTo(round)); Assert.That(model.Sequence.Count, Is.EqualTo(lengths[round - 1]));
-                Assert.That(model.TimeLeft, Is.EqualTo(lengths[round - 1] * 1.2).Within(.000001));
+                Assert.That(model.TimeLeft, Is.EqualTo(lengths[round - 1] * .72).Within(.000001));
                 foreach (var key in model.Sequence) model.Input(key);
                 Assert.That(model.CompletedRounds, Is.EqualTo(round));
                 if (round < 10) { Assert.That(model.IsTransitioning, Is.True); model.Step(.4); }
@@ -36,7 +36,7 @@ namespace GE.MiniGames.Tests
             Assert.That(model.Result, Is.EqualTo(DanceStep.Running)); Assert.That(model.Round, Is.EqualTo(1));
             Assert.That(model.CompletedRounds, Is.EqualTo(1)); Assert.That(model.TimeLeft, Is.EqualTo(time));
             model.Step(.002);
-            Assert.That(model.Round, Is.EqualTo(2)); Assert.That(model.InputIndex, Is.Zero); Assert.That(model.TimeLeft, Is.EqualTo(4.8));
+            Assert.That(model.Round, Is.EqualTo(2)); Assert.That(model.InputIndex, Is.Zero); Assert.That(model.TimeLeft, Is.EqualTo(2.88));
         }
         [Test]
         public void WrongInput_FailsAndCannotBeOverwritten()
@@ -50,13 +50,13 @@ namespace GE.MiniGames.Tests
         [Test]
         public void Timeout_BoundaryAndNewAttempt()
         {
-            var model = new DanceModel(4); model.Input(model.Sequence[0]); model.Step(4.799);
+            var model = new DanceModel(4); model.Input(model.Sequence[0]); model.Step(2.879);
             Assert.That(model.Result, Is.EqualTo(DanceStep.Running)); model.Step(.002);
             Assert.That(model.TimeLeft, Is.Zero); Assert.That(model.Result, Is.EqualTo(DanceStep.Timeout));
             model.Input(model.Sequence[1]); Assert.That(model.InputIndex, Is.EqualTo(1));
             var retry = new DanceModel(4);
             Assert.That(retry.Round, Is.EqualTo(1)); Assert.That(retry.CompletedRounds, Is.Zero);
-            Assert.That(retry.InputIndex, Is.Zero); Assert.That(retry.TimeLeft, Is.EqualTo(4.8)); Assert.That(retry.IsTransitioning, Is.False);
+            Assert.That(retry.InputIndex, Is.Zero); Assert.That(retry.TimeLeft, Is.EqualTo(2.88)); Assert.That(retry.IsTransitioning, Is.False);
         }
         [Test]
         public void RandomSequence_IsRepeatable_AndAllowsRepeatedDirections()

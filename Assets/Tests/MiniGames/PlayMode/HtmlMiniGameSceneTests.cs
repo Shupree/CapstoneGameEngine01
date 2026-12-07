@@ -55,7 +55,7 @@ namespace GE.MiniGames.PlayModeTests
         {
             yield return Load(10);var game=Object.FindFirstObjectByType<RopeGame>();
             game.StartGame();game.enabled=false;
-            for(int i=0;i<60;i++){Set(game.Model,"Angle",0d);game.Model.Step(1d/60,0);}
+            for(int i=0;i<120;i++){Set(game.Model,"Angle",0d);game.Model.Step(1d/60,0);}
             Assert.That(game.Model.AttachedBlocks.Count,Is.GreaterThan(0));
             game.GetComponent<RopeView>().Refresh();yield return null;Capture(game,"Blocks");
         }

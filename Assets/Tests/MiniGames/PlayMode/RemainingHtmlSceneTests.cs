@@ -79,14 +79,37 @@ namespace GE.MiniGames.PlayModeTests
             Assert.That(game.Model.CaptureY,Is.GreaterThan(paused));
         }
         [UnityTest] public IEnumerator Gust_CommonLifecycleAndViewport() { yield return Common(16); }
-        // 반전 예고·역풍 표시와 역풍 중 추가 연타의 34px 이동을 실제 씬에서 검사합니다.
+        // 실제 키보드 유지 입력을 사용해 A/D·동시 입력·Space 무시·정지 후 해제 차단을 확인합니다.
+        [UnityTest]
+        public IEnumerator Gust_HeldADMoves_SpaceIgnored_AndPauseBlocksHeldKey()
+        {
+            yield return Load(16);var game=Object.FindFirstObjectByType<GustGame>();
+            yield return Keys(Key.R);yield return Keys();
+            Set(game.Model,"PlayerX",200d);yield return Keys(Key.D);yield return new WaitForSeconds(.1f);
+            Assert.That(game.Model.PlayerX,Is.GreaterThan(200));
+            Set(game.Model,"PlayerX",200d);yield return Keys(Key.A);yield return new WaitForSeconds(.1f);
+            Assert.That(game.Model.PlayerX,Is.LessThan(200));
+            Set(game.Model,"PlayerX",200d);yield return Keys(Key.Space);yield return new WaitForSeconds(.05f);
+            Assert.That(game.Model.PlayerX,Is.LessThan(200));
+            Set(game.Model,"PlayerX",200d);yield return Keys(Key.A,Key.D);yield return new WaitForSeconds(.05f);
+            Assert.That(game.Model.PlayerX,Is.LessThan(200));
+            yield return Keys();Set(game.Model,"PlayerX",200d);yield return Keys(Key.D);
+            yield return Keys(Key.Tab,Key.D);double paused=game.Model.PlayerX;
+            yield return new WaitForSeconds(.1f);Assert.That(game.Model.PlayerX,Is.EqualTo(paused));
+            yield return Keys(Key.D);yield return Keys(Key.Tab,Key.D);
+            Set(game.Model,"PlayerX",200d);yield return Keys(Key.D);yield return new WaitForSeconds(.05f);
+            Assert.That(game.Model.PlayerX,Is.LessThan(200),"재개 때 유지한 D는 다시 누르기 전까지 차단");
+            yield return Keys();Set(game.Model,"PlayerX",200d);yield return Keys(Key.D);yield return new WaitForSeconds(.05f);
+            Assert.That(game.Model.PlayerX,Is.GreaterThan(200));
+        }
+        // 예고 뒤 STOP과 실제 바람 방향을 표시하며 A/D 이동량이 모델에 반영되는지 검사합니다.
         [UnityTest] public IEnumerator Gust_WarningThenReverseShowsStop()
         {
             yield return Load(16);var game=Object.FindFirstObjectByType<GustGame>();game.StartGame();game.enabled=false;
             for(int i=0;i<228;i++){Set(game.Model,"PlayerX",200d);game.Model.Step(1d/120);}
             Assert.That(game.Model.Warning,Is.True);game.GetComponent<GustView>().Refresh();yield return null;Capture(game,"Warning");
-            game.Model.Step(.45);Assert.That(game.Model.Warning,Is.False);Assert.That(game.Model.WindDirection,Is.EqualTo(1));
-            double x=game.Model.PlayerX;game.Model.Push();Assert.That(game.Model.PlayerX-x,Is.EqualTo(34));
+            game.Model.Step(.45);Assert.That(game.Model.Warning,Is.False);Assert.That(game.Model.StopActive,Is.True);
+            double x=game.Model.PlayerX;game.Model.Step(.05,-1);Assert.That(game.Model.PlayerX,Is.LessThan(x));
             game.GetComponent<GustView>().Refresh();yield return null;Capture(game,"Reverse");
         }
         [UnityTest] public IEnumerator Tomato_CommonLifecycleAndViewport() { yield return Common(15); }
@@ -116,7 +139,7 @@ namespace GE.MiniGames.PlayModeTests
                     Set(fishing.Model,"Progress",99.9d); Set(fishing.Model,"FishY",150d);
                     Field(fishing.Model,"target",150d); Field(fishing.Model,"moveTimer",100d);
                 }
-                else { Field(((GustGame)game).Model,"ticks",1199); Set(((GustGame)game).Model,"PlayerX",200d); }
+                else { Field(((GustGame)game).Model,"ticks",2159); Set(((GustGame)game).Model,"PlayerX",200d); }
                 yield return new WaitForSeconds(.1f);
                 Assert.That(game.State,Is.EqualTo(MiniGameState.Succeeded)); Assert.That(results,Is.EqualTo(1));
             }

@@ -15,9 +15,9 @@ namespace GE.MiniGames.Tests
         public void Rope_DroppedBlockCannotWinAtDeadline()
         {
             var model=new RopeModel(1);
-            typeof(RopeModel).GetField("ticks",BindingFlags.NonPublic|BindingFlags.Instance).SetValue(model,599);
-            var blocks=(System.Collections.Generic.List<RopeBlock>)typeof(RopeModel).GetField("attached",BindingFlags.NonPublic|BindingFlags.Instance).GetValue(model);
-            blocks.Add(new RopeBlock {X=126,Size=15,Weight=1.1});
+            typeof(RopeModel).GetField("ticks",BindingFlags.NonPublic|BindingFlags.Instance).SetValue(model,1079);
+            var blocks=(System.Collections.Generic.List<RopeBlock>)typeof(RopeModel).GetField("falling",BindingFlags.NonPublic|BindingFlags.Instance).GetValue(model);
+            blocks.Add(new RopeBlock {X=140,Y=309,Size=15,Weight=1.1,Dropped=true});
             model.Step(1d/60,0);Assert.That(model.Result,Is.EqualTo(RopeStep.BallDropped));
         }
         [TestCase(SortingChoice.Left)] [TestCase(SortingChoice.Right)] [TestCase(SortingChoice.Discard)]

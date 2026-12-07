@@ -11,32 +11,68 @@ namespace GE.MiniGames.Tests
     [Category("HtmlMiniGames")]
     public sealed class SafeZoneStackTests
     {
-        // 0.2초 반응 지연 뒤 통로로 움직여도 매 패턴을 통과하는지 여러 시드로 재현합니다.
+        // 실제 경고 영역을 읽어 가장 가까운 안전 칸으로 이동하며 중앙/모서리에서 18회 모두 회피합니다.
         [Test]
         public void SafeZone_EveryWaveHasReachableEscapeAfterReactionDelay()
         {
+            int single=0, dual=0, crossed=0;
             for(int seed=0;seed<200;seed++)
             {
-                var model=new SafeZoneModel(seed); ZoneAttack wave=null; int reaction=0;
+                var model=new SafeZoneModel(seed); ZoneAttack wave=null; int reaction=0; Vector2 target=model.Player;
+                Property(model,"Player",seed%4==0?new Vector2(10,10):seed%4==1?new Vector2(390,290):model.Player);
                 for(int tick=0;tick<5000 && model.Result==SafeZoneStep.Running;tick++)
                 {
                     int x=0,y=0;
-                    if(model.Attacks.Count==2)
+                    if(model.Attacks.Count>0)
                     {
-                        var a=model.Attacks[0]; var b=model.Attacks[1];
-                        if(wave!=a) {wave=a;reaction=24;}
-                        bool horizontal=a.Bounds.width==400;
-                        float target=horizontal?(a.Bounds.yMax+b.Bounds.yMin)*.5f:(a.Bounds.xMax+b.Bounds.xMin)*.5f;
-                        float delta=target-(horizontal?model.Player.y:model.Player.x);
-                        if(reaction--<=0 && Mathf.Abs(delta)>1.5f) {if(horizontal)y=System.Math.Sign(delta);else x=System.Math.Sign(delta);}
+                        if(wave!=model.Attacks[0])
+                        {
+                            wave=model.Attacks[0];reaction=24;target=FindEscape(model);
+                            if(model.Attacks.Count==1)single++;
+                            else {dual++;if((model.Attacks[0].Bounds.width==400)!=(model.Attacks[1].Bounds.width==400))crossed++;}
+                            var body=new Rect(model.Player.x-10,model.Player.y-10,20,20);
+                            Assert.That(model.Attacks[0].Bounds.Overlaps(body),Is.True,"제자리 대기를 허용하지 않는 첫 공격");
+                        }
+                        if(reaction--<=0)
+                        {
+                            if(Mathf.Abs(target.x-model.Player.x)>1.5f)x=System.Math.Sign(target.x-model.Player.x);
+                            if(Mathf.Abs(target.y-model.Player.y)>1.5f)y=System.Math.Sign(target.y-model.Player.y);
+                        }
                     }
                     model.Step(1d/120,x,y);
                     Assert.That(model.Result,Is.Not.EqualTo(SafeZoneStep.Hit),"seed="+seed+" tick="+tick);
                 }
                 Assert.That(model.Result,Is.EqualTo(SafeZoneStep.Success));
-                Assert.That(model.Dodged,Is.EqualTo(18));
-                model.Step(5,1,1); Assert.That(model.Dodged,Is.EqualTo(18)); // 성공 뒤 중복 집계를 막습니다.
+                Assert.That(model.Dodged,Is.EqualTo(18));model.Step(5,1,1);Assert.That(model.Dodged,Is.EqualTo(18));
             }
+            Assert.That(single/(float)(single+dual),Is.InRange(.47f,.53f));
+            Assert.That(crossed,Is.GreaterThan(100));
+        }
+        private static Vector2 FindEscape(SafeZoneModel model)
+        {
+            // 화면 전체에서 실제 몸보다 넓은 여유를 검사해 무작위 패턴의 탈출 가능성을 독립적으로 탐색합니다.
+            Vector2 best=model.Player;float distance=float.PositiveInfinity;
+            for(int y=10;y<=290;y+=5)for(int x=10;x<=390;x+=5)
+            {
+                bool safe=true;
+                foreach(var attack in model.Attacks)
+                    if(attack.Bounds.Overlaps(new Rect(x-13,y-13,26,26))){safe=false;break;}
+                float d=Mathf.Max(Mathf.Abs(x-model.Player.x),Mathf.Abs(y-model.Player.y));
+                if(safe && d<distance){distance=d;best=new Vector2(x,y);}
+            }
+            Assert.That(distance,Is.LessThanOrEqualTo(126));
+            return best;
+        }
+        [Test]
+        public void SafeZone_SeedsReproducePatterns_AndStandingStillLoses()
+        {
+            // 생성마다 시드를 새로 지정하지 않으므로 같은 시드는 재현되고 다른 시드는 다른 배치가 됩니다.
+            var a=new SafeZoneModel(17);var b=new SafeZoneModel(17);var c=new SafeZoneModel(42);
+            a.Step(.5,0,0);b.Step(.5,0,0);c.Step(.5,0,0);
+            Assert.That(a.Attacks.Count,Is.EqualTo(b.Attacks.Count));
+            for(int i=0;i<a.Attacks.Count;i++)Assert.That(a.Attacks[i].Bounds,Is.EqualTo(b.Attacks[i].Bounds));
+            Assert.That(a.Attacks[0].Bounds,Is.Not.EqualTo(c.Attacks[0].Bounds));
+            a.Step(1,0,0);Assert.That(a.Result,Is.EqualTo(SafeZoneStep.Hit));Assert.That(a.Dodged,Is.Zero);
         }
         private static void Field(object model, string name, object value)
         { model.GetType().GetField(name, BindingFlags.Instance | BindingFlags.NonPublic).SetValue(model, value); }
@@ -48,7 +84,7 @@ namespace GE.MiniGames.Tests
             var model = new SafeZoneModel(1); Field(model, "spawnTimer", 100d);
             var attacks = (List<ZoneAttack>)typeof(SafeZoneModel).GetField("attacks", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(model);
             attacks.Add(new ZoneAttack { Bounds = new Rect(160, 0, 80, 300) });
-            model.Step(.79, 0, 0); Assert.That(model.Result, Is.EqualTo(SafeZoneStep.Running));
+            model.Step(.99, 0, 0); Assert.That(model.Result, Is.EqualTo(SafeZoneStep.Running));
             model.Step(.01, 0, 0); Assert.That(model.Result, Is.EqualTo(SafeZoneStep.Hit));
             var position = model.Player; model.Step(2, 1, 1); Assert.That(model.Player, Is.EqualTo(position));
         }
@@ -58,7 +94,7 @@ namespace GE.MiniGames.Tests
             var model = new SafeZoneModel(2); Field(model, "spawnTimer", 100d);
             var attacks = (List<ZoneAttack>)typeof(SafeZoneModel).GetField("attacks", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(model);
             attacks.Add(new ZoneAttack { Bounds = new Rect(160, 0, 80, 300) });
-            model.Step(.8, 1, 0); Assert.That(model.Result, Is.EqualTo(SafeZoneStep.Running));
+            model.Step(1, 1, 0); Assert.That(model.Result, Is.EqualTo(SafeZoneStep.Running));
             Assert.That(model.Attacks[0].Striking, Is.True);
             model.Step(.2, 0, 0); Assert.That(model.Attacks.Count, Is.Zero);
         }
@@ -71,19 +107,14 @@ namespace GE.MiniGames.Tests
             Assert.That(model.Player, Is.EqualTo(new Vector2(10, 10))); Assert.That(model.Dodged, Is.Zero);
             Assert.That(new SafeZoneModel(1).Player, Is.EqualTo(new Vector2(200, 150)));
         }
+        // 두 띠는 교차할 수 있지만 생성 수가 두 개를 초과하거나 이전 공격과 누적되면 안 됩니다.
         [Test]
-        public void SafeZone_GeneratedAttacksNeverOverlap()
+        public void SafeZone_GeneratedWaveHasOneOrTwoBands()
         {
-            for (int seed = 0; seed < 30; seed++)
+            for(int seed=0;seed<100;seed++)
             {
-                var model = new SafeZoneModel(seed);
-                for (int tick = 0; tick < 840 && model.Result == SafeZoneStep.Running; tick++)
-                {
-                    model.Step(1.0 / 120, tick % 2 == 0 ? 1 : -1, 0);
-                    Assert.That(model.Attacks.Count, Is.LessThanOrEqualTo(5));
-                    for (int i = 0; i < model.Attacks.Count; i++) for (int j = i + 1; j < model.Attacks.Count; j++)
-                        Assert.That(model.Attacks[i].Bounds.Overlaps(model.Attacks[j].Bounds), Is.False);
-                }
+                var model=new SafeZoneModel(seed);model.Step(.5,0,0);
+                Assert.That(model.Attacks.Count,Is.InRange(1,2));
             }
         }
         [Test]

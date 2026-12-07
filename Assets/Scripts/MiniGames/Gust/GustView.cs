@@ -20,11 +20,12 @@ namespace GE.MiniGames.Gust
             // 공통 진행 숫자와 별개로 남은 시간을 바람 안내 위에 표시합니다.
             var group=timer.GetComponent<CanvasGroup>();if(group!=null)group.alpha=1;
             timer.rectTransform.anchoredPosition=new Vector2(0,100);timer.rectTransform.sizeDelta=new Vector2(180,25);
-            // 반전 예고와 역풍을 명확히 표시해 연타를 멈출 시점을 알립니다.
+            // STOP은 반전 가능성을 알리는 신호입니다. 같은 신호에서도 실제 바람 방향을 화살표로 구분합니다.
             wind.gameObject.SetActive(true);wind.enabled=true;
             wind.rectTransform.anchoredPosition=new Vector2(0,74);
-            wind.text=game.Model.Warning?"! REVERSE !":game.Model.WindDirection>0?">>> STOP! >>>":"<<< PUSH SPACE <<<";
-            wind.color=game.Model.Warning?Color.yellow:game.Model.WindDirection>0?Color.red:Color.white;
+            string arrows=game.Model.WindDirection>0?">>>":"<<<";
+            wind.text=game.Model.Warning?"! STOP ? !":game.Model.StopActive?$"{arrows} STOP! {arrows}":"<<< A / D <<<";
+            wind.color=game.Model.Warning?Color.yellow:game.Model.StopActive?Color.red:Color.white;
             player.sizeDelta=Vector2.one*28;
             player.localRotation=Quaternion.Euler(0,0,-game.Model.WindDirection*10);
             foreach(string name in new[]{"Left danger","Right danger"})

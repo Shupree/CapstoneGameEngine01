@@ -25,7 +25,7 @@ namespace GE.MiniGames.PlayModeTests
         // 같은 중간 높이 새를 서서 맞고, 숙이기/점프로 각각 통과하는 실제 물리 검증입니다.
         [UnityTest] public IEnumerator MiddleBird_AllSpeedsCanDuckOrJump()
         {
-            foreach(float speed in new[]{299f,478.4f}) for(int action=0;action<3;action++)
+            foreach(float speed in new[]{299f,657.8f}) for(int action=0;action<3;action++)
             {
                 var rules=new DinoRules {speed=speed};
                 var bird=new DinoObstacle {Kind=DinoObstacleKind.DuckBird,CourseX=400};
@@ -46,6 +46,72 @@ namespace GE.MiniGames.PlayModeTests
             }
         }
         private MonoBehaviour manager;
+        // 후반 6000은 약 419를 유지하고 실제 거리 적분도 같은 속도로 18000에서 종료해야 합니다.
+        [UnityTest]
+        public IEnumerator LateRun_Holds419ThroughFinal6000AndStopsAtGoal()
+        {
+            foreach(float distance in new[]{12000f,15000f,17900f})
+            {
+                using(var model=new DinoModel(new DinoRules(),Art,new DinoObstacle[0]))
+                {
+                    typeof(DinoModel).GetProperty("Distance").SetValue(model,distance);
+                    float speed=model.CurrentSpeed;model.Step(.1f);
+                    float moved=model.Distance-distance;
+                    Assert.That(moved,Is.EqualTo(41.86f).Within(.08f));
+                    Assert.That(model.CurrentSpeed,Is.EqualTo(418.6f).Within(.001f));
+                    model.Step(30);Assert.That(model.Result,Is.EqualTo(DinoStep.Success));Assert.That(model.Distance,Is.EqualTo(18000));
+                }
+                yield return null;
+            }
+        }
+        // 현재 간격의 정확히 60%가 연속되는 모든 2개/3개 조합을 실제 Unity 폴리곤으로 검사합니다.
+        // 높은 새는 지상 통과, 중간 새는 숙이기, 나머지는 점프하며 입력 예약 없이 착지 뒤 새로 점프합니다.
+        [UnityTest]
+        public IEnumerator SixtyPercentSpacing_AllPairsAndTriplesPassAtFinalSpeed()
+        {
+            var reference=new DinoRules();float speed=reference.MaximumSpeed;
+            var variants=Variants();variants.Add(new DinoObstacle {Kind=DinoObstacleKind.DuckBird});
+            int checkedCases=0;
+            foreach(var first in variants)foreach(var second in variants)for(int third=-1;third<variants.Count;third++)
+            {
+                var sequence=third<0?new[]{first,second}:new[]{first,second,variants[third]};
+                var rules=new DinoRules {goalDistance=50000};var course=new DinoObstacle[sequence.Length];
+                float x=18000+rules.DinosaurFront+speed*.9f;
+                for(int i=0;i<course.Length;i++)
+                {
+                    if(i>0)x+=DinoCourse.ReferenceSpacing(reference,sequence[i-1],sequence[i],.85f)*.6f;
+                    course[i]=new DinoObstacle {Kind=sequence[i].Kind,Variant=sequence[i].Variant,CourseX=x};
+                }
+                using(var model=new DinoModel(rules,Art,course))
+                {
+                    typeof(DinoModel).GetProperty("Distance").SetValue(model,18000f);var jumped=new HashSet<int>();
+                    for(int tick=0;tick<480 && model.Result==DinoStep.Running;tick++)
+                    {
+                        bool duck=false;
+                        for(int i=0;i<course.Length;i++)
+                            if(course[i].Kind==DinoObstacleKind.DuckBird && model.ObstacleX(i)<rules.DinosaurFront+80
+                                && model.ObstacleX(i)+rules.birdSize.x>rules.dinosaurLeft)duck=true;
+                        model.SetDuck(duck);
+                        for(int i=0;i<course.Length;i++)
+                        {
+                            var obstacle=course[i];
+                            if(obstacle.Kind==DinoObstacleKind.HighBird || obstacle.Kind==DinoObstacleKind.DuckBird || jumped.Contains(i))continue;
+                            var timing=rules.ValidatedCopy();timing.speed=model.CurrentSpeed;
+                            if(model.Grounded && model.ObstacleX(i)<=rules.DinosaurFront+timing.speed*DinoCourse.JumpLead(timing,obstacle))
+                            {model.Jump();jumped.Add(i);}
+                            break;
+                        }
+                        model.Step(1f/120);
+                    }
+                    string label=first.Kind+"/"+first.Variant+" → "+second.Kind+"/"+second.Variant+" → "+third;
+                    Assert.That(model.Result,Is.EqualTo(DinoStep.Running),label);
+                    int last=course.Length-1;
+                    Assert.That(model.ObstacleX(last)+rules.Size(course[last].Kind,course[last].Variant).x,Is.LessThan(rules.dinosaurLeft),label);
+                }
+                checkedCases++;if(checkedCases%32==0)yield return null;
+            }
+            Assert.That(checkedCases,Is.EqualTo(576));
+        }
         private bool previousBackground;
         private DinoArt Art => AssetDatabase.LoadAssetAtPath<DinoArt>("Assets/MiniGames/Dino/DinoArt.asset");
         public override void Setup()

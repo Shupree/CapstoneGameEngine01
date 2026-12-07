@@ -25,7 +25,8 @@ namespace GE.MiniGames.Rope
             var support=field.Find("Support") as RectTransform;if(support!=null){support.anchoredPosition=new Vector2(0,-105);support.sizeDelta=new Vector2(30,40);}
             var rope=field.Find("Rope");if(rope!=null)rope.gameObject.SetActive(false);
             int index=0;float rad=(float)model.Angle*Mathf.Deg2Rad;
-            foreach(var b in model.FallingBlocks) Draw(index++,field,new Vector2(Mathf.Cos(rad)*(float)b.X,150-(float)b.Y),b,0);
+            // 판에서 이탈한 상자의 X는 월드 좌표입니다. 자유 낙하 중 판이 돌아도 상자가 따라 움직이지 않습니다.
+            foreach(var b in model.FallingBlocks) Draw(index++,field,new Vector2((float)b.X*(b.Dropped?1:Mathf.Cos(rad)),150-(float)b.Y),b,0);
             foreach(var b in model.AttachedBlocks)
             {
                 // HTML의 시계방향 판 회전을 Unity의 위쪽 양수 좌표로 변환합니다.

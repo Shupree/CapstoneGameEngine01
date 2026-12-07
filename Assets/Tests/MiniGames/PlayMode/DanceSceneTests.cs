@@ -45,7 +45,7 @@ namespace GE.MiniGames.PlayModeTests
         {
             yield return Load(); var game = Object.FindFirstObjectByType<DanceGame>();
             Assert.That(game.GetComponent<MiniGameTestUI>(), Is.Not.Null);
-            yield return new WaitForSeconds(.1f); Assert.That(game.Model.TimeLeft, Is.EqualTo(4.8)); Capture(game, "Ready", 900, 1000);
+            yield return new WaitForSeconds(.1f); Assert.That(game.Model.TimeLeft, Is.EqualTo(2.88)); Capture(game, "Ready", 900, 1000);
             yield return Keys(Key.R); yield return new WaitForSeconds(.1f);
             Assert.That(game.Model.InputIndex, Is.Zero); Assert.That(game.State, Is.EqualTo(MiniGameState.Playing));
             yield return Keys(KeyFor(game.Model.Sequence[0])); yield return new WaitForSeconds(.1f);
