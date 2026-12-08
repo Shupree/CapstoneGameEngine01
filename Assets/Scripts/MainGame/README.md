@@ -22,7 +22,10 @@
 - `MiniGameManager`: Shift 숨김 상태를 제공하고 게임오버·전체 재시작을 담당한다. `GameOverTriggered`와 `GameFinished`를 받으면 Director가 진행 중 이벤트와 다음 타이머를 취소한다.
 - `MainGameDeveloperTools`: Editor와 Development Build의 개발자 도구 표시·버튼 상태만 관리한다. 버튼의 실제 동작은 Director와 MiniGameManager의 공통 API에 위임한다.
 - `MainGameCameraLookController`: MainGame 카메라의 시선만 제어한다. 미니게임이 숨겨지면 상하좌우 방향키와 중앙 고정 마우스 입력을 받는다.
+- `MotherJumpscare`: 엄마 발각(`CaughtByMother`) 게임오버에만 게임오버 화면 위에 짧은 점프스케어를 보여 준다. 매니저의 `GameOverTriggered`를 구독할 뿐 게임오버 판정·Retry 흐름은 바꾸지 않는다. 아래 [발각 점프스케어](#발각-점프스케어)를 참고한다.
 - `MainGameHeartbeat`는 게임기를 숨겼을 때 `Heartbeat_Fast`를 반복하고 Director의 발각 구간에 따라 음량을 조절한다.
+- `MotherLivesDepletedScene`: 목숨 소진(`LivesDepleted`) 게임오버에만 게임기를 내리친 소리에 엄마가 문을 열고 들어오는 짧은 장면을 보여 준다. 아래 [목숨 소진 장면](#목숨-소진-장면)을 참고한다.
+- `GameOverSummary`, `DayTransitionClock`, `DetectionWarningVignette`, `HallwayDoorLight`: 게임오버 요약·일차 시계·발각 경고·문틈 불빛 연출이다. 모두 기존 상태를 읽기만 하고 판정·흐름을 바꾸지 않는다. 아래 [게임오버·경고 연출](#게임오버경고-연출)을 참고한다.
 
 ## 일차 표시와 시작 전환
 
@@ -331,6 +334,57 @@ Shift를 놓으면 화면이 돌아오고 기존 Tab 상태를 유지한다. 숨
 
 `MainGameEvents/PlayerHeartbeat`의 Audio Source Volume에서 기준 음량을 조절한다. Shift로 게임기를 숨기면 `Heartbeat_Fast`를 반복하며, 안전 구간에는 기준 음량의 56.25%, 발각 구간에는 기준 음량으로 재생한다. 구간이 바뀌어도 재생 위치를 유지하고 Shift 해제, 게임오버, 목표 달성, 씬 종료 시 멈춘다.
 
+## 발각 점프스케어
+
+엄마에게 발각되어 `TriggerGameOver(EGameOverReason.CaughtByMother)`가 호출되면 `MainGameEvents/MotherJumpscare`가 약 1.7초짜리 점프스케어를 재생한다. 목숨 소진 게임오버에는 재생하지 않는다.
+
+0. **정적**(`Freeze Seconds`, 기본 0.12초): 발각 순간의 방 화면을 소리 없이 멈춰 보여 준다. 이 사이 게임기가 기존 내리는 동작으로 떨어진다.
+1. **달려듦**(`Lunge Seconds`, 기본 0.16초): 연출 전용 엄마 모델(`JumpscareMother`)이 `Start Distance`(1.8m)에서 `End Distance`(0.55m)까지 카메라로 달려들고, 화면각이 `Fov Punch`(20도)만큼 좁아지며 확대된다. 상체를 숙이고 입을 벌리며 두 팔을 화면 양옆으로 뻗는다. 비명이 시작된다.
+2. **충돌·떨림**(`Hold Seconds`, 1초): 시작 `Flash Seconds`(0.05초) 동안 같은 `JumpscareView`를 흰 텍스처 × `Flash Color`(옅은 분홍)로 번쩍인다. 첫 `Impact Seconds`(0.3초)는 `Impact Shake Degrees`(6도)만큼 크게 흔들리고 충격 Volume(색수차·렌즈 왜곡)이 1에서 `Impact Volume Hold`(0.35)로 줄어든다. 이후 얼굴이 화면을 채운 채 화면과 머리가 떨린다.
+3. **노이즈**(`Static Seconds`, 0.45초): 잡음 화면과 소리로 끊는다. 노이즈의 `Afterimage At`(45%) 지점에서 `Afterimage Seconds`(0.06초) 동안 마지막 얼굴 프레임을 붉게 끼워 넣은 뒤 기존 `GAME OVER`·`Retry?` 화면이 드러난다.
+
+- 충격 Volume은 `MotherJumpscare/JumpscareImpactVolume`(전역, 우선순위 50, 평소 가중치 0)이며 프로필은 `Assets/_Art/Settings/JumpscareImpactProfile.asset`이다. 가중치는 코드가 연출 동안만 올리고 끝나면 0으로 되돌린다.
+
+- 게임오버 판정, `Time.timeScale = 0`, 오버레이 표시는 기존 매니저가 그대로 한다. 점프스케어는 그 위를 덮는 `GameOverOverlay/JumpscareView`(RawImage, 클릭을 받지 않음)만 잠시 켜므로, 연출 중에도 R과 `Retry?` 클릭이 그대로 동작해 연출을 건너뛰고 재시작한다.
+- 전역 시간이 0이므로 모든 진행과 Animator(UnscaledTime)는 실제 시간으로 돈다. 한 프레임이 길어도 달려드는 장면이 건너뛰어지지 않게 프레임당 진행을 1/30초로 제한한다.
+- 화면은 전용 카메라 `JumpscareCamera`가 `Base/Main Camera`의 현재 위치·회전·FOV를 복사해 RenderTexture에 그린다. 평소에는 꺼져 있으며 `MainCamera` 태그가 없다. 얼굴은 카메라 자식인 `JumpscareFaceLight`(차가운 Point Light, 세기 3)가 아래에서 비춘다. 연출 카메라의 레트로 효과는 `Screen Effect Intensity`(0.35)로 낮춰 적용한다. MainGame 카메라와 같은 1로 두면 어두운 자홍색 틴트에 얼굴이 뭉개진다. MainGame 카메라의 효과 값은 바꾸지 않는다.
+- 공용 배우(`MotherActor`)는 Director가 이벤트 취소와 함께 숨기므로 쓰지 않는다. 연출 모델은 `MotherRealistic` 프리팹 인스턴스다. 공통 어두운 외형(원본 색 × 0.15)이면 화면을 채운 얼굴이 보이지 않으므로, 연출 동안 이 모델의 PropertyBlock 색만 원본 × `Skin Brightness`(0.35), 눈 렌더러(`Mother_Eyes`)는 × `Eye Brightness`(1.6)로 덮어쓴다. 광택 제한·발광 끔은 공통 외형 그대로이며 프리팹·공유 머티리얼·공용 배우는 바꾸지 않는다.
+- 연출 동안 `HandheldConsoleView.SetForceLowered(true, false)`로 게임기를 기존 내리는 동작(약 0.3초)으로 내려 쉬는 팔로 고정하고, 끝나거나 취소되면 해제한다.
+- `End Distance`를 0.45m보다 줄이면 카메라가 머리카락·얼굴 안쪽 면에 들어가 모델 내부가 보인다. 얼굴을 더 크게 하려면 거리 대신 `Fov Punch`를 키운다.
+- 소리는 `Scream Clip`·`Static Clip`을 비워 두면 코드로 합성한 비명·잡음을 쓴다. 실제 효과음으로 바꾸려면 Inspector에 클립을 연결하고 `Scream Volume`·`Static Volume`을 조절한다.
+- 턱은 `Jaw Axis`(-X)로 `Jaw Open Degrees`만큼 벌린다. 머리는 Idle 자세를 기준으로 카메라를 향한 뒤 `Head Pitch Degrees`만큼 숙인다. 손 높이는 `Arm Height`, 벌림은 `Arm Spread`다.
+- 씬 배치는 `Tools > Art > Place Mother Jumpscare`(`Assets/_Art/Editor/MotherJumpscareBuilder.cs`)가 만든다. 다시 실행하면 도구가 만든 `MotherJumpscare`와 `JumpscareView`만 지우고 새로 만들며, 저장은 하지 않는다. Inspector에서 조절한 값도 초기화되므로 다시 맞춘다.
+
+## 목숨 소진 장면
+
+목숨을 모두 잃어 `TriggerGameOver(EGameOverReason.LivesDepleted)`가 호출되면 `MainGameEvents/LivesDepletedScene`(`MotherLivesDepletedScene`)이 약 5초짜리 장면을 재생한다. 화가 난 주인공이 게임기를 내리친 소리에 엄마가 깨어 오는 흐름이며, 엄마 발각 게임오버에는 재생하지 않는다(발각은 점프스케어).
+
+1. **분노**(`Rage Seconds`, 0.75초): 게임기를 쥔 손이 점점 세게 떨린다(`Rage Shake Degrees`). 떨리는 동안 게임기 화면에는 실패한 미니게임이 그대로 보인다.
+2. **숨 고르기**(`Breath Seconds`, 0.14초) → **내리치기**(`Slam Seconds`, 0.09초): 게임기를 평소보다 빠르게 이불로 내리치고, 닿는 순간 쿵 소리·화면 튐(`Slam Jolt Degrees`)·충격 Volume이 들어간다.
+3. **정적**(`Silence Seconds`, 0.45초).
+4. **빠른 발소리**(`Footsteps Seconds`, 1초): 일반 방문의 `Step_Walk`를 `Footsteps Pitch`(1.6배)로 빠르게 재생하고 문틈 불빛이 켜진다. 고개를 문간의 엄마 눈높이(`Look Height`) 쪽으로 돌린다.
+5. **문 벌컥**: 문을 한 번에 열고(쾅), 복도 배경판(`HallwayGlow`)과 문틈 불빛(`Hallway Backlight` 배)을 켜서 문간의 엄마를 역광 실루엣으로 보인다.
+6. **노려봄**(`Stare Seconds`, 1.8초): 문간의 역광 실루엣을 오래 보여 주며 화면각을 `Stare Zoom Degrees`(14도)만큼 서서히 좁힌다.
+7. **불 켜짐**(`Lights On Seconds`, 0.1초): 딸깍 소리와 함께 천장등 아래 `RoomLight`가 켜진 방을 잠깐 보여 준다.
+8. **흰 화면**(`Whiteout Seconds`, 0.55초): 하얗게 날아간 화면이 걷히며 `GAME OVER`·`사망 원인 · 목숨 소진` 화면이 드러난다.
+
+- 게임오버 판정, `Time.timeScale = 0`, 오버레이 표시는 기존 매니저가 그대로 한다. 장면은 `GameOverOverlay/JumpscareView`만 덮으므로 R·`Retry?`로 건너뛸 수 있다. 진행은 실제 시간이며 프레임당 1/30초로 제한한다.
+- 화면·엄마 모델·충격 Volume은 점프스케어와 같은 `JumpscareCamera`·`JumpscareView`·`JumpscareMother`·`JumpscareImpactVolume`을 쓴다. 엄마 모델은 공통 어두운 외형 그대로 실루엣으로 쓰고 눈만 `Eye Brightness`(1.2배)로 밝힌다. 공용 배우는 건드리지 않는다.
+- 문은 `DoorController.SetOpenImmediate`로 열고 끝나거나 취소되면 닫는다. 문틈 불빛은 `HallwayDoorLight.SetOverrideLevel`/`ClearOverride`로 제어한다.
+- 게임기는 `HandheldConsoleView.SetExternalShake`(떨림)와 `ForceLowerOver`(빠른 내림)만 요청하며, 끝나면 `SetForceLowered(false, false)`로 해제한다. 숨김·발각 판정에는 영향이 없다.
+- 발소리 외의 쿵·쾅·딸깍은 `Slam Clip`·`Door Bang Clip`·`Switch Clip`을 비우면 코드로 합성한다.
+- 씬 배치는 `Tools > Art > Place Lives Depleted Scene`(`Assets/_Art/Editor/LivesDepletedSceneBuilder.cs`)이 만든다. 점프스케어·피드백 도구를 먼저 실행해야 한다. 엄마 자리(`DoorwaySpot`)는 일반 방문 경로의 `Doorway`→`OutsideDoor` 75% 지점을 문틀 가운데로 맞춘 곳이고, `HallwayGlow`는 그 0.35m 뒤(더 멀면 복도 벽에 가림), `RoomLight`는 `Map/Light_Ceiling*` 바로 아래다. 다시 실행하면 `LivesDepletedScene`만 새로 만들며 저장하지 않는다.
+
+## 게임오버·경고 연출
+
+`Tools > Art > Place MainGame Feedback FX`(`Assets/_Art/Editor/MainGameFeedbackBuilder.cs`)가 아래 구성을 MainGame에 배치한다. 다시 실행하면 도구가 만든 오브젝트만 지우고 새로 만들며, 저장은 하지 않는다. 추가 UI는 Text뿐이며 새 Image는 만들지 않는다.
+
+- **사망 원인**: 게임오버 화면의 `Game over reason`(한석민 `MainGameArtworkHUD`가 씀)에 `사망 원인 · 엄마에게 발각` 또는 `사망 원인 · 목숨 소진`을 표시한다. 어떤 엄마 이벤트였는지는 표시하지 않는다. 한글을 위해 글꼴을 `Galmuri11 SDF`(크기 34)로 바꿨다.
+- **결과 요약**(`GameOverOverlay/Game over summary`, `GameOverSummary`): 사망 원인 아래 `N일차 · 클리어 n/18`을 흐리게 표시한다. `Format`으로 문구를 바꾼다. 목표 수는 `MiniGameManager.TotalMiniGamesToClear`를 읽는다. `JumpscareView`는 계속 오버레이의 마지막 자식이다.
+- **일차 시계**(`DayTransitionCanvas/ClockText`, `DayTransitionClock`): 일차 문구 아래에 `PM 11:41`처럼 표시하고 콜론이 깜빡이며, `Tick After Seconds`(0.8초) 뒤 1분이 넘어간다. 일차마다 `Minutes Per Day`(17분)씩 늦어진다. 같은 CanvasGroup 아래라 일차 문구와 함께 페이드된다.
+- **발각 경고 비네트**(`MainGameEvents/DetectionWarningVignette`): 게임기를 숨긴 동안 Director의 발각 구간이면 붉은 Vignette 전역 Volume(우선순위 40, 프로필 `Assets/_Art/Settings/DetectionWarningProfile.asset`)의 가중치를 `Minimum Pulse`~1 사이로 맥동시킨다. 게임기를 든 상태의 발각은 즉시 게임오버이므로 대상이 아니다. 게임오버·목표 달성 시 꺼진다.
+- **문틈 불빛**(`MainGameEvents/HallwayDoorLight`): 연결된 발소리 AudioSource(문 방문·돌진·발소리만·천장 등장의 `footstepsSource`, 같은 소스는 한 번만)가 재생 중이거나 방문이 닫혀 있지 않으면 문 아래 `DoorGapStrip`(Unlit 띠, 머티리얼 `M_DoorGapGlow`)과 `DoorSpillLight`(그림자 없는 Point Light)를 `Fade Seconds`에 걸쳐 켠다. 색은 PropertyBlock으로만 바꾼다. 문 위치를 옮기면 도구를 다시 실행한다.
+
 ## 1인칭 게임기와 손
 
 `Base/Main Camera/HandheldConsoleRig`는 게임기(`HandheldConsole` 프리팹)와 그것을 쥔 손이다. `HandheldConsoleView`가 게임기 화면(`Screen` 렌더러)을 매니저의 미니게임 viewport(기본 70%)에 맞춰 매 프레임 위치·크기를 정하므로, 미니게임 화면이 게임기 화면 안에 그려진 것처럼 보인다. 70% viewport에서는 게임기 폭이 화면보다 넓어 그립과 손은 화면 좌우 바깥에 걸친다. 16:9가 아닌 해상도에서는 화면 쪽이 viewport를 덮도록 맞추고 남는 부분은 꺼진 화면색으로 보인다.
@@ -341,6 +395,9 @@ Shift를 놓으면 화면이 돌아오고 기존 Tab 상태를 유지한다. 숨
 - 옮겨 그리는 동안에는 방 카메라의 색 보정이 미니게임 화면에도 한 번 더 걸려 조금 연하고 붉게 보이며 한 프레임 늦다. 짧은 순간이라 눈에 띄지 않게 `Raise Seconds`를 짧게 둔다. 이 기능을 끄려면 `Live Screen Material`을 비운다.
 - 내리는 모양은 `Lower Drop`(화면 높이 배수, 0.85), `Lower Forward`(앞으로 밀리는 거리, 0.15), `Lower Tilt Degrees`(윗부분이 앞으로 눕는 각도, 55°)로 조절한다. `Lower Drop`이 너무 크면 중간에 일찍 화면 밖으로 빠져 눕는 동작이 보이지 않는다. 연출은 실제 시간으로 진행해 게임오버의 timeScale 0에도 멈추지 않는다.
 - 매니저 상태(`IsMiniGameHidden`, `IsGameFinished`, `MiniGameViewportRect`)는 조회만 하며 viewport·숨김 정책은 바꾸지 않는다.
+- `SetForceLowered(bool, immediate)`는 연출용 강제 내림이다. 켜 두는 동안 Shift 상태와 상관없이 게임기를 내린 상태로 두며, `immediate`면 내리는 애니메이션 없이 바로 쉬는 팔로 바꾼다. 발각 점프스케어와 목숨 소진 장면이 사용하며 숨김·발각 판정에는 영향이 없다.
+- `ForceLowerOver(seconds)`는 같은 강제 내림을 지정한 시간에 걸쳐 한다(목숨 소진 장면의 내리치기). 해제는 `SetForceLowered(false, ...)`이며 내리는 시간도 기본값으로 돌아간다.
+- `SetExternalShake(degrees)`는 연출용 손 떨림이다. 0보다 큰 동안 게임기가 움직이는 것으로 보고 미니게임 화면을 게임기 화면 텍스처로 옮겨 그린다(연출 카메라에도 화면이 보이게). 0이면 끈다.
 - Inspector의 `Screen Distance`는 카메라에서 게임기 화면까지의 거리다. Near Clip(0.3)보다 커야 버튼·엄지가 잘리지 않는다. 거리를 바꿔도 화면 정렬은 유지되고 게임기의 실제 크기만 달라진다.
 - 편집 모드에서는 매 프레임 갱신되지 않으므로 컴포넌트 우클릭 → `Fit To Viewport Now`로 배치를 다시 맞춘다. 쉬는 팔 전환은 플레이 중에만 한다.
 - 손 모양·쉬는 팔은 `Tools > Art > Build Player In Bed`(`Assets/_Art/Editor/PlayerInBedBuilder.cs`)로 다시 생성한다. 씬 배치·참조 연결은 `Tools > Art > Place Handheld Console Rig (Active Scene)`이다.

@@ -54,6 +54,12 @@ public sealed class HandheldConsoleView : MonoBehaviour
     private bool? lastVisible;
     // 0 = 들고 있음, 1 = 이불 속으로 다 내림. 숨김 판정과 무관한 화면 연출용 값이다.
     private float lowered;
+    // 외부 연출(엄마 발각 점프스케어·목숨 소진 장면)이 요청한 강제 내림. 숨김·발각 판정에는 쓰이지 않는다.
+    private bool forceLowered;
+    // 강제 내림에만 쓰는 내리는 시간(초). 0보다 작으면 lowerSeconds를 쓴다(목숨 소진 장면의 내리치기).
+    private float forceLowerSeconds = -1f;
+    // 외부 연출이 더하는 손 떨림 각도(목숨 소진 장면의 분노). 0이면 없음.
+    private float externalShake;
 
     // 움직이는 동안 미니게임 화면을 게임기 화면에 옮겨 그리기 위한 상태.
     private RenderTexture screenTexture;
@@ -66,6 +72,43 @@ public sealed class HandheldConsoleView : MonoBehaviour
 
     /// <summary>지금 미니게임 화면을 게임기 화면 텍스처로 옮겨 그리는 중인지(테스트·디버그용 읽기 전용).</summary>
     public bool IsScreenRoutedToConsole => routedCamera != null;
+
+    /// <summary>외부 연출이 게임기를 강제로 내린 상태인지(읽기 전용).</summary>
+    public bool IsForceLowered => forceLowered;
+
+    /// <summary>
+    /// 외부 연출(MotherJumpscare)이 게임기를 내린 상태로 고정하거나 해제한다. immediate면 내리는 동작 없이 이번 프레임에 바로 내린다.
+    /// 해제하면 원래 규칙(Shift 숨김·목표 달성)으로 돌아가 평소 속도로 다시 든다. 매니저의 숨김 상태는 바꾸지 않는다.
+    /// </summary>
+    public void SetForceLowered(bool value, bool immediate)
+    {
+        forceLowered = value;
+        forceLowerSeconds = -1f;
+        if (!Application.isPlaying) return;
+        if (value && immediate) lowered = 1f;
+        Refresh(0f);
+    }
+
+    /// <summary>
+    /// 외부 연출(MotherLivesDepletedScene)이 게임기를 평소와 다른 시간(seconds)에 걸쳐 내려 고정한다(내리치기).
+    /// 해제는 SetForceLowered(false, ...)로 하며, 그때 내리는 시간도 기본값으로 돌아간다. 매니저의 숨김 상태는 바꾸지 않는다.
+    /// </summary>
+    public void ForceLowerOver(float seconds)
+    {
+        forceLowered = true;
+        forceLowerSeconds = Mathf.Max(0f, seconds);
+        if (!Application.isPlaying) return;
+        Refresh(0f);
+    }
+
+    /// <summary>
+    /// 외부 연출이 게임기를 쥔 손에 떨림(최대 각도)을 더한다. 0이면 끈다. 떨리는 동안은 움직이는 중으로 보고
+    /// 미니게임 화면을 게임기 화면 텍스처로 옮겨 그린다(연출 카메라에도 화면이 보이도록). 숨김·발각 판정과는 무관하다.
+    /// </summary>
+    public void SetExternalShake(float degrees)
+    {
+        externalShake = Mathf.Max(0f, degrees);
+    }
 
     private void OnEnable()
     {
@@ -113,7 +156,8 @@ public sealed class HandheldConsoleView : MonoBehaviour
         if (Application.isPlaying)
         {
             float target = ShouldLower() ? 1f : 0f;
-            float seconds = target > lowered ? lowerSeconds : raiseSeconds;
+            float down = forceLowered && forceLowerSeconds >= 0f ? forceLowerSeconds : lowerSeconds;
+            float seconds = target > lowered ? down : raiseSeconds;
             lowered = seconds <= 0f ? target : Mathf.MoveTowards(lowered, target, deltaTime / seconds);
         }
         else
@@ -138,7 +182,8 @@ public sealed class HandheldConsoleView : MonoBehaviour
     {
         if (!Application.isPlaying || screenRenderer == null || liveScreenMaterial == null) return;
 
-        Camera miniCamera = lowered > 0f && miniGameManager != null && miniGameManager.IsMiniGameActive ? FindMiniGameCamera() : null;
+        // 외부 떨림 중에도 화면 렌더러가 움직이므로 같은 방식으로 옮겨 그린다.
+        Camera miniCamera = (lowered > 0f || externalShake > 0f) && miniGameManager != null && miniGameManager.IsMiniGameActive ? FindMiniGameCamera() : null;
         if (miniCamera == null || !miniCamera.enabled || !miniCamera.gameObject.activeInHierarchy)
         {
             StopScreenRouting();
@@ -206,9 +251,10 @@ public sealed class HandheldConsoleView : MonoBehaviour
         return null;
     }
 
-    // 게임기를 내릴지: 숨김(Shift)이나 목표 달성 뒤에는 내린다. 미니게임 로딩 중에는 꺼진 화면의 게임기를 계속 든다.
+    // 게임기를 내릴지: 숨김(Shift)이나 목표 달성 뒤, 외부 연출의 강제 내림 중에는 내린다. 미니게임 로딩 중에는 꺼진 화면의 게임기를 계속 든다.
     private bool ShouldLower()
     {
+        if (forceLowered) return true;
         if (miniGameManager == null) return false;
         return miniGameManager.IsMiniGameHidden || miniGameManager.IsGameFinished;
     }
@@ -254,6 +300,15 @@ public sealed class HandheldConsoleView : MonoBehaviour
         Quaternion rotation = Quaternion.Euler(lowerTiltDegrees * t, 0f, 0f);
         Vector3 offset = new Vector3(0f, -lowerDrop * viewHeight, lowerForward * viewHeight) * t;
         Vector3 position = targetCenter - rotation * screenCenter + offset;
+
+        // 외부 연출의 손 떨림: 실제 시간 기반의 빠른 흔들림을 회전·위치에 더한다(게임오버의 timeScale 0에서도 움직임).
+        if (Application.isPlaying && externalShake > 0f)
+        {
+            float time = Time.unscaledTime * 22f;
+            float nx = Mathf.PerlinNoise(time, 3f) * 2f - 1f, ny = Mathf.PerlinNoise(time, 11f) * 2f - 1f, nz = Mathf.PerlinNoise(time, 19f) * 2f - 1f;
+            rotation = Quaternion.Euler(nx * externalShake, ny * externalShake, nz * externalShake * 1.5f) * rotation;
+            position += new Vector3(ny, nx, 0f) * viewHeight * 0.004f * externalShake;
+        }
 
         // 같은 값이면 쓰지 않아 편집 중 씬이 매 프레임 변경됨으로 표시되지 않게 한다.
         Transform rig = transform;

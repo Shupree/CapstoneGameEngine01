@@ -58,6 +58,8 @@ public class MiniGameManager : SingletonMono<MiniGameManager>
 
     // 현재 클리어한 미니게임 수
     public int CurrentClearedCount => currentClearedCount;
+    // 게임오버 요약 등 화면 표시용 조회. 목표 판정은 기존 OnMiniGameCleared가 그대로 담당합니다.
+    public int TotalMiniGamesToClear => totalMiniGamesToClear;
     public int CurrentLives => currentLives;
     public bool IsGameOver => isGameOver;
     public bool IsGameFinished { get; private set; }
