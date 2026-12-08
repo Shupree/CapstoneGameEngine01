@@ -62,13 +62,14 @@ namespace GE.MiniGames.PlayModeTests
                 if(n==3)
                 {
                     var view=game.GetComponent<Sorting.SortingView>(); var previews=Field<GameObject[]>(view,"stackCards");
-                    Assert.That(previews.Length,Is.EqualTo(2));
-                    for(int i=0;i<2;i++)
+                    // 23픽셀 장난감을 9픽셀 간격으로 겹쳐 다음 다섯 개를 표시합니다.
+                    Assert.That(previews.Length,Is.EqualTo(5));
+                    for(int i=0;i<previews.Length;i++)
                     {
                         Assert.That(previews[i].activeInHierarchy,Is.True);
                         Assert.That(previews[i].transform.IsChildOf(ui.field),Is.True);
                         Assert.That(previews[i].GetComponentsInParent<CanvasGroup>().All(g=>g.alpha>0),Is.True);
-                        Assert.That(((RectTransform)previews[i].transform).anchoredPosition.y,Is.EqualTo(32*(i+1)));
+                        Assert.That(((RectTransform)previews[i].transform).anchoredPosition.y,Is.EqualTo(-6+9*(i+1)));
                         Assert.That(((Sorting.SortingGame)game).Model.TryPeek(i+1,out var item),Is.True);
                         Assert.That(previews[i].GetComponent<Image>().sprite,Is.SameAs(Field<Sprite[]>(view,"itemSprites")[(int)item]));
                     }

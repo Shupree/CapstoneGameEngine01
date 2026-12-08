@@ -103,8 +103,13 @@ namespace GE.MiniGames.Tests
                 game.StartGame();
                 view.Refresh();
                 var bird = (Image)typeof(FlappyView).GetField("bird", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(view);
-                Assert.That(Vector2.Distance(bird.rectTransform.sizeDelta, bird.sprite.rect.size * (1.8f * FlappyRules.BirdSizeScale)), Is.LessThan(0.001f));
-                Assert.That(Vector2.Distance(game.Model.BirdHalfSize * 120f, bird.rectTransform.sizeDelta), Is.LessThan(0.001f));
+                Assert.That(Vector2.Distance(bird.rectTransform.sizeDelta, bird.sprite.rect.size), Is.LessThan(0.001f));
+                Assert.That(Vector2.Distance(game.Model.BirdHalfSize * (2 * FlappyRules.PixelsPerUnit), bird.rectTransform.sizeDelta), Is.LessThan(0.001f));
+                // 새 실행은 배경의 첫 열에서 시작하고 수평 경계를 넘어가도 텍스처가 반복됩니다.
+                var water = game.GetComponent<MiniGameScreenUI>().field.GetComponentInChildren<RawImage>();
+                Assert.That(water.texture.wrapModeU, Is.EqualTo(TextureWrapMode.Repeat));
+                Assert.That(water.uvRect.x, Is.Zero);
+                Assert.That(water.uvRect.width, Is.EqualTo(100f / 127).Within(0.0001f));
                 foreach (string field in new[] { "lowerPipes", "upperPipes" })
                 {
                     var images = (Image[])typeof(FlappyView).GetField(field, BindingFlags.Instance | BindingFlags.NonPublic).GetValue(view);
@@ -113,12 +118,13 @@ namespace GE.MiniGames.Tests
                     for (int i = 0; i < images.Length; i++)
                     {
                         var image = images[i];
-                        Assert.That(Vector2.Distance(image.rectTransform.sizeDelta, image.sprite.rect.size * 1.8f), Is.LessThan(0.001f));
+                        Assert.That(Vector2.Distance(image.rectTransform.sizeDelta, image.sprite.rect.size), Is.LessThan(0.001f));
                         float width = field == "lowerPipes" ? game.Model.Pipes[i].LowerWidth : game.Model.Pipes[i].UpperWidth;
-                        Assert.That(width * 60f, Is.EqualTo(image.rectTransform.sizeDelta.x).Within(0.001f));
+                        Assert.That(width * FlappyRules.PixelsPerUnit, Is.EqualTo(image.rectTransform.sizeDelta.x).Within(0.001f));
                         float tip = image.rectTransform.anchoredPosition.y + (field == "lowerPipes" ? 1 : -1) * image.rectTransform.sizeDelta.y * 0.5f;
-                        float expected = (game.Model.Pipes[i].GapY + (field == "lowerPipes" ? -1 : 1) * rules.gapHeight * 0.5f) * 60f;
-                        Assert.That(tip, Is.EqualTo(expected).Within(0.001f));
+                        float expected = (game.Model.Pipes[i].GapY + (field == "lowerPipes" ? -1 : 1) * rules.gapHeight * 0.5f) * FlappyRules.PixelsPerUnit;
+                        // 중앙에서 반 픽셀 떨어진 화면 경계까지 고려해 실제 픽셀 위치를 검사합니다.
+                        Assert.That(tip, Is.EqualTo(Mathf.Round(expected + 37.5f) - 37.5f).Within(0.001f));
                     }
                 }
                 Capture(game, "Native-Scale", 1280, 960);
@@ -142,6 +148,14 @@ namespace GE.MiniGames.Tests
                     if (nearPipe) goal = (bottom + top) / 2;
                     if (model.BirdY < goal - 0.25f && model.Velocity <= 0) model.Flap();
                     model.Step(1f / 60f);
+                    if ((frame == 300 || frame == 900) && seed == 0)
+                    {
+                        // 첫 반복 경계 전후에 모델 이동 거리로 계산한 UV를 실제 뷰와 대조합니다.
+                        view.Refresh();
+                        float distance = (rules.firstPipeX - model.Pipes[0].X) * FlappyRules.PixelsPerUnit * 0.35f;
+                        Assert.That(water.uvRect.x, Is.EqualTo(Mathf.Repeat(Mathf.Floor(distance), 127) / 127).Within(0.0001f));
+                        if (frame == 300) Capture(game, "Pixel-Play", 1000, 750);
+                    }
                 }
                 Assert.That(model.Result, Is.EqualTo(FlappyStep.Success), "seed " + seed);
                 Assert.That(model.Passed, Is.EqualTo(18));
@@ -162,6 +176,8 @@ namespace GE.MiniGames.Tests
             {
                 camera.targetTexture = rt;
                 game.GetComponent<FlappyView>().Refresh();
+                Canvas.ForceUpdateCanvases();
+                game.GetComponent<MiniGameScreenUI>().Refresh();
                 Canvas.ForceUpdateCanvases();
                 if (UnityEngine.Rendering.GraphicsSettings.currentRenderPipeline != null)
                     UnityEngine.Rendering.RenderPipeline.SubmitRenderRequest(camera,

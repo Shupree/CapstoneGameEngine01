@@ -25,10 +25,10 @@ namespace GE.MiniGames.FlappyBird
         public int randomSeed = -1;
         // 해초 한 쌍을 완전히 통과할 때 한 번씩 집계하여 18회에 성공합니다.
         public const int Goal = 18;
-        public const float Width = 16f, Height = 9f, BirdX = -3.5f;
+        public const float Width = 12f, Height = 9f, BirdX = -2.4f;
         public const float BirdHalfWidth = 0.3f, BirdHalfHeight = 0.24f;
-        // 스프라이트 유무와 관계없이 표시와 판정의 가로·세로를 모두 30% 줄입니다.
-        public const float BirdSizeScale = 0.7f;
+        // 세로 물리 단위는 유지하고 화면의 한 원본 픽셀을 같은 거리로 환산합니다.
+        public const float PixelsPerUnit = 75f / Height;
 
         // Inspector 입력을 안전한 범위로 한정하고 실행별 복사본을 사용합니다.
         public FlappyRules ValidatedCopy()
@@ -55,6 +55,7 @@ namespace GE.MiniGames.FlappyBird
         // 위·아래 해초는 서로 다른 원본을 사용할 수 있으므로 판정 폭도 각각 보관합니다.
         public float LowerWidth { get; internal set; }
         public float UpperWidth { get; internal set; }
+        internal bool[,] LowerMask, UpperMask;
     }
 
     // 공통 컨트롤러가 시간과 눌림 순간을 전달하며, 이 모델은 로컬 규칙만 판정합니다.
@@ -67,7 +68,18 @@ namespace GE.MiniGames.FlappyBird
         public float Velocity { get; private set; }
         public int Passed { get; private set; }
         public FlappyStep Result { get; private set; }
-        public Vector2 BirdHalfSize { get; internal set; } = new Vector2(FlappyRules.BirdHalfWidth, FlappyRules.BirdHalfHeight) * FlappyRules.BirdSizeScale;
+        public Vector2 BirdHalfSize { get; internal set; } = new Vector2(FlappyRules.BirdHalfWidth, FlappyRules.BirdHalfHeight);
+
+        internal bool[,] BirdMask;
+
+        // 화면 좌하단을 원점으로 삼아 표시와 판정 모두 같은 픽셀 경계로 반올림합니다.
+        internal static Vector2Int BirdOrigin(float y, Vector2 half) => new Vector2Int(
+            Mathf.RoundToInt((FlappyRules.Width / 2 + FlappyRules.BirdX - half.x) * FlappyRules.PixelsPerUnit),
+            Mathf.RoundToInt((FlappyRules.Height / 2 + y - half.y) * FlappyRules.PixelsPerUnit));
+
+        internal static Vector2Int WeedOrigin(float x, float tip, Vector2 size, bool upper) => new Vector2Int(
+            Mathf.RoundToInt((x + FlappyRules.Width / 2) * FlappyRules.PixelsPerUnit - size.x / 2),
+            Mathf.RoundToInt((tip + FlappyRules.Height / 2) * FlappyRules.PixelsPerUnit) - (upper ? 0 : (int)size.y));
 
         public FlappyModel(FlappyRules rules)
         {
@@ -135,6 +147,23 @@ namespace GE.MiniGames.FlappyBird
         // 원본마다 다른 폭으로 접촉 구간을 계산하되 기존 연속 충돌 검사와 최고점 검사를 유지합니다.
         private bool HitsPipe(FlappyPipe pipe, float width, bool upper, float oldX, float oldY, float oldVelocity, float dt)
         {
+            var weed = upper ? pipe.UpperMask : pipe.LowerMask;
+            if (BirdMask != null && weed != null)
+            {
+                // 매 물리 소단계에서 겹치는 픽셀만 검사합니다. 가는 잎 끝과 지느러미 주변 투명 영역은 통과합니다.
+                if (Mathf.Abs(pipe.X - FlappyRules.BirdX) > width / 2 + BirdHalfSize.x + 1f / FlappyRules.PixelsPerUnit) return false;
+                var bird = BirdOrigin(BirdY, BirdHalfSize);
+                var size = new Vector2Int(weed.GetLength(0), weed.GetLength(1));
+                float tip = pipe.GapY + (upper ? 1 : -1) * Rules.gapHeight / 2f;
+                var offset = bird - WeedOrigin(pipe.X, tip, size, upper);
+                for (int y = Mathf.Max(0, -offset.y); y < Mathf.Min(BirdMask.GetLength(1), size.y - offset.y); y++)
+                {
+                    int row = upper ? size.y - 1 - (y + offset.y) : y + offset.y;
+                    for (int x = Mathf.Max(0, -offset.x); x < Mathf.Min(BirdMask.GetLength(0), size.x - offset.x); x++)
+                        if (BirdMask[x, y] && weed[x + offset.x, row]) return true;
+                }
+                return false;
+            }
             float extent = width / 2f + BirdHalfSize.x;
             if (oldX + extent < FlappyRules.BirdX || pipe.X - extent > FlappyRules.BirdX) return false;
             float enter = Mathf.Clamp01((oldX - FlappyRules.BirdX - extent) / (Rules.PipeSpeed * dt));

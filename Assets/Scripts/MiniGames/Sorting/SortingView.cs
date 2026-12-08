@@ -11,8 +11,10 @@ namespace GE.MiniGames.Sorting
         [SerializeField] private SortingGame game;
         [SerializeField] private Image currentItem;
         [SerializeField] private Sprite[] itemSprites;
-        // 앞에서부터 다음 1번째·2번째 물건의 Image입니다. 기존 씬 구성 API의 슬롯을 재사용합니다.
+        // 앞에서부터 차례로 보여 줄 대기열입니다. 남은 물건이 적으면 뒤쪽 슬롯부터 숨깁니다.
         [SerializeField] private GameObject[] stackCards;
+        [SerializeField] private RectTransform leftButton, rightButton, discardButton;
+        private Vector2 leftOrigin, rightOrigin, discardOrigin;
         [SerializeField] private TMP_Text progress, remaining, itemName, heading, description, hint;
         [SerializeField] private RectTransform progressFill;
         [SerializeField] private GameObject overlay;
@@ -69,11 +71,31 @@ namespace GE.MiniGames.Sorting
             if (game == null || currentItem == null) return;
             var model = game.Model;
             // 원본 배치에서 선택 방향으로 이동합니다. 다음 물건·재시도는 같은 원위치에서 시작합니다.
-            if (!originSaved) { itemOrigin = currentItem.rectTransform.anchoredPosition; originSaved = true; }
+            if (!originSaved)
+            {
+                itemOrigin = currentItem.rectTransform.anchoredPosition;
+                if (leftButton != null && rightButton != null && discardButton != null)
+                {
+                    leftOrigin = leftButton.anchoredPosition;
+                    rightOrigin = rightButton.anchoredPosition;
+                    discardOrigin = discardButton.anchoredPosition;
+                }
+                originSaved = true;
+            }
             Vector2 direction = game.MovingChoice == SortingChoice.Left ? Vector2.left
                 : game.MovingChoice == SortingChoice.Right ? Vector2.right : Vector2.down;
             float motion = game.SortProgress;
-            currentItem.rectTransform.anchoredPosition = itemOrigin + direction * (300f * motion * motion);
+            if (leftButton != null && rightButton != null && discardButton != null)
+            {
+                // 모델이 수락한 0.18초 분류 동작에 맞춰 버튼을 두 픽셀 눌렀다 복귀시킵니다.
+                // 별도 타이머가 없어 일시정지 시 같은 위치를 유지하고 재시도 시 원위치로 돌아갑니다.
+                float depth = Mathf.Round(2f * Mathf.Sin(motion * Mathf.PI));
+                leftButton.anchoredPosition = leftOrigin + Vector2.down * (game.MovingChoice == SortingChoice.Left ? depth : 0);
+                rightButton.anchoredPosition = rightOrigin + Vector2.down * (game.MovingChoice == SortingChoice.Right ? depth : 0);
+                discardButton.anchoredPosition = discardOrigin + Vector2.down * (game.MovingChoice == SortingChoice.Discard ? depth : 0);
+                currentItem.rectTransform.anchoredPosition = itemOrigin + direction * Mathf.Round(48f * motion * motion);
+            }
+            else currentItem.rectTransform.anchoredPosition = itemOrigin + direction * (300f * motion * motion);
             bool hasItem = model != null && model.Remaining > 0;
             currentItem.enabled = hasItem;
             itemName.text = hasItem ? ItemNames[(int)model.Current] : "완료";

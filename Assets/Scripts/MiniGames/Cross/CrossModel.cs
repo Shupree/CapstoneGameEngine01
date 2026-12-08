@@ -5,7 +5,7 @@ namespace GE.MiniGames.Cross
 {
     public enum CrossStep { Running, Collision, Success }
 
-    // 좌표는 HTML과 동일한 좌상단 원점의 픽셀 단위입니다. View에서만 Unity UI 좌표로 바꿉니다.
+    // 코스 좌상단을 원점으로 원본 픽셀 단위를 사용합니다. 속도 적분 후 표시와 충돌에서 같은 픽셀로 반올림합니다.
     public sealed class CrossCar
     {
         public int Row { get; }
@@ -17,13 +17,13 @@ namespace GE.MiniGames.Cross
         { Row = row; X = x; Speed = speed; Direction = direction; }
     }
 
-    // 차량 생성·격자 이동·충돌만 담당합니다. 시간 공급, 정지, 결과 통지는 공통 컨트롤러의 책임입니다.
+    // 달팽이 배치·격자 이동·충돌을 담당합니다. 시간 공급, 정지, 결과 통지는 공통 컨트롤러의 책임입니다.
     public sealed class CrossModel
     {
         // 출발 행을 제외한 전진 18칸이 목표입니다. 5번째 안전지대와 마지막 도착 행도 진행에 포함합니다.
-        public const int CellSize = 50, Columns = 10, RoadRows = 18, Rows = RoadRows + 1;
-        public const int Width = Columns * CellSize, Height = Rows * CellSize;
-        public const float PlayerSize = 36, CarWidth = 75, CarHeight = 36;
+        public const int CellSize = 10, LaneHeight = 11, Columns = 10, RoadRows = 18, Rows = RoadRows + 1;
+        public const int Width = Columns * CellSize, Height = Rows * LaneHeight, ViewportHeight = 75;
+        public const int PlayerSize = 8, CarWidth = 18, CarHeight = 8;
         private readonly List<CrossCar> cars = new List<CrossCar>();
         public IReadOnlyList<CrossCar> Cars => cars;
         public int PlayerColumn { get; private set; } = Columns / 2;
@@ -31,10 +31,12 @@ namespace GE.MiniGames.Cross
         // 출발 위치부터 전진한 칸 수를 표시하며, 뒤로 이동하면 진행률도 되돌아갑니다. 18칸 전진하면 0행입니다.
         public int CrossedLanes => Rows - 1 - PlayerRow;
         public float PlayerX => PlayerColumn * CellSize + (CellSize - PlayerSize) / 2;
-        public float PlayerY => PlayerRow * CellSize + (CellSize - PlayerSize) / 2;
+        public int PlayerY => ActorTop(PlayerRow);
+        public static int ActorTop(int row) => row * LaneHeight + 2;
+        public static int PixelX(float x) => (int)Math.Floor(x + .5f);
         public CrossStep Result { get; private set; }
 
-        // 출발점 기준 5칸과 양 끝 행은 차량 생성과 화면 표시가 공유하는 안전 구간입니다.
+        // 출발점 기준 5칸과 양 끝 행은 달팽이 생성과 화면 표시가 공유하는 안전 구간입니다.
         public static bool IsSafeRow(int row) => row == 0 || row == Rows - 1
             || Rows - 1 - row == 5;
 
@@ -45,9 +47,9 @@ namespace GE.MiniGames.Cross
             {
                 if (IsSafeRow(row)) continue;
                 int direction = random.NextDouble() > .5 ? 1 : -1;
-                // HTML의 (1.2~3.2)*0.8 px/16.66ms를 Unity의 초 단위 속도로 변환합니다.
-                float speed = (float)((random.NextDouble() * 2 + 1.2) * .8 / .01666);
-                // HTML 주석과 달리 실제 코드의 차량 수는 차선당 1~2대입니다.
+                // 기존 500폭 코스를 100픽셀로 환산해 화면을 가로지르는 시간과 생성 분포를 유지합니다.
+                float speed = (float)((random.NextDouble() * 2 + 1.2) * .8 / (.01666 * 5));
+                // 기존 차선당 장애물 수를 유지해 한 줄에 달팽이 한두 마리가 움직입니다.
                 int count = random.Next(1, 3);
                 for (int i = 0; i < count; i++)
                     cars.Add(new CrossCar(row, i * (Width / (float)count) + (float)random.NextDouble() * CellSize, speed, direction));
@@ -98,11 +100,40 @@ namespace GE.MiniGames.Cross
             return Result;
         }
 
-        // 같은 차선은 Y 범위가 반드시 겹치므로 X의 AABB만 검사합니다. 가장자리만 맞닿으면 HTML처럼 통과합니다.
+        // 같은 행에서만 접촉합니다. 프레임 사이에 지나간 픽셀도 검사하되 화면 반대편으로 래핑하는 구간은 제외합니다.
         private bool Overlaps(CrossCar car, float before, float after)
         {
-            return car.Row == PlayerRow && PlayerX < Math.Max(before, after) + CarWidth
-                && PlayerX + PlayerSize > Math.Min(before, after);
+            if (car.Row != PlayerRow) return false;
+            int left = (int)PlayerX;
+            int first = Math.Max(PixelX(Math.Min(before, after)), left - CarWidth + 1);
+            int last = Math.Min(PixelX(Math.Max(before, after)), left + PlayerSize - 1);
+            for (int x = first; x <= last; x++)
+                if (TouchesPixels(x - left, car.Direction)) return true;
+            return false;
+        }
+
+        // 위에서 아래 순서이며 최하위 비트가 왼쪽 픽셀입니다. 다섯 껍질 색은 같은 알파 실루엣을 씁니다.
+        private static readonly int[] PlayerMask = { 0, 60, 126, 126, 126, 126, 60, 0 };
+        private static readonly int[] SnailLeft = { 0x3fc0, 0x7fe1, 0x7ff1, 0x7ff7, 0xffff, 0x1ffff, 0x3fffe, 0xfffc };
+        private static readonly int[] SnailRight = Array.ConvertAll(SnailLeft, MirrorRow);
+
+        private static int MirrorRow(int pixels)
+        {
+            int flipped = 0;
+            for (int x = 0; x < CarWidth; x++)
+                flipped = (flipped << 1) | ((pixels >> x) & 1);
+            return flipped;
+        }
+
+        internal static bool TouchesPixels(int offset, int direction)
+        {
+            var snail = direction < 0 ? SnailLeft : SnailRight;
+            for (int y = 0; y < PlayerSize; y++)
+            {
+                int aligned = offset < 0 ? snail[y] >> -offset : snail[y] << offset;
+                if ((aligned & PlayerMask[y]) != 0) return true;
+            }
+            return false;
         }
     }
 }

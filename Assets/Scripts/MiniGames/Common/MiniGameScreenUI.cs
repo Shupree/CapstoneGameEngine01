@@ -19,6 +19,9 @@ namespace GE.MiniGames
         public string startTitle, startGoal, startControls;
         public GameObject startPanel;
         public bool externalLives;
+        // 원본 픽셀 좌표로 제작된 씬에서만 켭니다. 시작·결과 패널은 기존 상태 이벤트를 사용합니다.
+        public bool usePixelField;
+        private Canvas screenCanvas;
 
         // 메인에서 목숨 HUD를 담당할 때 로컬 하트는 중복 표시하지 않습니다.
         public void SetExternalLives(bool value) { externalLives=value; }
@@ -29,6 +32,12 @@ namespace GE.MiniGames
             if(game==null) return;
             // 게임기 안에 들어가는 가장 큰 4:3 화면을 구합니다. 폭만 늘려 그림을 변형하지 않습니다.
             var safe=(RectTransform)playArea.parent;
+            if (usePixelField)
+            {
+                FitPixelField(safe);
+                RefreshStartPanel();
+                return;
+            }
             float frameScale=Mathf.Min((surface.rect.width-24)/960f,(surface.rect.height-24)/720f);
             safe.localScale=Vector3.one*Mathf.Max(.01f,frameScale);
             var size=field.rect.size;
@@ -59,6 +68,31 @@ namespace GE.MiniGames
                 : game is DeadPixel.DeadPixelGame pixel ? pixel.Model?.TimeLeft ?? -1 : -1;
             timer.gameObject.SetActive(remaining>=0);
             if(remaining>=0) timer.text=$"남은 시간 {remaining:F1}초";
+            RefreshStartPanel();
+        }
+
+        // 카메라의 실제 표시 영역에 들어가는 가장 큰 정수 배율로 화면 전체를 확대합니다.
+        // 메인 게임기가 원본보다 작게 표시되는 경우에도 동일 배율로 축소해 네 변을 보존합니다.
+        private void FitPixelField(RectTransform safe)
+        {
+            if (screenCanvas == null) screenCanvas = surface.GetComponent<Canvas>();
+            Rect viewport = screenCanvas.pixelRect;
+            if (viewport.width <= 0 || viewport.height <= 0) return;
+            Vector2 source = field.rect.size;
+            float fit = Mathf.Min(viewport.width / source.x, viewport.height / source.y);
+            float zoom = fit >= 1f ? Mathf.Floor(fit) : fit;
+            float unitsPerPixel = surface.rect.width / viewport.width;
+            float frameScale = source.x * zoom * unitsPerPixel / safe.rect.width;
+            safe.localScale = new Vector3(frameScale, frameScale, 1);
+            field.localScale = Vector3.one * (safe.rect.width / source.x);
+            // 홀수 크기 뷰포트에서도 좌하단을 물리 픽셀 경계에 맞춥니다.
+            Vector2 origin = viewport.center - source * (zoom * 0.5f);
+            safe.anchoredPosition = (new Vector2(Mathf.Round(origin.x), Mathf.Round(origin.y)) - origin) * unitsPerPixel;
+        }
+
+        private void RefreshStartPanel()
+        {
+            if (ready == null) return;
             // 제목/목표/조작을 정확히 세 줄로 표시하고 시작 입력은 기존 R 처리에 맡깁니다.
             bool waiting=game.State==MiniGameState.Ready;
             if(startPanel!=null) startPanel.SetActive(waiting);

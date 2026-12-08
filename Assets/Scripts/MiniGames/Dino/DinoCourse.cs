@@ -19,9 +19,9 @@ namespace GE.MiniGames.Dino
         {
             var random = rules.randomSeed < 0 ? new System.Random() : new System.Random(rules.randomSeed);
             var result = new List<DinoObstacle>();
-            // 마지막 장애물 뒤 착지 여유는 현재 최고 속도로 확보합니다. 간격의 100% 기준은 별도로 유지합니다.
+            // 마지막 장애물 뒤 착지 공간도 기존 코스 설계 속도를 기준으로 확보합니다.
             var fastest = rules.ValidatedCopy();
-            fastest.speed = rules.MaximumSpeed;
+            fastest.speed = rules.CourseMaximumSpeed;
             var current = Pick(random, rules, DinoObstacleKind.Cactus);
             current.CourseX = rules.DinosaurFront + rules.speed * rules.firstArrivalSeconds;
             while (current.CourseX + rules.Size(current.Kind, current.Variant).x <=
@@ -32,7 +32,8 @@ namespace GE.MiniGames.Dino
                 float interval = SampleInterval(random, rules);
                 // 최소 간격 보정을 마지막에 적용하면 짧은 구간이 모두 같은 길이가 됩니다.
                 // 기존 실제 간격을 100%로 계산한 뒤 60~110%를 독립 추첨해 최종 배치에 반영합니다.
-                next.CourseX = current.CourseX + ReferenceSpacing(rules, current, next, interval) * SampleSpacingScale(random);
+                float sampled = ReferenceSpacing(rules, current, next, interval) * SampleSpacingScale(random);
+                next.CourseX = current.CourseX + PlayableSpacing(rules, current, next, sampled);
                 current = next;
             }
             return result;
@@ -44,6 +45,14 @@ namespace GE.MiniGames.Dino
         {
             var reference = rules.ValidatedCopy(); reference.speed = rules.speed * 2.2f;
             return Mathf.Max(rules.speed * interval, reference.speed * MinimumInterval(reference, previous, next));
+        }
+
+        // 먼저 기존 분포로 뽑은 뒤 그 위치의 코스 설계 속도에서 착지·자세 전환이 불가능한 간격만 보정합니다.
+        public static float PlayableSpacing(DinoRules rules, DinoObstacle previous, DinoObstacle next, float sampled)
+        {
+            var timing = rules.ValidatedCopy();
+            timing.speed = rules.CourseSpeedAtDistance(previous.CourseX - rules.DinosaurFront + sampled);
+            return Mathf.Max(sampled, timing.speed * MinimumInterval(timing, previous, next));
         }
 
         public static float SampleSpacingScale(System.Random random) => Mathf.Lerp(.6f, 1.1f, (float)random.NextDouble());

@@ -6,8 +6,9 @@ namespace GE.MiniGames.Snake
     public sealed class SnakeGame : MiniGameController
     {
         [Header("Snake rules")]
-        [SerializeField, Range(4, 20)] private int boardWidth = 10;
-        [SerializeField, Range(4, 20)] private int boardHeight = 10;
+        // 모델과 씬 생성기가 같은 규격을 사용해야 격자선과 벽 판정이 일치합니다.
+        public const int BoardWidth = 10;
+        public const int BoardHeight = 7;
         [SerializeField, Min(0.05f)] private float moveInterval = 0.25f;
         // 사과 목표는 18개로 통일하며 생성 위치와 뱀 이동 규칙은 유지합니다.
         private const int TargetApples = 18;
@@ -28,11 +29,9 @@ namespace GE.MiniGames.Snake
         // 시작/재시도 시 모델을 새로 만들어 몸·사과·점수를 초기화하고, 이전 이동 타이머도 제거합니다.
         protected override void OnResetGame()
         {
-            boardWidth = Mathf.Clamp(boardWidth, 4, 20);
-            boardHeight = Mathf.Clamp(boardHeight, 4, 20);
-            initialLength = Mathf.Clamp(initialLength, 1, boardWidth - 1);
+            initialLength = Mathf.Clamp(initialLength, 1, BoardWidth - 1);
             moveInterval = Mathf.Max(0.05f, moveInterval);
-            Model = new SnakeModel(boardWidth, boardHeight, TargetApples, initialLength,
+            Model = new SnakeModel(BoardWidth, BoardHeight, TargetApples, initialLength,
                 randomSeed < 0 ? (int?)null : randomSeed);
             elapsed = 0f;
         }

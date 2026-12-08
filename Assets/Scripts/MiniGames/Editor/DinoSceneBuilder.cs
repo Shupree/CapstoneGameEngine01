@@ -46,25 +46,30 @@ namespace GE.MiniGames.Editor
             canvas.renderMode = RenderMode.ScreenSpaceCamera; canvas.worldCamera = camera; canvas.planeDistance = 10;
             var scaler = canvasRoot.gameObject.AddComponent<CanvasScaler>();
             scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
-            scaler.referenceResolution = new Vector2(720, 330); scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.Expand;
-            var field = Panel("Playfield 720 x 330", canvasRoot, Vector2.zero, new Vector2(720, 330), Paper).rectTransform;
+            scaler.referenceResolution = new Vector2(960, 720); scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.Expand;
+            // 단독 생성 경로에서도 공통 픽셀 필드를 통해 100×75 전체를 같은 배율로 확대합니다.
+            var safe = Rect("Safe frame", canvasRoot, Vector2.zero, new Vector2(960, 720));
+            var area = Rect("Game area", safe, Vector2.zero, safe.sizeDelta);
+            var field = Panel("Playfield 100 x 75", area, Vector2.zero, new Vector2(100, 75), Color.white).rectTransform;
+            var screen = owner.AddComponent<MiniGameScreenUI>();
+            screen.game = game; screen.surface = canvasRoot; screen.playArea = area; screen.field = field; screen.usePixelField = true;
             field.gameObject.AddComponent<RectMask2D>();
-            var floor = Rect("Ground - same speed as obstacles", field, new Vector2(0, -133), new Vector2(720, 64)).gameObject.AddComponent<RawImage>();
-            floor.texture = art.ground.texture; floor.raycastTarget = false; floor.uvRect = new Rect(0, 0, 720f / 64, 1);
-            var runner = Panel("Dinosaur - replaceable art", field, new Vector2(-240, -73), new Vector2(48, 56), Color.white);
-            runner.sprite = art.dinosaurRun[0].sprite;
-            var flag = Panel("Finish flag", field, new Vector2(400, -74), new Vector2(28, 54), Color.white);
+            var floor = Rect("Background", field, Vector2.zero, field.sizeDelta).gameObject.AddComponent<RawImage>();
+            floor.texture = art.ground.texture; floor.raycastTarget = false;
+            // 씬을 새로 만들 때에도 양의 왼쪽 끝을 실제 충돌 위치에 맞춥니다.
+            float sheepCenterX = game.Settings.dinosaurLeft / DinoRules.UnitsPerArtPixel + art.start.rect.width * .5f - field.sizeDelta.x * .5f;
+            var runner = Panel("Sheep", field, new Vector2(sheepCenterX, -11.5f), art.start.rect.size, Color.white);
+            runner.sprite = art.start;
+            var flag = Panel("Finish flag", field, Vector2.zero, art.flag.rect.size, Color.white);
             flag.sprite = art.flag; flag.enabled = false;
-            Label("Index", field, font, "MINI GAME / 04", new Vector2(-290, 143), new Vector2(125, 20), 11, Ink);
-            Label("Title", field, font, "DINO RUN", new Vector2(295, 143), new Vector2(115, 20), 13, Ink);
-            var track = Panel("Progress track", field, new Vector2(0, 143), new Vector2(270, 7), new Color32(207, 211, 193, 255));
+            var track = Panel("Progress track", safe, Vector2.zero, Vector2.one, Color.clear);
             var fill = Panel("Progress fill", track.transform, Vector2.zero, Vector2.zero, Green).rectTransform;
-            fill.anchorMin = Vector2.zero; fill.anchorMax = new Vector2(0, 1); fill.offsetMin = fill.offsetMax = Vector2.zero;
-            var percentage = Label("Distance percentage", field, font, "0%", new Vector2(0, 121), new Vector2(120, 24), 16, Ink);
-            var overlay = Panel("Common state overlay", field, new Vector2(0, -28), new Vector2(720, 230), Paper);
+            var percentage = Label("Distance percentage", track.transform, font, "0%", Vector2.zero, Vector2.one, 16, Ink);
+            track.gameObject.SetActive(false);
+            var overlay = Panel("Common state overlay", safe, new Vector2(0, -28), new Vector2(720, 230), Paper);
             var title = Label("State title", overlay.transform, font, "크롬 공룡 게임", new Vector2(0, 75), new Vector2(650, 38), 25, Ink);
             var body = Label("State instructions", overlay.transform, font, game.StartInstructions, new Vector2(0, 7), new Vector2(690, 95), 17, Ink);
-            var prompt = Label("State prompt", overlay.transform, font, "Spacebar로 시작", new Vector2(0, -78), new Vector2(670, 30), 18, Green);
+            var prompt = Label("State prompt", overlay.transform, font, "R로 시작", new Vector2(0, -78), new Vector2(670, 30), 18, Green);
             var commonUI = owner.AddComponent<MiniGameTestUI>();
             commonUI.Configure(game, overlay.gameObject, title, body, prompt, game.StartInstructions);
             var uiFields = new SerializedObject(commonUI);
@@ -76,89 +81,27 @@ namespace GE.MiniGames.Editor
             Debug.Log("DINO_SCENE_BUILT " + ScenePath);
         }
 
-        // 코드의 다각형을 2px 도트로 채웁니다. 같은 다각형을 물리 실루엣에 저장해 빈 가지·날개 주변을 보존합니다.
+        // 04번 원본 스프라이트를 그대로 연결합니다. 프레임별 실루엣은 DinoFrame이 알파에서 읽습니다.
         private static DinoArt CreateArt()
         {
             string path = ArtPath + "/DinoArt.asset";
-            var existing = AssetDatabase.LoadAssetAtPath<DinoArt>(path); if (existing != null) return existing;
+            var existing = AssetDatabase.LoadAssetAtPath<DinoArt>(path);
+            if (existing != null) return existing;
+            Sprite Load(string name) => AssetDatabase.LoadAssetAtPath<Sprite>(
+                $"Assets/_Art/Sprites/04_chrome_dino/04_{name}.png");
+            DinoFrame Frame(string name) => new DinoFrame { sprite = Load(name) };
             var art = ScriptableObject.CreateInstance<DinoArt>();
-            art.dinosaurRun = new[] { DinoPose(0), DinoPose(1) }; art.dinosaurJump = DinoPose(2);
-            var rules = new DinoRules();
-            art.cactus = rules.cactusSizes.Select((size, index) => Frame("Cactus-" + index, size,
-                new[] { Box(.42f,0,.25f,1), Box(.1f,.36f,.4f,.18f), Box(.04f,.45f,.2f,.36f), Box(.6f,.6f,.3f,.18f), Box(.78f,.69f,.18f,.26f) }, Green)).ToArray();
-            art.rocks = rules.rockSizes.Select((size, index) => Frame("Rock-" + index, size,
-                new[] { Polygon(0,0, 0,.45f, .22f,.9f, .55f,1, .9f,.64f, 1,.12f, 1,0) }, new Color32(132, 116, 101, 255))).ToArray();
-            art.bird = new[] { BirdPose(0), BirdPose(1) };
-            art.flag = Frame("Finish", new Vector2(28,54), new[] { Box(0,0,.14f,1), Box(.14f,.62f,.86f,.34f) }, Green).sprite;
-            var ground = new Texture2D(64, 64, TextureFormat.RGBA32, false);
-            var pixels = Enumerable.Repeat((Color32)new Color32(226, 219, 195, 255), 4096).ToArray();
-            for (int y = 0; y < 64; y++) for (int x = 0; x < 64; x++)
-                if (y >= 62 || (y == 48 && x % 24 < 8) || (y == 28 && (x + 11) % 31 < 4)) pixels[y * 64 + x] = (Color32)Ink;
-            ground.SetPixels32(pixels); ground.Apply(); art.ground = SaveTexture("Ground", ground, true);
-            AssetDatabase.CreateAsset(art, path); return art;
-        }
-
-        private static DinoFrame DinoPose(int pose)
-        {
-            float leftLeg = pose == 1 ? 4 : 0, rightLeg = pose == 0 ? 4 : 0;
-            return Frame("Dinosaur-" + pose, new Vector2(48,56), new[] {
-                Pixels(48,56, 0,30, 4,30, 4,20, 18,16, 24,20, 24,28, 10,28),
-                PixelBox(48,56,14,16,22,22), PixelBox(48,56,26,30,12,16), PixelBox(48,56,26,42,22,14),
-                PixelBox(48,56,30,36,18,8), PixelBox(48,56,32,24,10,4),
-                PixelBox(48,56,18,leftLeg,6,18-leftLeg), PixelBox(48,56,28,rightLeg,6,18-rightLeg)
-            }, new Color32(70, 91, 96, 255), true);
-        }
-        private static DinoFrame BirdPose(int pose) => Frame("Bird-" + pose, new Vector2(40,28), new[] {
-            PixelBox(40,28,8,8,24,12), Pixels(40,28,0,18,10,16,10,8,0,12), PixelBox(40,28,32,10,8,4),
-            pose == 0 ? Pixels(40,28,12,18,20,28,26,18) : Pixels(40,28,12,10,18,0,26,10)
-        }, new Color32(151, 89, 68, 255));
-
-        private static DinoFrame Frame(string name, Vector2 size, DinoPolygon[] shapes, Color color, bool eye = false)
-        {
-            int width = (int)size.x, height = (int)size.y;
-            var texture = new Texture2D(width, height, TextureFormat.RGBA32, false);
-            var pixels = new Color32[width * height];
-            for (int y = 0; y < height; y += 2) for (int x = 0; x < width; x += 2)
-            {
-                Vector2 point = new Vector2((x + 1f) / width, (y + 1f) / height);
-                if (!shapes.Any(shape => Inside(point, shape.points))) continue;
-                bool edge = new[] { Vector2.left, Vector2.right, Vector2.up, Vector2.down }.Any(dir =>
-                    !shapes.Any(shape => Inside(point + dir * new Vector2(2f / width, 2f / height), shape.points)));
-                Color32 fill = edge ? (Color32)Ink : (Color32)color;
-                if (eye && x >= 36 && x < 40 && y >= 48 && y < 52) fill = (Color32)Paper;
-                for (int dy = 0; dy < 2 && y + dy < height; dy++) for (int dx = 0; dx < 2 && x + dx < width; dx++) pixels[(y + dy) * width + x + dx] = fill;
-            }
-            texture.SetPixels32(pixels); texture.Apply();
-            return new DinoFrame { sprite = SaveTexture(name, texture, false), collisionPolygons = shapes };
-        }
-        private static bool Inside(Vector2 point, Vector2[] path)
-        {
-            bool inside = false;
-            for (int i = 0, j = path.Length - 1; i < path.Length; j = i++)
-                if ((path[i].y > point.y) != (path[j].y > point.y) && point.x < (path[j].x - path[i].x) * (point.y - path[i].y) / (path[j].y - path[i].y) + path[i].x) inside = !inside;
-            return inside;
-        }
-        private static DinoPolygon Polygon(params float[] xy)
-        {
-            var points = new Vector2[xy.Length / 2];
-            for (int i = 0; i < points.Length; i++) points[i] = new Vector2(xy[i * 2], xy[i * 2 + 1]);
-            return new DinoPolygon { points = points };
-        }
-        private static DinoPolygon Box(float x, float y, float width, float height) => Polygon(x,y, x,y+height, x+width,y+height, x+width,y);
-        private static DinoPolygon Pixels(float width, float height, params float[] xy)
-        { var shape = Polygon(xy); for (int i = 0; i < shape.points.Length; i++) shape.points[i] /= new Vector2(width, height); return shape; }
-        private static DinoPolygon PixelBox(float w, float h, float x, float y, float width, float height) => Box(x/w,y/h,width/w,height/h);
-
-        private static Sprite SaveTexture(string name, Texture2D texture, bool repeat)
-        {
-            string path = ArtPath + "/" + name + ".png";
-            File.WriteAllBytes(path, texture.EncodeToPNG()); UnityEngine.Object.DestroyImmediate(texture); AssetDatabase.ImportAsset(path);
-            var importer = (TextureImporter)AssetImporter.GetAtPath(path);
-            importer.textureType = TextureImporterType.Sprite; importer.spriteImportMode = SpriteImportMode.Single;
-            importer.spritePixelsPerUnit = 100; importer.filterMode = FilterMode.Point; importer.mipmapEnabled = false;
-            importer.textureCompression = TextureImporterCompression.Uncompressed; importer.alphaIsTransparency = true;
-            importer.wrapMode = repeat ? TextureWrapMode.Repeat : TextureWrapMode.Clamp; importer.npotScale = TextureImporterNPOTScale.None;
-            importer.SaveAndReimport(); return AssetDatabase.LoadAssetAtPath<Sprite>(path);
+            art.start = Load("player_start");
+            art.dinosaurRun = new[] { Frame("player_run"), Frame("player_run_2") };
+            art.dinosaurJump = Frame("player_jump");
+            art.dinosaurSlide = Frame("player_slide");
+            art.bird = new[] { Frame("obstacle_sky") };
+            art.cactus = new[] { Frame("obstacle_long") };
+            art.rocks = new[] { Frame("obstacle_short") };
+            art.flag = Load("finish");
+            art.ground = Load("background");
+            AssetDatabase.CreateAsset(art, path);
+            return art;
         }
         private static TMP_FontAsset CreateFont()
         {

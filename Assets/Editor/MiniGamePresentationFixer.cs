@@ -35,7 +35,8 @@ public static class MiniGamePresentationFixer
             var artwork=ui.game.GetComponent<MiniGameArtworkUI>(); var binding=new SerializedObject(artwork);
             var canvas=(Canvas)binding.FindProperty("canvas").objectReferenceValue;
             canvas.GetComponent<CanvasScaler>().referenceResolution=new Vector2(1040,780);
-            if(n==3) RestoreSorting(ui);
+            // 픽셀 필드가 설치된 좌우 분류 씬은 저장된 원본 크기와 버튼 배치를 유지합니다.
+            if(n==3 && !ui.usePixelField) RestoreSorting(ui);
             Canvas.ForceUpdateCanvases(); ui.Refresh(); EditorSceneManager.SaveScene(scene);
         }
         var main=EditorSceneManager.OpenScene("Assets/Scenes/MainGame.unity");

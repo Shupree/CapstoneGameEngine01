@@ -33,8 +33,10 @@ namespace GE.MiniGames.Dino
             Rules = rules.ValidatedCopy(); this.art = art;
             Course = course ?? DinoCourse.Build(Rules);
             Physics = new DinoPhysics();
-            var poses = new DinoFrame[art.dinosaurRun.Length + 1];
-            Array.Copy(art.dinosaurRun, poses, art.dinosaurRun.Length); poses[poses.Length - 1] = art.dinosaurJump;
+            // 달리기·점프·슬라이드 그림 순서와 같은 실루엣을 등록합니다.
+            var poses = new DinoFrame[art.dinosaurRun.Length + 2];
+            Array.Copy(art.dinosaurRun, poses, art.dinosaurRun.Length); poses[poses.Length - 2] = art.dinosaurJump;
+            poses[poses.Length - 1] = art.dinosaurSlide;
             dinosaur = Physics.Create("Dinosaur collider", poses, Rules.dinosaurSize, Rules.collisionInset);
             obstacles = new DinoPhysics.Actor[Course.Count];
             dinosaur.Place(new Vector2(Rules.dinosaurLeft, Rules.GroundY));
@@ -67,8 +69,8 @@ namespace GE.MiniGames.Dino
                     if (Height <= 0) { Height = 0; Velocity = 0; }
                 }
                 dinosaur.SetHeightScale(Ducking && Grounded ? .5f : 1);
-                dinosaur.SetFrame(Grounded ? AnimationFrame % art.dinosaurRun.Length : art.dinosaurRun.Length);
-                dinosaur.Place(new Vector2(Rules.dinosaurLeft, Rules.GroundY + Height));
+                dinosaur.SetFrame(!Grounded ? art.dinosaurRun.Length : Ducking ? art.dinosaurRun.Length + 1 : AnimationFrame % art.dinosaurRun.Length);
+                dinosaur.Place(DinoRules.PixelPosition(new Vector2(Rules.dinosaurLeft, Rules.GroundY + Height)) * DinoRules.UnitsPerArtPixel);
                 for (int i = 0; i < Course.Count; i++)
                 {
                     var obstacle = Course[i];
@@ -81,12 +83,12 @@ namespace GE.MiniGames.Dino
                     obstacles[i].SetActive(visible);
                     if (!visible) continue;
                     obstacles[i].SetFrame(AnimationFrame);
-                    obstacles[i].Place(new Vector2(x, Rules.GroundY + Rules.Bottom(obstacle.Kind)));
+                    obstacles[i].Place(DinoRules.PixelPosition(new Vector2(x, Rules.GroundY + Rules.Bottom(obstacle.Kind))) * DinoRules.UnitsPerArtPixel);
                 }
                 Physics.Simulate(dt);
                 for (int i = 0; i < obstacles.Length; i++)
-                    if (obstacles[i] != null && ObstacleX(i) <= Rules.DinosaurFront &&
-                        ObstacleX(i) + Rules.Size(Course[i].Kind, Course[i].Variant).x >= Rules.dinosaurLeft && dinosaur.Touches(obstacles[i]))
+                    if (obstacles[i] != null && ObstacleX(i) <= Rules.DinosaurFront + DinoRules.UnitsPerArtPixel &&
+                        ObstacleX(i) + Rules.Size(Course[i].Kind, Course[i].Variant).x >= Rules.dinosaurLeft - DinoRules.UnitsPerArtPixel && dinosaur.Touches(obstacles[i]))
                     { Result = DinoStep.Collision; break; }
                 if (Result == DinoStep.Running && Distance >= Rules.GoalDistance)
                 { Distance = Rules.GoalDistance; Result = DinoStep.Success; }

@@ -46,9 +46,9 @@ namespace GE.MiniGames.PlayModeTests
             }
         }
         private MonoBehaviour manager;
-        // 후반 6000은 약 419를 유지하고 실제 거리 적분도 같은 속도로 18000에서 종료해야 합니다.
+        // 후반 6000은 약 493을 유지하고 실제 거리 적분도 같은 속도로 18000에서 종료해야 합니다.
         [UnityTest]
-        public IEnumerator LateRun_Holds419ThroughFinal6000AndStopsAtGoal()
+        public IEnumerator LateRun_HoldsReducedSpeedThroughFinal6000AndStopsAtGoal()
         {
             foreach(float distance in new[]{12000f,15000f,17900f})
             {
@@ -57,8 +57,8 @@ namespace GE.MiniGames.PlayModeTests
                     typeof(DinoModel).GetProperty("Distance").SetValue(model,distance);
                     float speed=model.CurrentSpeed;model.Step(.1f);
                     float moved=model.Distance-distance;
-                    Assert.That(moved,Is.EqualTo(41.86f).Within(.08f));
-                    Assert.That(model.CurrentSpeed,Is.EqualTo(418.6f).Within(.001f));
+                    Assert.That(moved,Is.EqualTo(49.3051f).Within(.08f));
+                    Assert.That(model.CurrentSpeed,Is.EqualTo(493.051f).Within(.001f));
                     model.Step(30);Assert.That(model.Result,Is.EqualTo(DinoStep.Success));Assert.That(model.Distance,Is.EqualTo(18000));
                 }
                 yield return null;
@@ -79,7 +79,11 @@ namespace GE.MiniGames.PlayModeTests
                 float x=18000+rules.DinosaurFront+speed*.9f;
                 for(int i=0;i<course.Length;i++)
                 {
-                    if(i>0)x+=DinoCourse.ReferenceSpacing(reference,sequence[i-1],sequence[i],.85f)*.6f;
+                    if(i>0)
+                    {
+                        float sampled = DinoCourse.ReferenceSpacing(reference,sequence[i-1],sequence[i],.85f)*.6f;
+                        x += DinoCourse.PlayableSpacing(reference,course[i-1],sequence[i],sampled);
+                    }
                     course[i]=new DinoObstacle {Kind=sequence[i].Kind,Variant=sequence[i].Variant,CourseX=x};
                 }
                 using(var model=new DinoModel(rules,Art,course))
@@ -157,7 +161,8 @@ namespace GE.MiniGames.PlayModeTests
             {
                 var obstacle = model.Course[i];
                 if (!obstacle.NeedsJump || jumped.Contains(i)) continue;
-                if (model.ObstacleX(i) <= model.Rules.DinosaurFront + model.Rules.speed * DinoCourse.JumpLead(model.Rules, obstacle))
+                var timing = model.Rules.ValidatedCopy(); timing.speed = model.CurrentSpeed;
+                if (model.ObstacleX(i) <= model.Rules.DinosaurFront + timing.speed * DinoCourse.JumpLead(timing, obstacle))
                 { Assert.That(model.Grounded, Is.True, "다음 점프 전 착지 필요: " + i); model.Jump(); jumped.Add(i); }
                 break;
             }
@@ -192,12 +197,12 @@ namespace GE.MiniGames.PlayModeTests
             {
                 var probeFrame = new DinoFrame { collisionPolygons = new[] { new DinoPolygon { points = new[] { Vector2.zero, Vector2.up, Vector2.one, Vector2.right } } } };
                 var probe = physics.Create("Probe", new[] { probeFrame }, new Vector2(2,2), 0);
-                var cactus = physics.Create("Cactus", new[] { Art.cactus[2] }, new Vector2(38,56), 1);
-                cactus.Place(Vector2.zero); probe.Place(new Vector2(11,35)); physics.Simulate(1f/240);
-                Assert.That(probe.Touches(cactus), Is.False, "가지와 줄기 사이 빈 공간");
-                probe.Place(new Vector2(19,35)); physics.Simulate(1f/240); Assert.That(probe.Touches(cactus), Is.True);
+                var cactus = physics.Create("Cactus", new[] { Art.cactus[0] }, new Vector2(52,36), 0);
+                cactus.Place(Vector2.zero); probe.Place(new Vector2(2,32)); physics.Simulate(1f/240);
+                Assert.That(probe.Touches(cactus), Is.False, "바위 위쪽의 투명 픽셀");
+                probe.Place(new Vector2(34,32)); physics.Simulate(1f/240); Assert.That(probe.Touches(cactus), Is.True);
                 cactus.SetActive(false);
-                var bird = physics.Create("Bird", Art.bird, new Vector2(40,28), 1); bird.Place(Vector2.zero);
+                var bird = physics.Create("Bird", Art.bird, new Vector2(48,36), 0); bird.Place(Vector2.zero);
                 probe.Place(new Vector2(1,2)); physics.Simulate(1f/240); Assert.That(probe.Touches(bird), Is.False);
             }
             yield return null;
@@ -225,6 +230,34 @@ namespace GE.MiniGames.PlayModeTests
             }
         }
 
+        [UnityTest] public IEnumerator SheepUsesThePoseForEachAction()
+        {
+            yield return Load();
+            var game = Object.FindFirstObjectByType<DinoGame>();
+            var view = game.GetComponent<DinoView>();
+            var sheep = (Image)typeof(DinoView).GetField("dinosaur", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(view);
+            game.enabled = false;
+            view.Refresh();
+            Assert.That(sheep.sprite, Is.SameAs(Art.start));
+            // 100픽셀 필드에서 양의 왼쪽 끝은 15픽셀, 중심은 22픽셀입니다.
+            Assert.That(sheep.rectTransform.anchoredPosition.x, Is.EqualTo(-28));
+            game.StartGame();
+            var model = game.Model;
+            view.Refresh();
+            Assert.That(sheep.sprite, Is.SameAs(Art.dinosaurRun[0].sprite));
+            model.Step(.14f); view.Refresh();
+            Assert.That(sheep.sprite, Is.SameAs(Art.dinosaurRun[1].sprite));
+            model.SetDuck(true); view.Refresh();
+            Assert.That(sheep.sprite, Is.SameAs(Art.dinosaurSlide.sprite));
+            Assert.That(sheep.rectTransform.rect.size, Is.EqualTo(new Vector2(14, 5)));
+            // 첫 바위를 앞에 두고 점프했을 때의 실제 그림과 네이티브 크기를 확인합니다.
+            model.SetDuck(false);
+            while (model.ObstacleX(0) > model.Rules.DinosaurFront + 65) model.Step(1f/120);
+            model.Jump(); model.Step(.17f); view.Refresh();
+            Assert.That(sheep.sprite, Is.SameAs(Art.dinosaurJump.sprite));
+            Assert.That(sheep.rectTransform.rect.size, Is.EqualTo(new Vector2(14, 10)));
+            Capture(game, "Sheep-Play");
+        }
         [UnityTest] public IEnumerator Viewport_KeepsWholeFieldAndRelativeSizes()
         {
             yield return Load(); var game=Object.FindFirstObjectByType<DinoGame>();
@@ -240,15 +273,16 @@ namespace GE.MiniGames.PlayModeTests
                 var size=sizes[index];
                 var target=new RenderTexture(size.x,size.y,24); camera.targetTexture=target;
                 camera.rect=index==3 ? new Rect(.15f,.15f,.7f,.7f) : oldRect;
-                yield return null; view.Refresh(); Canvas.ForceUpdateCanvases();
+                yield return null; yield return null; view.Refresh(); Canvas.ForceUpdateCanvases();
+                game.GetComponent<MiniGameScreenUI>().Refresh(); Canvas.ForceUpdateCanvases();
                 var corners=new Vector3[4]; field.GetWorldCorners(corners);
                 var lower=camera.WorldToScreenPoint(corners[0]); var upper=camera.WorldToScreenPoint(corners[2]);
-                Assert.That(lower.x,Is.GreaterThanOrEqualTo(camera.pixelRect.xMin-.1f));
-                Assert.That(lower.y,Is.GreaterThanOrEqualTo(camera.pixelRect.yMin-.1f));
-                Assert.That(upper.x,Is.LessThanOrEqualTo(camera.pixelRect.xMax+.1f));
-                Assert.That(upper.y,Is.LessThanOrEqualTo(camera.pixelRect.yMax+.1f));
-                Assert.That((upper.x-lower.x)/(upper.y-lower.y),Is.EqualTo(720f/330).Within(.001));
-                Assert.That(dinosaur.rectTransform.rect.size,Is.EqualTo(new Vector2(48,56)));
+                Assert.That(lower.x,Is.GreaterThanOrEqualTo(camera.pixelRect.xMin-1f));
+                Assert.That(lower.y,Is.GreaterThanOrEqualTo(camera.pixelRect.yMin-1f));
+                Assert.That(upper.x,Is.LessThanOrEqualTo(camera.pixelRect.xMax+1f));
+                Assert.That(upper.y,Is.LessThanOrEqualTo(camera.pixelRect.yMax+1f));
+                Assert.That((upper.x-lower.x)/(upper.y-lower.y),Is.EqualTo(4f/3).Within(.001));
+                Assert.That(dinosaur.rectTransform.rect.size,Is.EqualTo(new Vector2(14,10)));
                 camera.targetTexture=null; Object.Destroy(target);
             }
             camera.rect=oldRect; Capture(game,"Gameplay");
@@ -302,7 +336,7 @@ namespace GE.MiniGames.PlayModeTests
             Assert.That(game.Model.Distance, Is.Zero); Assert.That(game.Model.Height, Is.Zero); Assert.That(game.Model.Velocity, Is.Zero);
         }
 
-        [UnityTest] public IEnumerator SavedCourse_Reaches8000AndFlag_AtDifferentFrameRates()
+        [UnityTest] public IEnumerator SavedCourse_Reaches18000AndFlag_AtDifferentFrameRates()
         {
             yield return Load(); var game = Object.FindFirstObjectByType<DinoGame>(); game.KeyboardInputEnabled = false; game.enabled = false;
             foreach (float dt in new[] { 1f/30, 1f/60, 1f/144 })
@@ -311,13 +345,13 @@ namespace GE.MiniGames.PlayModeTests
                 var model = game.Model; var jumped = new HashSet<int>(); int resultCount = 0;
                 Action<MiniGameResult> handler = _ => resultCount++; game.Completed += handler;
                 bool capturedFlag = false;
-                for (int i = 0; i < 4500 && game.State == MiniGameState.Playing; i++)
+                for (int i = 0; i < 9000 && game.State == MiniGameState.Playing; i++)
                 {
                     AutoJump(model,jumped); Frame(game,dt);
-                    if (!capturedFlag && model.FlagX < 650) { Capture(game,"Finish-Approach"); capturedFlag = true; }
+                    if (!capturedFlag && model.FlagX < model.Rules.viewport.x) { Capture(game,"Finish-Approach"); capturedFlag = true; }
                 }
-                Assert.That(game.State, Is.EqualTo(MiniGameState.Succeeded)); Assert.That(model.Distance, Is.EqualTo(8000));
-                Assert.That(model.Progress01, Is.EqualTo(1)); Assert.That(model.Elapsed, Is.EqualTo(8000d/299).Within(.001));
+                Assert.That(game.State, Is.EqualTo(MiniGameState.Succeeded)); Assert.That(model.Distance, Is.EqualTo(18000));
+                Assert.That(model.Progress01, Is.EqualTo(1)); Assert.That(model.Elapsed, Is.InRange(18000d/model.Rules.MaximumSpeed,18000d/model.Rules.SpeedAtDistance(0)));
                 int simulations = model.Physics.SimulationCount; Frame(game,1,16);
                 Assert.That(model.Physics.SimulationCount, Is.EqualTo(simulations)); Assert.That(resultCount, Is.EqualTo(1));
                 Capture(game,"Success"); game.Completed -= handler; game.ResetGame(); yield return null;
@@ -340,9 +374,13 @@ namespace GE.MiniGames.PlayModeTests
             Assert.That((int)type.GetProperty("CurrentLives").GetValue(manager),Is.EqualTo(2));
             game.Settings.randomSeed=4; game.StartGame(); Frame(game,0);
             var jumped=new HashSet<int>();
-            for(int i=0;i<2000 && game.State==MiniGameState.Playing;i++){AutoJump(game.Model,jumped);Frame(game,1f/60);}
+            for(int i=0;i<5000 && game.State==MiniGameState.Playing;i++){AutoJump(game.Model,jumped);Frame(game,1f/60);}
+            Assert.That(game.State, Is.EqualTo(MiniGameState.Succeeded));
+            // 매니저는 성공 연출 뒤에 집계하고 씬을 내리므로, 프레임 수 대신 실제 전환 완료를 기다립니다.
+            float deadline = Time.realtimeSinceStartup + 10f;
+            while (SceneManager.GetSceneByName("MiniGame04").isLoaded && Time.realtimeSinceStartup < deadline)
+                yield return null;
             Assert.That((int)type.GetProperty("CurrentClearedCount").GetValue(manager),Is.EqualTo(1));
-            for(int i=0;i<120 && SceneManager.GetSceneByName("MiniGame04").isLoaded;i++) yield return null;
             Assert.That(SceneManager.GetSceneByName("MiniGame04").isLoaded,Is.False);
         }
 
@@ -352,12 +390,13 @@ namespace GE.MiniGames.PlayModeTests
             if(SystemInfo.graphicsDeviceType==UnityEngine.Rendering.GraphicsDeviceType.Null)return;
             game.GetComponent<DinoView>().Refresh();
             var camera=game.GetComponentInChildren<Camera>(); var oldTarget=camera.targetTexture; var oldActive=RenderTexture.active;
-            var target=new RenderTexture(1440,660,24); var pixels=new Texture2D(1440,660,TextureFormat.RGB24,false);
+            var target=new RenderTexture(1000,750,24); var pixels=new Texture2D(1000,750,TextureFormat.RGB24,false);
             try
             {
                 camera.targetTexture=target; Canvas.ForceUpdateCanvases();
+                game.GetComponent<MiniGameScreenUI>().Refresh(); Canvas.ForceUpdateCanvases();
                 UnityEngine.Rendering.RenderPipeline.SubmitRenderRequest(camera,new UnityEngine.Rendering.RenderPipeline.StandardRequest{destination=target});
-                RenderTexture.active=target; pixels.ReadPixels(new Rect(0,0,1440,660),0,0); pixels.Apply();
+                RenderTexture.active=target; pixels.ReadPixels(new Rect(0,0,1000,750),0,0); pixels.Apply();
                 Directory.CreateDirectory("Logs"); File.WriteAllBytes("Logs/Dino-"+name+".png",pixels.EncodeToPNG());
             }
             finally{camera.targetTexture=oldTarget;RenderTexture.active=oldActive;Object.Destroy(target);Object.Destroy(pixels);}

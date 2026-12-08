@@ -72,7 +72,20 @@ namespace GE.MiniGames.Editor
             var track = Panel("Progress track", content, new Vector2(0, 263), new Vector2(960, 5), new Color32(50, 74, 76, 255));
             var fill = Panel("Progress fill", track.transform, Vector2.zero, Vector2.zero, Mint).rectTransform;
             fill.anchorMin = Vector2.zero; fill.anchorMax = new Vector2(0, 1); fill.offsetMin = fill.offsetMax = Vector2.zero;
-            var field = Panel("Playfield - collision boundaries", content, new Vector2(0, -20), new Vector2(960, 540), new Color32(195, 227, 221, 255));
+            // 저장된 씬과 같은 픽셀 필드를 만들어 재생성 후에도 원본 비율을 유지합니다.
+            var safe = Rect("Safe frame", canvasRoot, Vector2.zero, new Vector2(960, 720));
+            var area = Rect("Game area", safe, Vector2.zero, new Vector2(960, 720));
+            var field = Panel("Playfield - collision boundaries", area, Vector2.zero, new Vector2(100, 75), Color.white);
+            var screen = owner.AddComponent<MiniGameScreenUI>();
+            screen.game = game;
+            screen.surface = canvasRoot;
+            screen.playArea = area;
+            screen.field = field.rectTransform;
+            screen.usePixelField = true;
+            const string sprites = "Assets/_Art/Sprites/02_flappybird/002_";
+            var water = Rect("Flowing water background", field.transform, Vector2.zero, field.rectTransform.sizeDelta).gameObject.AddComponent<RawImage>();
+            water.texture = AssetDatabase.LoadAssetAtPath<Texture2D>(sprites + "background_flow.png");
+            water.raycastTarget = false;
             field.gameObject.AddComponent<RectMask2D>();
             // 모델 목표만큼 이미지 쌍을 저장해 마지막 해초까지 표시 슬롯을 확보합니다.
             var lower = new Image[FlappyRules.Goal]; var upper = new Image[FlappyRules.Goal];
@@ -80,11 +93,6 @@ namespace GE.MiniGames.Editor
             {
                 lower[i] = Panel("Pipe " + (i + 1) + " lower", field.transform, Vector2.zero, Vector2.one, Mint);
                 upper[i] = Panel("Pipe " + (i + 1) + " upper", field.transform, Vector2.zero, Vector2.one, Mint);
-                foreach (var pipe in new[] { lower[i], upper[i] })
-                {
-                    var edge = pipe.gameObject.AddComponent<Outline>();
-                    edge.effectColor = new Color32(26, 85, 76, 255); edge.effectDistance = new Vector2(2, -2);
-                }
             }
             var bird = Panel("Bird - replaceable sprite", field.transform, Vector2.zero, new Vector2(43, 36), Color.white);
             bird.preserveAspect = true;
@@ -95,13 +103,22 @@ namespace GE.MiniGames.Editor
             var panel = Panel("Local state overlay", content, new Vector2(0, -20), new Vector2(960, 540), new Color(0.078f, 0.173f, 0.2f, 0.94f));
             var title = Label("State title", panel.transform, font, "플래피버드", new Vector2(0, 108), new Vector2(800, 70), 42, Paper);
             var body = Label("State description", panel.transform, font, game.StartInstructions, new Vector2(0, -5), new Vector2(850, 130), 25, Paper);
-            var prompt = Label("State prompt", panel.transform, font, "SPACE  시작", new Vector2(0, -140), new Vector2(850, 40), 24, Mint);
-            var importer = AssetImporter.GetAtPath(ArtPath + "/Bird.png") as TextureImporter;
-            if (importer == null) throw new InvalidOperationException("Bird.png is required.");
-            importer.textureType = TextureImporterType.Sprite; importer.spriteImportMode = SpriteImportMode.Single;
-            importer.alphaIsTransparency = true; importer.mipmapEnabled = false; importer.SaveAndReimport();
+            var prompt = Label("State prompt", panel.transform, font, "R  시작", new Vector2(0, -140), new Vector2(850, 40), 24, Mint);
             var view = owner.AddComponent<FlappyView>();
-            view.Configure(game, bird, lower, upper, AssetDatabase.LoadAssetAtPath<Sprite>(ArtPath + "/Bird.png"), counter, fill, panel.gameObject, title, body, prompt);
+            view.Configure(game, bird, lower, upper, AssetDatabase.LoadAssetAtPath<Sprite>(sprites + "fish.png"), counter, fill, panel.gameObject, title, body, prompt);
+            var art = new SerializedObject(view);
+            art.FindProperty("flowingBackground").objectReferenceValue = water;
+            var weeds = art.FindProperty("seaweedSprites");
+            weeds.arraySize = 5;
+            for (int i = 0; i < weeds.arraySize; i++)
+                weeds.GetArrayElementAtIndex(i).objectReferenceValue = AssetDatabase.LoadAssetAtPath<Sprite>(sprites + $"seaweed_{i + 1}.png");
+            art.ApplyModifiedPropertiesWithoutUndo();
+            // 픽셀 필드 위에 시작·결과 상태 패널만 표시합니다.
+            panel.transform.SetParent(safe, false);
+            panel.rectTransform.anchoredPosition = Vector2.zero;
+            content.gameObject.SetActive(false);
+            Canvas.ForceUpdateCanvases();
+            screen.Refresh();
             game.ResetGame(); view.Refresh();
             Directory.CreateDirectory("Assets/Scenes");
             EditorSceneManager.SaveScene(scene, ScenePath);
@@ -139,7 +156,7 @@ namespace GE.MiniGames.Editor
             return font;
         }
 
-        // UI 좌표와 판정 좌표는 60px : 1 단위로 고정해 해상도 변경 시 함께 축소합니다.
+        // UI 자식은 중앙 원점을 공유하고 픽셀 필드 전체의 확대는 공통 화면이 담당합니다.
         private static RectTransform Rect(string name, Transform parent, Vector2 position, Vector2 size)
         {
             var rect = new GameObject(name, typeof(RectTransform)).GetComponent<RectTransform>();

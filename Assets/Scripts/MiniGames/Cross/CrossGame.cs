@@ -15,7 +15,7 @@ namespace GE.MiniGames.Cross
         // 공통 시작 화면은 이 안내를 읽으므로 기존 씬의 문자열을 다시 저장할 필요가 없습니다.
         // 실제 모델의 조작·목표·실패 조건을 안내하며, 공통 시작 화면과 씬 전용 View가 이 문구를 사용합니다.
         public override string StartInstructions =>
-            $"W / SPACE  전진    A / D  좌우    S  후진\n차량을 피해 {Target}칸 앞 도착점까지 이동하세요.\n출발점에서 5칸 앞은 안전지대입니다.\n차량에 닿으면 실패합니다.";
+            $"W / SPACE  전진    A / D  좌우    S  후진\n달팽이를 피해 {Target}칸 앞 도착점까지 이동하세요.\n어두운 풀숲은 안전지대입니다.";
 
         // 시도마다 출발 위치와 모든 차선을 초기화합니다. 목숨은 기존 메인 시스템에서 관리합니다.
         protected override void OnResetGame() { Model = new CrossModel(randomSeed < 0 ? (int?)null : randomSeed); }
@@ -49,7 +49,7 @@ namespace GE.MiniGames.Cross
         private void PublishResult()
         {
             if (Model.Result == CrossStep.Success) Finish(MiniGameOutcome.Success, "모든 차선을 건너 안전지대에 도착했습니다!");
-            else if (Model.Result == CrossStep.Collision) Finish(MiniGameOutcome.Failure, "차량에 부딪혔습니다. 다시 도전하세요.");
+            else if (Model.Result == CrossStep.Collision) Finish(MiniGameOutcome.Failure, "달팽이에 부딪혔습니다. 다시 도전하세요.");
         }
 
         protected override void OnClearInput() { } // 예약 입력 없이 공통 컨트롤러의 전환 차단을 사용합니다.

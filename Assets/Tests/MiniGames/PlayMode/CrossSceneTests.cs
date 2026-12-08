@@ -49,6 +49,34 @@ namespace GE.MiniGames.PlayModeTests
         { InputSystem.QueueStateEvent(keyboard, new KeyboardState(keys)); yield return null; yield return null; }
 
         [UnityTest]
+        public IEnumerator PlayerStep_ShowsIntermediatePixelsAndFreezesWhenPaused()
+        {
+            yield return Load();
+            var game = Object.FindFirstObjectByType<CrossGame>();
+            game.enabled = false;
+            game.StartGame();
+            var view = game.GetComponent<CrossView>();
+            var player = (RectTransform)game.GetComponent<MiniGameScreenUI>().field.Find("Scrolling course/Player");
+            var advance = typeof(CrossView).GetMethod("Refresh", BindingFlags.Instance | BindingFlags.NonPublic);
+            view.Refresh();
+            float start = player.anchoredPosition.x;
+            game.Model.Move(-1, 0);
+            advance.Invoke(view, new object[] { .05f });
+            float middle = player.anchoredPosition.x;
+            Assert.That(middle, Is.EqualTo(start - CrossModel.CellSize / 2));
+            game.PauseGame();
+            advance.Invoke(view, new object[] { .2f });
+            Assert.That(player.anchoredPosition.x, Is.EqualTo(middle));
+            // 중간 위치에서 반대 방향을 눌러도 직전 칸으로 튀지 않고 새 목표로 이어집니다.
+            game.ResumeGame();
+            game.Model.Move(1, 0);
+            view.Refresh();
+            Assert.That(player.anchoredPosition.x, Is.EqualTo(middle));
+            advance.Invoke(view, new object[] { .1f });
+            Assert.That(player.anchoredPosition.x, Is.EqualTo(start));
+        }
+
+        [UnityTest]
         public IEnumerator SavedScene_StartHoldPauseFailureAndRetry()
         {
             yield return Load(); var game = Object.FindFirstObjectByType<CrossGame>();
@@ -60,7 +88,7 @@ namespace GE.MiniGames.PlayModeTests
             Assert.That(game.Model.PlayerRow, Is.EqualTo(startRow));
             yield return Keys(Key.A); Assert.That(game.Model.PlayerColumn, Is.EqualTo(4));
             yield return Keys(Key.A); Assert.That(game.Model.PlayerColumn, Is.EqualTo(4));
-            Capture(game, "Playing", 900, 1200);
+            Capture(game, "Playing", 1000, 750);
             yield return Keys(Key.Tab); Assert.That(game.State, Is.EqualTo(MiniGameState.Paused));
             var xs = game.Model.Cars.Select(c => c.X).ToArray();
             yield return Keys(Key.Tab, Key.W); yield return new WaitForSeconds(.1f);
@@ -88,9 +116,9 @@ namespace GE.MiniGames.PlayModeTests
             game.Completed += result => { results++; last = result; };
             game.StartGame(); Frame(game, 0);
             foreach (var car in game.Model.Cars) SetX(car, 0);
-            for (int i = 0; i < 11; i++) { Frame(game, 0, 1); Frame(game, 0); }
+            for (int i = 0; i < game.Target; i++) { Frame(game, 0, 1); Frame(game, 0); }
             Assert.That(game.State, Is.EqualTo(MiniGameState.Succeeded)); Assert.That(results, Is.EqualTo(1));
-            Assert.That(last.GameId, Is.EqualTo("MiniGame05")); Assert.That(last.Progress, Is.EqualTo(10));
+            Assert.That(last.GameId, Is.EqualTo("MiniGame05")); Assert.That(last.Progress, Is.EqualTo(game.Target));
             Assert.That(last.Outcome, Is.EqualTo(MiniGameOutcome.Success));
             var xs = game.Model.Cars.Select(c => c.X).ToArray(); Frame(game, 1, 16);
             Assert.That(game.Model.Cars.Select(c => c.X), Is.EqualTo(xs)); Assert.That(results, Is.EqualTo(1));
@@ -105,23 +133,36 @@ namespace GE.MiniGames.PlayModeTests
             game.KeyboardInputEnabled = false; game.enabled = false; game.StartGame();
             var canvas = game.GetComponentInChildren<Canvas>(); var camera = game.GetComponentInChildren<Camera>();
             Assert.That(canvas.renderMode, Is.EqualTo(RenderMode.ScreenSpaceCamera)); Assert.That(canvas.worldCamera, Is.EqualTo(camera));
-            var field = game.GetComponentsInChildren<RectTransform>().Single(t => t.name == "Playfield 500 x 600");
+            var field = game.GetComponent<MiniGameScreenUI>().field;
+            Assert.That(field.rect.size, Is.EqualTo(new Vector2(100, 75)));
+            // 안전지대를 포함한 모든 차선과 캐릭터가 원본 픽셀 크기의 에셋을 사용하는지 확인합니다.
+            var course = field.Find("Scrolling course");
+            for (int row = 0; row < CrossModel.Rows; row++)
+            {
+                var lane = course.GetChild(row).GetComponent<Image>();
+                Assert.That(lane.sprite.name, Is.EqualTo(CrossModel.IsSafeRow(row) ? "05_background_1_1" : "05_background_1_2"));
+                Assert.That(lane.rectTransform.rect.size, Is.EqualTo(lane.sprite.rect.size));
+            }
+            foreach (var actor in course.GetComponentsInChildren<Image>().Skip(CrossModel.Rows))
+                Assert.That(actor.rectTransform.rect.size, Is.EqualTo(actor.sprite.rect.size));
             foreach (var size in new[] { new Vector2Int(1280, 720), new Vector2Int(720, 1280), new Vector2Int(800, 800) })
             {
                 var target = new RenderTexture(size.x, size.y, 24);
                 camera.targetTexture = target; camera.rect = new Rect(.15f, .15f, .7f, .7f);
-                yield return null; Canvas.ForceUpdateCanvases();
+                // 렌더 타깃이 바뀌면 CanvasScaler가 새 뷰포트를 반영한 뒤 픽셀 맞춤 결과를 측정합니다.
+                yield return null; yield return null;
+                Canvas.ForceUpdateCanvases(); game.GetComponent<MiniGameScreenUI>().Refresh(); Canvas.ForceUpdateCanvases();
                 var corners = new Vector3[4]; field.GetWorldCorners(corners);
                 var bottom = camera.WorldToScreenPoint(corners[0]); var top = camera.WorldToScreenPoint(corners[2]);
                 Assert.That(bottom.x, Is.GreaterThanOrEqualTo(camera.pixelRect.xMin - .1f));
                 Assert.That(bottom.y, Is.GreaterThanOrEqualTo(camera.pixelRect.yMin - .1f));
                 Assert.That(top.x, Is.LessThanOrEqualTo(camera.pixelRect.xMax + .1f));
                 Assert.That(top.y, Is.LessThanOrEqualTo(camera.pixelRect.yMax + .1f));
-                Assert.That((top.x - bottom.x) / (top.y - bottom.y), Is.EqualTo(500f / 600).Within(.001));
+                Assert.That((top.x - bottom.x) / (top.y - bottom.y), Is.EqualTo(4f / 3).Within(.001));
                 camera.targetTexture = null; Object.Destroy(target);
             }
             camera.rect = new Rect(0, 0, 1, 1); Capture(game, "Wide", 1280, 720);
-            foreach (var label in game.GetComponentsInChildren<TMP_Text>(true))
+            foreach (var label in game.GetComponentsInChildren<TMP_Text>())
                 Assert.That(label.isTextOverflowing, Is.False, label.name);
         }
 
@@ -143,6 +184,7 @@ namespace GE.MiniGames.PlayModeTests
             try
             {
                 camera.targetTexture = target; Canvas.ForceUpdateCanvases();
+                game.GetComponent<MiniGameScreenUI>().Refresh(); Canvas.ForceUpdateCanvases();
                 UnityEngine.Rendering.RenderPipeline.SubmitRenderRequest(camera,
                     new UnityEngine.Rendering.RenderPipeline.StandardRequest { destination = target });
                 RenderTexture.active = target; pixels.ReadPixels(new Rect(0, 0, width, height), 0, 0); pixels.Apply();

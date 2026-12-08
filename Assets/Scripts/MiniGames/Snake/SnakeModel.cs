@@ -24,6 +24,7 @@ namespace GE.MiniGames.Snake
         private readonly List<Vector2Int> body = new List<Vector2Int>();
         private readonly ReadOnlyCollection<Vector2Int> bodyView;
         private readonly int initialLength;
+        private readonly int minimumAppleDistance;
         private readonly int? seed;
         private System.Random random;
         private Vector2Int pendingDirection;
@@ -55,6 +56,8 @@ namespace GE.MiniGames.Snake
 
             Width = width;
             Height = height;
+            // 짧은 축의 약 1/3만큼 떨어뜨립니다. 7행 보드는 두 칸, 기존 10행 보드는 세 칸입니다.
+            minimumAppleDistance = Math.Clamp(Math.Min(width, height) / 3, 1, 3);
             TargetApples = targetApples;
             this.seed = seed;
             bodyView = body.AsReadOnly();
@@ -157,16 +160,15 @@ namespace GE.MiniGames.Snake
                 return;
             }
 
-            // 머리에서 이동 거리 2칸 이내와 보드 바깥쪽 한 줄은 생성 후보에서 완전히 제외합니다.
-            // 후보가 없으면 가까운 곳에 강제 생성하지 않고 다음 이동까지 보류합니다.
+            // 바깥 한 줄은 회전 공간으로 남깁니다. 처음과 섭취 직후 모두 같은 빈칸에서 균등 추첨합니다.
             int totalWeight = 0;
-            for (int y = 0; y < Height; y++) for (int x = 0; x < Width; x++)
+            for (int y = 1; y < Height - 1; y++) for (int x = 1; x < Width - 1; x++)
                 totalWeight += AppleWeight(new Vector2Int(x, y));
             if (totalWeight == 0) { HasApple = false; return; }
             int selected = random.Next(totalWeight);
-            for (int y = 0; y < Height; y++)
+            for (int y = 1; y < Height - 1; y++)
             {
-                for (int x = 0; x < Width; x++)
+                for (int x = 1; x < Width - 1; x++)
                 {
                     var cell = new Vector2Int(x, y);
                     selected -= AppleWeight(cell);
@@ -183,9 +185,9 @@ namespace GE.MiniGames.Snake
         // 몸통 점유와 머리 거리 제한은 초기 생성·섭취 후 생성·보류 재시도에 동일하게 적용합니다.
         private int AppleWeight(Vector2Int cell)
         {
-            if (body.Contains(cell) || Math.Abs(cell.x-body[0].x)+Math.Abs(cell.y-body[0].y) <= 2) return 0;
-            int edge = Math.Min(Math.Min(cell.x, Width-1-cell.x), Math.Min(cell.y, Height-1-cell.y));
-            return edge < 1 ? 0 : 1;
+            Vector2Int delta = cell - body[0];
+            int distance = Math.Abs(delta.x) + Math.Abs(delta.y);
+            return distance >= minimumAppleDistance && !body.Contains(cell) ? 1 : 0;
         }
 
         private static bool IsCardinal(Vector2Int direction)

@@ -194,6 +194,30 @@ namespace GE.MiniGames.Tests
         }
 
         [Test]
+        public void TenBySevenBoardSpawnsOnEveryEligibleInteriorCell()
+        {
+            // 가장자리·몸통·인접 칸을 제외하고, 작은 보드에서는 정확히 두 칸 떨어진 자리도 사용합니다.
+            var spawned = new HashSet<Vector2Int>();
+            var model = new SnakeModel(10, 7, 18, 5, 0);
+            var expected = new HashSet<Vector2Int>();
+            for (int y = 1; y < model.Height - 1; y++)
+                for (int x = 1; x < model.Width - 1; x++)
+                {
+                    var cell = new Vector2Int(x, y);
+                    var delta = cell - model.Body[0];
+                    if (Math.Abs(delta.x) + Math.Abs(delta.y) >= 2) expected.Add(cell);
+                }
+            expected.ExceptWith(model.Body);
+            for (int seed = 0; seed < 1024; seed++)
+            {
+                model = new SnakeModel(10, 7, 18, 5, seed);
+                Assert.That(model.HasApple, Is.True);
+                spawned.Add(model.Apple);
+            }
+            Assert.That(spawned, Is.EquivalentTo(expected));
+        }
+
+        [Test]
         public void AppleNeverSpawnsWithinTwoCellsOfHeadOrOuterRow()
         {
             // 고정 시드 집합으로 머리 거리 제한과 가장자리 한 줄의 완전 제외를 검사합니다.

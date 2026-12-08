@@ -106,7 +106,7 @@ namespace GE.MiniGames.PlayModeTests
             Assert.That(game.State, Is.EqualTo(MiniGameState.Playing));
             Assert.That(game.RunId, Is.EqualTo(firstRun + 1));
             Assert.That(game.Progress, Is.Zero);
-            Assert.That(game.Model.Body.Count, Is.EqualTo(3));
+            Assert.That(game.Model.Body.Count, Is.EqualTo(5));
             yield return Keys();
             SnakeModel retainedModel = game.Model;
             Vector2Int hiddenHead = retainedModel.Body[0];
@@ -136,7 +136,7 @@ namespace GE.MiniGames.PlayModeTests
         public IEnumerator SavedScene_AdditiveViewportAndAspectChanges_KeepContentVisible()
         {
             yield return LoadSnakeScene();
-            Canvas canvas = Object.FindFirstObjectByType<Canvas>();
+            Canvas canvas = Object.FindFirstObjectByType<MiniGameScreenUI>().surface.GetComponent<Canvas>();
             Camera camera = canvas.worldCamera;
             Rect originalRect = camera.rect;
             try
@@ -226,7 +226,7 @@ namespace GE.MiniGames.PlayModeTests
                 yield break;
             }
 
-            Canvas canvas = Object.FindFirstObjectByType<Canvas>();
+            Canvas canvas = Object.FindFirstObjectByType<MiniGameScreenUI>().surface.GetComponent<Canvas>();
             Assert.That(canvas, Is.Not.Null);
             Camera camera = canvas.worldCamera;
             Assert.That(camera, Is.Not.Null);
@@ -234,7 +234,7 @@ namespace GE.MiniGames.PlayModeTests
             Vector3[] gameViewCorners = verifyViewport ? ContentCorners(camera) : null;
             RenderTexture oldTarget = camera.targetTexture;
             RenderTexture oldActive = RenderTexture.active;
-            var target = new RenderTexture(1000, 760, 24, RenderTextureFormat.ARGB32);
+            var target = new RenderTexture(1000, 750, 24, RenderTextureFormat.ARGB32);
             Texture2D pixels = null;
             try
             {
@@ -252,8 +252,8 @@ namespace GE.MiniGames.PlayModeTests
                 else camera.Render();
 
                 RenderTexture.active = target;
-                pixels = new Texture2D(1000, 760, TextureFormat.RGB24, false);
-                pixels.ReadPixels(new Rect(0, 0, 1000, 760), 0, 0);
+                pixels = new Texture2D(1000, 750, TextureFormat.RGB24, false);
+                pixels.ReadPixels(new Rect(0, 0, 1000, 750), 0, 0);
                 pixels.Apply();
                 string directory = Path.GetFullPath(Path.Combine(Application.dataPath, "..", "Logs"));
                 Directory.CreateDirectory(directory);
@@ -290,14 +290,9 @@ namespace GE.MiniGames.PlayModeTests
 
         private static Vector3[] ContentCorners(Camera camera)
         {
-            RectTransform content = null;
-            foreach (var rect in Object.FindObjectsByType<RectTransform>(FindObjectsSortMode.None))
-            {
-                if (rect.name != "Content 1000 x 760") continue;
-                content = rect;
-                break;
-            }
-            Assert.That(content, Is.Not.Null, "Authored content bounds are required for viewport verification.");
+            // 카메라 안에 실제 그려지는 픽셀 필드를 검사합니다. 숨겨진 이전 캔버스는 제외합니다.
+            RectTransform content = Object.FindFirstObjectByType<MiniGameScreenUI>().field;
+            Assert.That(content.rect.size, Is.EqualTo(new Vector2(100, 75)));
             var corners = new Vector3[4];
             content.GetWorldCorners(corners);
             for (int i = 0; i < corners.Length; i++) corners[i] = camera.WorldToScreenPoint(corners[i]);

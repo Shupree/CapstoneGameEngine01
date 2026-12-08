@@ -20,7 +20,7 @@ namespace GE.MiniGames.Tests
                 Assert.That(cars.Length, Is.InRange(1, 2));
                 foreach (var car in cars)
                 {
-                    Assert.That(car.Speed, Is.InRange(.96f / .01666f, 2.56f / .01666f));
+                    Assert.That(car.Speed, Is.InRange(.96f / (.01666f * 5), 2.56f / (.01666f * 5)));
                     Assert.That(car.Direction, Is.EqualTo(cars[0].Direction));
                     Assert.That(car.Speed, Is.EqualTo(cars[0].Speed));
                 }
@@ -68,13 +68,36 @@ namespace GE.MiniGames.Tests
         }
 
         [Test]
-        public void RectangleEdges_OnlyOverlapCountsAsCollision()
+        public void SnailSilhouettes_MatchPngAlphaInBothDirections()
         {
-            var model = new CrossModel(0); ClearColumn(model); model.Move(0, -1);
-            var car = model.Cars.First(c => c.Row == CrossModel.RoadRows - 1);
-            car.X = model.PlayerX - CrossModel.CarWidth;
-            Assert.That(model.HasCollision(), Is.False);
-            car.X += .01f; Assert.That(model.HasCollision(), Is.True);
+            // 원본 PNG에서 독립적으로 알파를 읽어 모든 색상·이동 방향·접근 위치를 대조합니다.
+            const string folder = "Assets/_Art/Sprites/05_crosstheroad/05_";
+            var character = new Texture2D(2, 2);
+            var snail = new Texture2D(2, 2);
+            try
+            {
+                character.LoadImage(System.IO.File.ReadAllBytes(folder + "player.png"));
+                for (int variant = 1; variant <= 5; variant++)
+                {
+                    snail.LoadImage(System.IO.File.ReadAllBytes(folder + "obstacle_" + variant + ".png"));
+                    foreach (int direction in new[] { -1, 1 })
+                    for (int offset = -snail.width; offset <= character.width; offset++)
+                    {
+                        bool overlap = false;
+                        for (int y = 0; y < character.height; y++)
+                        for (int x = 0; x < character.width; x++)
+                        {
+                            int local = x - offset;
+                            if (local < 0 || local >= snail.width) continue;
+                            int sx = direction < 0 ? local : snail.width - 1 - local;
+                            overlap |= character.GetPixel(x, y).a > 0 && snail.GetPixel(sx, y).a > 0;
+                        }
+                        Assert.That(CrossModel.TouchesPixels(offset, direction), Is.EqualTo(overlap),
+                            $"달팽이 {variant}, 방향 {direction}, 간격 {offset}");
+                    }
+                }
+            }
+            finally { Object.DestroyImmediate(snail); Object.DestroyImmediate(character); }
         }
 
         [Test]
@@ -94,7 +117,7 @@ namespace GE.MiniGames.Tests
                 car.X = car.Direction == 1 ? CrossModel.Width - .01f : -CrossModel.CarWidth + .01f;
             Assert.That(model.Step(.01f), Is.EqualTo(CrossStep.Running));
             foreach (var car in model.Cars.Where(c => c.Row == CrossModel.RoadRows - 1))
-                Assert.That(car.X, car.Direction == 1 ? Is.LessThan(0) : Is.GreaterThan(490));
+                Assert.That(car.X, car.Direction == 1 ? Is.LessThan(0) : Is.GreaterThan(CrossModel.Width - 1));
         }
 
         [Test]
@@ -102,7 +125,7 @@ namespace GE.MiniGames.Tests
         {
             var fast = new CrossModel(10); var slow = new CrossModel(10);
             // 래핑이 발생하지 않는 구간에서 같은 0.5초의 이동량을 비교합니다.
-            foreach (var car in fast.Cars.Concat(slow.Cars)) car.X = 200;
+            foreach (var car in fast.Cars.Concat(slow.Cars)) car.X = CrossModel.Width / 2;
             for (int i = 0; i < 15; i++) slow.Step(1f / 30);
             for (int i = 0; i < 72; i++) fast.Step(1f / 144);
             for (int i = 0; i < fast.Cars.Count; i++) Assert.That(fast.Cars[i].X, Is.EqualTo(slow.Cars[i].X).Within(.01f));

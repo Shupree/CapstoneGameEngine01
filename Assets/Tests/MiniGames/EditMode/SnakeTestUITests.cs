@@ -55,7 +55,8 @@ namespace GE.MiniGames.Tests
             Assert.That(game.State, Is.EqualTo(MiniGameState.Playing));
             Assert.That(game.RunId, Is.EqualTo(run + 1));
             Assert.That(game.Progress, Is.Zero);
-            Assert.That(game.Model.Body.Count, Is.EqualTo(3));
+            // 재시도에서도 실제 씬의 시작 길이로 복원됩니다.
+            Assert.That(game.Model.Body.Count, Is.EqualTo(5));
         }
 
         [Test]

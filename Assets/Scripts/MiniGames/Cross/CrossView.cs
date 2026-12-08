@@ -1,135 +1,86 @@
-using System.Collections.Generic;
-using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 
 namespace GE.MiniGames.Cross
 {
-    // 게임판만 세로로 스크롤합니다. 시작·재시도·정지 화면은 기존 MiniGameTestUI가 고정된 화면에서 담당합니다.
+    // 입력과 결과는 공통 컨트롤러가 처리하고, 이 뷰는 모델과 같은 원본 픽셀 격자에서 코스만 스크롤합니다.
     [DefaultExecutionOrder(100)]
     public sealed class CrossView : MonoBehaviour
     {
         [SerializeField] private CrossGame game;
+        [SerializeField] private RectTransform courseRoot;
         [SerializeField] private Image player;
         [SerializeField] private Image[] cars;
-        [SerializeField] private TMP_Text progress;
-        [SerializeField] private RectTransform progressFill;
-        [SerializeField] private RectTransform field, courseRoot;
+        [SerializeField] private Sprite[] snails;
+        private const float StepDuration = .1f;
+        private CrossModel shownModel;
+        private Vector2 shownPosition, stepStart, stepTarget;
+        private float stepElapsed;
 
-        // 기존 씬의 차량 이미지를 재사용하며, 늘어난 차선에 필요한 슬롯만 첫 표시/재시도 때 보충합니다.
-        public void Configure(CrossGame controller, Image character, Image[] vehicles, TMP_Text counter, RectTransform fill)
-        { game = controller; player = character; cars = vehicles; progress = counter; progressFill = fill; }
-
-        private void LateUpdate() { Refresh(); }
-
-        public void Refresh()
+        // 씬 빌더가 배치한 풀숲과 표시 슬롯을 재사용해 재시도 때 계층을 다시 만들지 않습니다.
+        public void Configure(CrossGame controller, RectTransform course, Image character, Image[] vehicles, Sprite[] variants)
         {
-            if (game == null || game.Model == null || player == null) return;
+            game = controller;
+            courseRoot = course;
+            player = character;
+            cars = vehicles;
+            snails = variants;
+        }
+
+        private void LateUpdate() => Refresh(Time.deltaTime);
+
+        // 캡처와 씬 저장을 위한 재표시는 이동 시간을 추가로 소비하지 않습니다.
+        public void Refresh() => Refresh(0f);
+
+        private void Refresh(float deltaTime)
+        {
             var model = game.Model;
-            EnsureCourseView();
-            EnsureCarCapacity(model.Cars.Count);
-            // 플레이어가 화면 위로 진행하면 게임판만 따라 움직입니다. 좌표를 모델에서 계산하므로 정지 시 멈추고 재시도 시 복귀합니다.
-            float viewportHeight = field.rect.height;
-            float cameraTop = Mathf.Clamp(model.PlayerY + CrossModel.PlayerSize / 2 - viewportHeight * .65f,
-                0, Mathf.Max(0, CrossModel.Height - viewportHeight));
-            courseRoot.anchoredPosition = new Vector2(0, cameraTop + (viewportHeight - CrossModel.Height) / 2);
-            Place(player, model.PlayerX, model.PlayerY, CrossModel.PlayerSize, CrossModel.PlayerSize);
+            if (model == null) return;
+            var target = new Vector2(model.PlayerX, model.PlayerY);
+            if (model != shownModel || game.State != MiniGameState.Playing && game.State != MiniGameState.Paused)
+            {
+                // 새 판과 결과 화면에서는 판정이 확정된 칸에 맞춥니다.
+                shownModel = model;
+                stepStart = stepTarget = shownPosition = target;
+                stepElapsed = StepDuration;
+            }
+            else if (game.State == MiniGameState.Playing)
+            {
+                // 연속 입력은 현재 보이는 위치에서 이어가고, 일시정지 중에는 보간 시간도 멈춥니다.
+                if (target != stepTarget)
+                {
+                    stepStart = shownPosition;
+                    stepTarget = target;
+                    stepElapsed = 0f;
+                }
+                stepElapsed = Mathf.Min(stepElapsed + deltaTime, StepDuration);
+                shownPosition = Vector2.Lerp(stepStart, stepTarget, Mathf.SmoothStep(0f, 1f, stepElapsed / StepDuration));
+            }
+            var pixel = Vector2Int.RoundToInt(shownPosition);
+            int top = Mathf.Clamp(Mathf.RoundToInt(pixel.y + CrossModel.PlayerSize * .5f - CrossModel.ViewportHeight * .65f),
+                0, CrossModel.Height - CrossModel.ViewportHeight);
+            courseRoot.anchoredPosition = new Vector2(0, top + (CrossModel.ViewportHeight - CrossModel.Height) * .5f);
+            Place(player, pixel.x, pixel.y);
             for (int i = 0; i < cars.Length; i++)
             {
-                bool visible = i < model.Cars.Count;
-                cars[i].gameObject.SetActive(visible);
-                if (!visible) continue;
-                var car = model.Cars[i];
-                Place(cars[i], car.X, car.Row * CrossModel.CellSize + (CrossModel.CellSize - CrossModel.CarHeight) / 2,
-                    CrossModel.CarWidth, CrossModel.CarHeight);
+                var image = cars[i];
+                bool active = i < model.Cars.Count;
+                if (image.gameObject.activeSelf != active) image.gameObject.SetActive(active);
+                if (!active) continue;
+                var snail = model.Cars[i];
+                image.sprite = snails[i % snails.Length];
+                // 원화는 왼쪽을 향합니다. 오른쪽 이동 시 중심을 축으로 그림과 판정을 함께 뒤집습니다.
+                image.rectTransform.localScale = new Vector3(-snail.Direction, 1, 1);
+                Place(image, CrossModel.PixelX(snail.X), CrossModel.ActorTop(snail.Row));
             }
-            progress.text = $"{game.Progress:00} / {game.Target:00}";
-            progressFill.anchorMax = new Vector2((float)game.Progress / game.Target, 1);
         }
 
-        // 씬 파일을 수정하지 않고 기존 안전지대·차선 그림을 복제해 긴 코스를 구성합니다.
-        // 공통 상태 패널은 field 아래에 그대로 두고, 게임 오브젝트만 새 스크롤 계층으로 옮깁니다.
-        private void EnsureCourseView()
+        // 원본 좌상단 좌표를 Canvas 중심 좌표로 옮겨 홀수 높이의 필드에서도 픽셀 경계를 보존합니다.
+        private static void Place(Image image, int left, int top)
         {
-            if (courseRoot != null) return;
-            field = (RectTransform)player.transform.parent;
-            Image goalZone = null, startZone = null;
-            RectTransform divider = null;
-            TMP_Text zoneLabel = null;
-            var oldScenery = new List<Transform>();
-            foreach (Transform child in field)
-            {
-                if (child.name.StartsWith("Goal safe zone")) goalZone = child.GetComponent<Image>();
-                else if (child.name.StartsWith("Start safe zone")) startZone = child.GetComponent<Image>();
-                else if (child.name.StartsWith("Lane divider")) divider = (RectTransform)child;
-                else if (child.name == "Goal label") zoneLabel = child.GetComponent<TMP_Text>();
-                else continue;
-                oldScenery.Add(child);
-            }
-
-            courseRoot = new GameObject("Scrolling course", typeof(RectTransform)).GetComponent<RectTransform>();
-            courseRoot.gameObject.layer = field.gameObject.layer;
-            courseRoot.SetParent(field, false);
-            courseRoot.anchorMin = courseRoot.anchorMax = courseRoot.pivot = Vector2.one * .5f;
-            courseRoot.sizeDelta = new Vector2(CrossModel.Width, CrossModel.Height);
-            courseRoot.SetAsFirstSibling();
-            for (int row = 0; row < CrossModel.Rows; row++)
-            {
-                if (CrossModel.IsSafeRow(row))
-                {
-                    var template = row == CrossModel.Rows - 1 ? startZone : goalZone;
-                    if (template != null)
-                    {
-                        var zone = Instantiate(template, courseRoot);
-                        zone.name = "Safe zone " + (CrossModel.Rows - 1 - row);
-                        zone.gameObject.SetActive(true);
-                        Place(zone, 0, row * CrossModel.CellSize, CrossModel.Width, CrossModel.CellSize);
-                    }
-                    if (zoneLabel != null && row != CrossModel.Rows - 1)
-                    {
-                        var label = Instantiate(zoneLabel, courseRoot);
-                        label.gameObject.SetActive(true);
-                        label.text = $"SAFE ZONE  {CrossModel.Rows - 1 - row} / {CrossModel.RoadRows}";
-                        label.rectTransform.anchoredPosition = new Vector2(0, CrossModel.Height / 2f - (row + .5f) * CrossModel.CellSize);
-                    }
-                }
-                else if (row > 0 && !CrossModel.IsSafeRow(row - 1) && divider != null)
-                {
-                    var line = Instantiate(divider, courseRoot);
-                    line.name = "Lane divider " + row;
-                    line.gameObject.SetActive(true);
-                    line.anchoredPosition = new Vector2(0, CrossModel.Height / 2f - row * CrossModel.CellSize);
-                }
-            }
-            foreach (var scenery in oldScenery) scenery.gameObject.SetActive(false);
-            foreach (var car in cars) car.transform.SetParent(courseRoot, false);
-            player.transform.SetParent(courseRoot, false);
-            // 플레이 화면에 저장된 예전 목표 안내도 개별 View에서 갱신합니다.
-            var goalText = field.parent.Find("Goal")?.GetComponent<TMP_Text>();
-            if (goalText != null) goalText.text = $"{game.Target}개 차선 건너기   /   TAB  일시정지";
-        }
-
-        // 차량 수가 기존 씬의 20개 슬롯보다 많아도 보이지 않는 차량 판정이 생기지 않도록 표시 슬롯을 늘립니다.
-        private void EnsureCarCapacity(int count)
-        {
-            if (cars.Length >= count) return;
-            var expanded = new Image[count];
-            cars.CopyTo(expanded, 0);
-            for (int i = cars.Length; i < count; i++)
-            {
-                expanded[i] = Instantiate(cars[0], courseRoot);
-                expanded[i].name = "Car " + (i + 1) + " - replaceable sprite";
-                expanded[i].transform.SetSiblingIndex(player.transform.GetSiblingIndex());
-            }
-            cars = expanded;
-        }
-
-        // 전체 코스의 좌상단 좌표를 스크롤 계층 중심 좌표로 변환합니다. 충돌 좌표는 카메라 이동의 영향을 받지 않습니다.
-        private static void Place(Image image, float x, float y, float width, float height)
-        {
-            image.rectTransform.anchoredPosition = new Vector2(x + width / 2 - CrossModel.Width / 2f,
-                CrossModel.Height / 2f - y - height / 2);
-            image.rectTransform.sizeDelta = new Vector2(width, height);
+            var rect = image.rectTransform;
+            rect.anchoredPosition = new Vector2(left + (rect.sizeDelta.x - CrossModel.Width) * .5f,
+                (CrossModel.Height - rect.sizeDelta.y) * .5f - top);
         }
     }
 }

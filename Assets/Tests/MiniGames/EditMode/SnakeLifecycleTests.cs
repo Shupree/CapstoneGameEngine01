@@ -222,7 +222,7 @@ namespace GE.MiniGames.Tests
             Assert.That(game.Progress, Is.Zero);
             Assert.That(game.ResultReason, Is.Empty);
             Assert.That(game.Model.Body.Count, Is.EqualTo(5));
-            Assert.That(game.Model.Body[0], Is.EqualTo(new Vector2Int(5, 5)));
+            Assert.That(game.Model.Body[0], Is.EqualTo(new Vector2Int(5, 3)));
             Assert.That(game.Model.Direction, Is.EqualTo(Vector2Int.right));
             Assert.That(game.Model.IsFinished, Is.False);
             Assert.That(game.Model.HasApple, Is.True);
@@ -312,17 +312,17 @@ namespace GE.MiniGames.Tests
 
         private void DriveToSuccess()
         {
-            // 18개 사과가 모두 생성·섭취될 만큼 순환하며 실제 성공 이벤트를 확인합니다.
-            // A Hamiltonian cycle through the default 10x10 board starts aligned with
-            // the initial right-facing body. Every apple is visited within 100 moves.
-            for (int i = 0; i < 1900 && game.State == MiniGameState.Playing; i++)
+            // 짝수 개 열을 위아래로 순회하고 맨 윗줄로 돌아오면 10×7 전체가 한 순환에 들어갑니다.
+            int top = game.Model.Height - 1;
+            int last = game.Model.Width - 1;
+            int limit = game.Model.Width * game.Model.Height * game.Target;
+            for (int i = 0; i < limit && game.State == MiniGameState.Playing; i++)
             {
                 Vector2Int head = game.Model.Body[0];
                 GameButtons next;
-                if (head.x == 0) next = head.y < 9 ? GameButtons.W : GameButtons.D;
-                else if (head.y == 0) next = GameButtons.A;
-                else if ((head.y & 1) == 1) next = head.x < 9 ? GameButtons.D : GameButtons.S;
-                else next = head.x > 1 ? GameButtons.A : GameButtons.S;
+                if (head.y == top) next = head.x == 0 ? GameButtons.S : GameButtons.A;
+                else if ((head.x & 1) == 0) next = head.y > 0 ? GameButtons.S : GameButtons.D;
+                else next = head.y < top - 1 || head.x == last ? GameButtons.W : GameButtons.D;
                 AdvanceOneMove(next);
             }
         }

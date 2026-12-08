@@ -22,9 +22,10 @@ namespace GE.MiniGames.FlappyBird
         [SerializeField] private RectTransform progressFill;
         private bool previousStartKey, startKeyArmed;
         private int stateFrame;
-        private const float Scale = 60f;
-        // 배경·해초의 원본 배율입니다. 플레이어는 이 배율에 BirdSizeScale을 곱해 별도로 축소합니다.
-        private const float SpriteScale = 1.8f;
+        private const float Scale = FlappyRules.PixelsPerUnit;
+        // 한 스프라이트의 알파 판정은 모든 장애물 쌍과 재시도가 공유합니다.
+        private readonly System.Collections.Generic.Dictionary<Sprite, bool[,]> masks = new System.Collections.Generic.Dictionary<Sprite, bool[,]>();
+        private static readonly Vector2 FieldCenter = new Vector2(50, 37.5f);
 
         // 기본 참조는 씬 제작 시 연결하고, 수중 스프라이트와 반복 배경은 씬 Inspector에 저장합니다.
         public void Configure(FlappyGame controller, Image birdImage, Image[] lower, Image[] upper,
@@ -75,9 +76,9 @@ namespace GE.MiniGames.FlappyBird
                 RefreshBackground(model);
                 bird.sprite = birdSprite;
                 bird.color = birdSprite == null ? new Color32(255, 215, 75, 255) : Color.white;
-                // 원본 유무에 관계없이 모델의 축소된 판정 크기를 그대로 표시합니다.
+                // 모델이 사용하는 픽셀 원점과 원본 크기로 그립니다.
                 bird.rectTransform.sizeDelta = model.BirdHalfSize * (2f * Scale);
-                bird.rectTransform.anchoredPosition = new Vector2(FlappyRules.BirdX, model.BirdY) * Scale;
+                bird.rectTransform.anchoredPosition = (Vector2)FlappyModel.BirdOrigin(model.BirdY, model.BirdHalfSize) + bird.rectTransform.sizeDelta / 2 - FieldCenter;
                 for (int i = 0; i < model.Pipes.Count; i++)
                 {
                     var pipe = model.Pipes[i];
@@ -128,12 +129,12 @@ namespace GE.MiniGames.FlappyBird
             Rect viewport = flowingBackground.rectTransform.rect;
             if (viewport.width <= 0f || viewport.height <= 0f) return;
             Texture texture = flowingBackground.texture;
-            float tileWidth = texture.width * SpriteScale;
-            float tileHeight = texture.height * SpriteScale;
+            float tileWidth = texture.width;
+            float tileHeight = texture.height;
             float distance = (model.Rules.firstPipeX - model.Pipes[0].X) * Scale * backgroundParallax;
             // U 좌표를 증가시키면 무늬가 왼쪽으로 흐릅니다. 화면 폭에 맞춰 늘리는 대신
-            // 배경은 원본의 1.8배 크기로 반복해 해초의 도트 배율을 유지합니다.
-            flowingBackground.uvRect = new Rect(Mathf.Repeat(distance / tileWidth, 1f), 0f,
+            // 배경은 원본 픽셀 크기로 반복해 해초의 도트 배율을 유지합니다.
+            flowingBackground.uvRect = new Rect(Mathf.Repeat(Mathf.Floor(distance), tileWidth) / tileWidth, 0f,
                 viewport.width / tileWidth, viewport.height / tileHeight);
         }
 
@@ -147,7 +148,7 @@ namespace GE.MiniGames.FlappyBird
             foreach (Sprite sprite in seaweedSprites)
             {
                 if (sprite == null) continue;
-                float difference = sprite.rect.height * SpriteScale - height * Scale;
+                float difference = sprite.rect.height - height * Scale;
                 // 기본 씬에서는 가장 긴 해초가 모든 높이를 덮습니다. 부족한 후보보다 긴 후보를 우선합니다.
                 if (difference < 0f) difference = 10000f - difference;
                 if (difference >= bestDifference) continue;
@@ -161,26 +162,44 @@ namespace GE.MiniGames.FlappyBird
         {
             image.sprite = SeaweedSprite(height);
             image.color = image.sprite == null ? new Color32(54, 149, 118, 255) : Color.white;
-            Vector2 size = image.sprite != null ? image.sprite.rect.size * SpriteScale : new Vector2(width, height) * Scale;
-            float tip = (y + (upper ? -height : height) * 0.5f) * Scale;
-            image.rectTransform.anchoredPosition = new Vector2(x * Scale, tip + (upper ? size.y : -size.y) * 0.5f);
+            Vector2 size = image.sprite != null ? image.sprite.rect.size : new Vector2(width, height) * Scale;
+            float tip = y + (upper ? -height : height) * 0.5f;
+            image.rectTransform.anchoredPosition = (Vector2)FlappyModel.WeedOrigin(x, tip, size, upper) + size / 2 - FieldCenter;
             image.rectTransform.sizeDelta = size;
             // 위쪽 해초의 뿌리는 천장에, 잎 끝은 통과 공간을 향하게 합니다.
             image.rectTransform.localScale = new Vector3(1f, upper ? -1f : 1f, 1f);
         }
 
-        // FlappyGame이 모델을 만든 직후 호출합니다. 축소된 물고기와 기존 해초의 표시 크기를
+        // 읽기 가능한 전용 PNG의 불투명 픽셀을 좌하단 기준으로 한 번만 읽습니다.
+        private bool[,] Mask(Sprite sprite)
+        {
+            if (sprite == null || !sprite.texture.isReadable) return null;
+            if (masks.TryGetValue(sprite, out var cached)) return cached;
+            Rect rect = sprite.rect;
+            var mask = new bool[(int)rect.width, (int)rect.height];
+            var colors = sprite.texture.GetPixels32();
+            for (int y = 0; y < mask.GetLength(1); y++)
+                for (int x = 0; x < mask.GetLength(0); x++)
+                    mask[x, y] = colors[((int)rect.y + y) * sprite.texture.width + (int)rect.x + x].a >= 128;
+            masks.Add(sprite, mask);
+            return mask;
+        }
+
+        // FlappyGame이 모델을 만든 직후 호출합니다. 원본 물고기와 해초의 표시 크기를
         // 게임 단위로 넘겨, 보이는 그림을 통과하거나 점수를 너무 일찍 얻지 않도록 합니다.
         internal void ConfigureVisualBounds(FlappyModel model)
         {
-            if (birdSprite != null) model.BirdHalfSize = birdSprite.rect.size * (SpriteScale * FlappyRules.BirdSizeScale / Scale * 0.5f);
+            model.BirdMask = Mask(birdSprite);
+            if (birdSprite != null) model.BirdHalfSize = birdSprite.rect.size * (1f / Scale * 0.5f);
             foreach (var pipe in model.Pipes)
             {
                 float bottomHeight = FlappyRules.Height * 0.5f + pipe.GapY - model.Rules.gapHeight * 0.5f;
                 float topHeight = FlappyRules.Height * 0.5f - pipe.GapY - model.Rules.gapHeight * 0.5f;
                 Sprite lower = SeaweedSprite(bottomHeight), upper = SeaweedSprite(topHeight);
-                if (lower != null) pipe.LowerWidth = lower.rect.width * SpriteScale / Scale;
-                if (upper != null) pipe.UpperWidth = upper.rect.width * SpriteScale / Scale;
+                pipe.LowerMask = Mask(lower);
+                pipe.UpperMask = Mask(upper);
+                if (lower != null) pipe.LowerWidth = lower.rect.width / Scale;
+                if (upper != null) pipe.UpperWidth = upper.rect.width / Scale;
             }
         }
     }

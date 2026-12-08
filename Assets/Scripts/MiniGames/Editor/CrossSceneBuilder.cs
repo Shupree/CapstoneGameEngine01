@@ -19,8 +19,6 @@ namespace GE.MiniGames.Editor
         private const string ArtPath = "Assets/MiniGames/Cross";
         private static readonly Color Ink = new Color32(51, 65, 85, 255);
         private static readonly Color Paper = new Color32(248, 250, 252, 255);
-        private static readonly Color Road = new Color32(148, 163, 184, 255);
-        private static readonly Color Mint = new Color32(204, 251, 241, 255);
         private static readonly Color Teal = new Color32(13, 148, 136, 255);
 
         [MenuItem("Tools/Mini Games/05 Cross the Street/Open or Create Scene")]
@@ -36,7 +34,6 @@ namespace GE.MiniGames.Editor
             var owner = new GameObject("MiniGame05 - Cross the Street");
             var game = owner.AddComponent<CrossGame>();
             var font = CreateFont(game.StartInstructions);
-            var rounded = CreateRoundedSprite();
 
             // 기존 미니게임처럼 독립 카메라와 ScreenSpaceCamera 캔버스를 사용하여 Additive 뷰포트에 대응합니다.
             var cameraRoot = new GameObject("Cross Camera", typeof(Camera));
@@ -54,53 +51,29 @@ namespace GE.MiniGames.Editor
             canvas.planeDistance = 10; canvas.sortingOrder = 1;
             var scaler = canvasRoot.gameObject.AddComponent<CanvasScaler>();
             scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
-            scaler.referenceResolution = new Vector2(600, 800);
+            scaler.referenceResolution = new Vector2(960, 720);
             scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.Expand;
-            var content = Rect("Content", canvasRoot, Vector2.zero, new Vector2(600, 800));
-            Label("Index", content, font, "MINI GAME / 05", new Vector2(-130, 364), new Vector2(240, 24), 15, Road, TextAlignmentOptions.Left);
-            Label("Title", content, font, "CROSS THE STREET", new Vector2(-60, 327), new Vector2(380, 40), 28, Ink, TextAlignmentOptions.Left);
-            // 목표 표기는 모델과 공유합니다. 화면 창은 500×600으로 두고 긴 코스는 CrossView가 구성합니다.
-            var counter = Label("Crossed lanes", content, font, $"00 / {game.Target}", new Vector2(192, 327), new Vector2(116, 40), 24, Teal, TextAlignmentOptions.Right);
-            var track = Panel("Progress track", content, new Vector2(0, 297), new Vector2(500, 4), new Color32(226, 232, 240, 255));
-            var fill = Panel("Progress fill", track.transform, Vector2.zero, Vector2.zero, Teal).rectTransform;
-            fill.anchorMin = Vector2.zero; fill.anchorMax = new Vector2(0, 1); fill.offsetMin = fill.offsetMax = Vector2.zero;
-
-            // 기존 크기의 표시 창과 재사용할 배경 원본입니다. 전체 코스는 이 창의 마스크 안에서 세로로 이동합니다.
-            var field = Panel("Playfield 500 x 600", content, new Vector2(0, -15), new Vector2(500, 600), Road).rectTransform;
+            var safe = Rect("Safe frame", canvasRoot, Vector2.zero, new Vector2(960, 720));
+            var area = Rect("Game area", safe, Vector2.zero, safe.sizeDelta);
+            var field = Panel("Playfield 100 x 75", area, Vector2.zero,
+                new Vector2(CrossModel.Width, CrossModel.ViewportHeight), Color.white).rectTransform;
             field.gameObject.AddComponent<RectMask2D>();
-            Panel("Goal safe zone - row 0", field, new Vector2(0, 275), new Vector2(500, 50), Mint);
-            Panel("Start safe zone - row 11", field, new Vector2(0, -275), new Vector2(500, 50), new Color32(226, 232, 240, 255));
-            for (int row = 2; row <= 10; row++)
-            {
-                var divider = Rect("Lane divider " + row, field, new Vector2(0, 300 - row * 50), new Vector2(500, 2));
-                for (int x = 0; x < 500; x += 30)
-                    Panel("Dash " + x, divider, new Vector2(x - 250 + 7.5f, 0), new Vector2(15, 2), new Color32(203, 213, 225, 255));
-            }
-            Label("Goal label", field, font, "SAFE ZONE", new Vector2(0, 275), new Vector2(480, 30), 16, Teal);
-            var cars = new Image[CrossModel.RoadRows * 2];
-            for (int i = 0; i < cars.Length; i++)
-            {
-                cars[i] = Panel("Car " + (i + 1) + " - replaceable sprite", field, Vector2.zero, new Vector2(75, 36), Paper);
-                cars[i].sprite = rounded; cars[i].type = Image.Type.Sliced;
-            }
-            var player = Panel("Player - replaceable sprite", field, Vector2.zero, new Vector2(36, 36), Ink);
-            player.sprite = rounded; player.type = Image.Type.Sliced;
-            Label("Controls", content, font, "W / SPACE  전진     A S D  이동", new Vector2(0, -347), new Vector2(550, 30), 20, Ink);
-            Label("Goal", content, font, $"{game.Target}개 차선 건너기   /   TAB  일시정지", new Vector2(0, -378), new Vector2(550, 26), 17, Teal);
+            var screen = owner.AddComponent<MiniGameScreenUI>();
+            screen.game = game; screen.surface = canvasRoot; screen.playArea = area; screen.field = field;
+            screen.usePixelField = true;
+            BuildCourse(game, field);
 
-            var overlay = Panel("Common state overlay", field, Vector2.zero, new Vector2(500, 600), new Color(.886f, .91f, .94f, .96f));
+            var overlay = Panel("Common state overlay", safe, Vector2.zero, new Vector2(500, 600), new Color(.886f, .91f, .94f, .96f));
             var title = Label("State title", overlay.transform, font, "길 건너기", new Vector2(0, 130), new Vector2(460, 70), 36, Ink);
             var body = Label("State instructions", overlay.transform, font, game.StartInstructions, new Vector2(0, 5), new Vector2(470, 150), 20, Ink);
-            var prompt = Label("State prompt", overlay.transform, font, "Spacebar로 시작", new Vector2(0, -140), new Vector2(470, 50), 21, Teal);
+            var prompt = Label("State prompt", overlay.transform, font, "R로 시작", new Vector2(0, -140), new Vector2(470, 50), 21, Teal);
             var commonUI = owner.AddComponent<MiniGameTestUI>();
             commonUI.Configure(game, overlay.gameObject, title, body, prompt, game.StartInstructions);
             var fields = new SerializedObject(commonUI);
             fields.FindProperty("gameTitle").stringValue = "길 건너기";
             fields.FindProperty("progressLabel").stringValue = "통과 차선";
             fields.ApplyModifiedPropertiesWithoutUndo();
-            var view = owner.AddComponent<CrossView>();
-            view.Configure(game, player, cars, counter, fill);
-            game.ResetGame(); view.Refresh();
+            game.ResetGame(); game.GetComponent<CrossView>().Refresh();
             EditorSceneManager.SaveScene(scene, ScenePath);
             Debug.Log("CROSS_SCENE_BUILT " + ScenePath);
         }
@@ -114,7 +87,7 @@ namespace GE.MiniGames.Editor
             var source = AssetDatabase.LoadAssetAtPath<Font>("Assets/TextMesh Pro/Resources/SpoqaHanSansNeo-Regular.ttf");
             var font = TMP_FontAsset.CreateFontAsset(source, 64, 6, GlyphRenderMode.SDFAA, 1024, 1024, AtlasPopulationMode.Dynamic, false);
             string chars = new string(Enumerable.Range(32, 95).Select(x => (char)x).ToArray()) + instructions +
-                "길 건너기 전진 이동 개 차선 통과 성공! 모든 차선을 건너 안전지대에 도착했습니다! 차량에 부딪혔습니다. 다시 도전하세요." +
+                "길 건너기 전진 이동 개 차선 통과 성공! 모든 차선을 건너 안전지대에 도착했습니다! 달팽이에 부딪혔습니다. 다시 도전하세요." +
                 "로 시작 대기 중 일시정지 으로 재개 현재 위치와 진행도는 유지됩니다 다시 도전! 를 놓고 다시 눌러 재시도 진행 대기 중";
             chars = new string(chars.Where(c => !char.IsControl(c)).Distinct().ToArray());
             if (!font.TryAddCharacters(chars, out string missing)) throw new InvalidOperationException("Missing glyphs: " + missing);
@@ -126,30 +99,38 @@ namespace GE.MiniGames.Editor
             return font;
         }
 
-        // 프로토타입의 둥근 단색 도형을 전용 9-slice 이미지로 저장합니다. 추후 씬 Inspector에서 아트로 교체할 수 있습니다.
-        private static Sprite CreateRoundedSprite()
+        // 모델의 안전 행 규칙으로 배경을 배치하므로 휴식 가능한 위치와 어두운 풀숲이 항상 일치합니다.
+        public static void BuildCourse(CrossGame game, RectTransform field)
         {
-            string path = ArtPath + "/Rounded.png";
-            if (!File.Exists(path))
+            const string folder = "Assets/_Art/Sprites/05_crosstheroad/05_";
+            Sprite Load(string name) => AssetDatabase.LoadAssetAtPath<Sprite>(folder + name + ".png");
+            var safeGrass = Load("background_1_1");
+            var grass = Load("background_1_2");
+            var course = Rect("Scrolling course", field, Vector2.zero, new Vector2(CrossModel.Width, CrossModel.Height));
+            for (int row = 0; row < CrossModel.Rows; row++)
             {
-                var texture = new Texture2D(32, 32, TextureFormat.RGBA32, false);
-                var pixels = new Color[32 * 32];
-                for (int y = 0; y < 32; y++) for (int x = 0; x < 32; x++)
-                {
-                    float dx = Mathf.Max(8 - (x + .5f), (x + .5f) - 24);
-                    float dy = Mathf.Max(8 - (y + .5f), (y + .5f) - 24);
-                    float distance = new Vector2(Mathf.Max(0, dx), Mathf.Max(0, dy)).magnitude;
-                    pixels[y * 32 + x] = new Color(1, 1, 1, Mathf.Clamp01(8.5f - distance));
-                }
-                texture.SetPixels(pixels); texture.Apply();
-                File.WriteAllBytes(path, texture.EncodeToPNG()); UnityEngine.Object.DestroyImmediate(texture);
-                AssetDatabase.ImportAsset(path);
-                var importer = (TextureImporter)AssetImporter.GetAtPath(path);
-                importer.textureType = TextureImporterType.Sprite; importer.spriteImportMode = SpriteImportMode.Single;
-                importer.spriteBorder = new Vector4(8, 8, 8, 8); importer.mipmapEnabled = false;
-                importer.alphaIsTransparency = true; importer.SaveAndReimport();
+                bool safe = CrossModel.IsSafeRow(row);
+                var sprite = safe ? safeGrass : grass;
+                float centerY = CrossModel.Height * .5f - (row + .5f) * CrossModel.LaneHeight;
+                var lane = Panel((safe ? "Safe grass " : "Grass ") + row, course, new Vector2(0, centerY), sprite.rect.size, Color.white);
+                lane.sprite = sprite;
             }
-            return AssetDatabase.LoadAssetAtPath<Sprite>(path);
+            var variants = Enumerable.Range(1, 5).Select(i => Load("obstacle_" + i)).ToArray();
+            // 차선당 최대 두 마리까지 배치합니다. 모든 자세와 색상에 원본 크기를 그대로 적용합니다.
+            int capacity = Enumerable.Range(0, CrossModel.Rows).Count(row => !CrossModel.IsSafeRow(row)) * 2;
+            var cars = new Image[capacity];
+            for (int i = 0; i < cars.Length; i++)
+            {
+                var sprite = variants[i % variants.Length];
+                cars[i] = Panel("Snail " + (i + 1), course, Vector2.zero, sprite.rect.size, Color.white);
+                cars[i].sprite = sprite;
+            }
+            var character = Load("player");
+            var player = Panel("Player", course, Vector2.zero, character.rect.size, Color.white);
+            player.sprite = character;
+            var view = game.GetComponent<CrossView>();
+            if (view == null) view = game.gameObject.AddComponent<CrossView>();
+            view.Configure(game, course, player, cars, variants);
         }
 
         // 모든 UI는 같은 중앙 기준 좌표와 UI 레이어를 사용하며 입력은 공통 키보드 경로만 사용합니다.

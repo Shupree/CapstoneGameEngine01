@@ -57,6 +57,43 @@ namespace GE.MiniGames.PlayModeTests
         }
 
         [UnityTest]
+        public IEnumerator AcceptedKeysDepressOnlyTheirButtonAndReturnToRest()
+        {
+            yield return Load();
+            var game = Object.FindFirstObjectByType<SortingGame>();
+            var view = game.GetComponent<SortingView>();
+            var buttons = new[] { "leftButton", "rightButton", "discardButton" }
+                .Select(name => (RectTransform)typeof(SortingView).GetField(name,
+                    BindingFlags.Instance | BindingFlags.NonPublic).GetValue(view)).ToArray();
+            var origins = buttons.Select(button => button.anchoredPosition).ToArray();
+            var keys = new[] { Key.A, Key.D, Key.Space };
+            float originalDelta = Time.captureDeltaTime;
+            try
+            {
+                // 고정 프레임으로 0.18초 분류 동작의 중간 위치와 복귀 위치를 실제 키 입력으로 검사합니다.
+                Time.captureDeltaTime = .03f;
+                for (int i = 0; i < keys.Length; i++)
+                {
+                    game.ResetGame();
+                    game.StartGame();
+                    yield return Keys();
+                    InputSystem.QueueStateEvent(keyboard, new KeyboardState(keys[i]));
+                    yield return null;
+                    yield return null;
+                    for (int j = 0; j < buttons.Length; j++)
+                    {
+                        float depth = origins[j].y - buttons[j].anchoredPosition.y;
+                        if (j == i) Assert.That(depth, Is.InRange(1f, 2f));
+                        else Assert.That(depth, Is.Zero);
+                    }
+                    yield return Keys();
+                    for (int j = 0; j < buttons.Length; j++)
+                        Assert.That(buttons[j].anchoredPosition, Is.EqualTo(origins[j]));
+                }
+            }
+            finally { Time.captureDeltaTime = originalDelta; }
+        }
+        [UnityTest]
         public IEnumerator Keyboard_StartHoldPauseFailureRetryAndClear()
         {
             yield return Load();
@@ -124,50 +161,54 @@ namespace GE.MiniGames.PlayModeTests
         }
 
         [UnityTest]
-        public IEnumerator SavedScene_TwoPreviewsAdvancePauseAndDisappearAtEnd()
+        public IEnumerator SavedScene_FivePreviewsAdvancePauseAndDisappearAtEnd()
         {
             yield return Load();
             var game = Object.FindFirstObjectByType<SortingGame>();
             var view = game.GetComponent<SortingView>();
             var cards = (GameObject[])typeof(SortingView).GetField("stackCards",
                 BindingFlags.Instance | BindingFlags.NonPublic).GetValue(view);
-            Assert.That(cards.Length, Is.EqualTo(2));
+            Assert.That(cards.Length, Is.EqualTo(5));
             var first = cards[0].GetComponent<UnityEngine.UI.Image>();
             var second = cards[1].GetComponent<UnityEngine.UI.Image>();
             var current = (UnityEngine.UI.Image)typeof(SortingView).GetField("currentItem",
                 BindingFlags.Instance | BindingFlags.NonPublic).GetValue(view);
             yield return Keys(Key.R);
             yield return Keys();
-            // 서로 다른 첫 세 물건을 주입해 미리보기와 실제 소비 순서를 명확하게 비교합니다.
-            // 미리보기 고정 배치도 곰·로봇 18개 + 기타 2개로 모델 목표를 지킵니다.
-            var items = Enumerable.Repeat(SortingItem.Box, 20).ToArray();
+            // 미리보기 이미지와 같은 여섯 물건으로 화면 배치와 실제 소비 순서를 검증합니다.
+            // 미리보기 고정 배치도 곰·로봇 18개 + 기타 3개로 모델 목표를 지킵니다.
+            var items = Enumerable.Repeat(SortingItem.Box, 21).ToArray();
             typeof(SortingModel).GetField("items", BindingFlags.Instance | BindingFlags.NonPublic).SetValue(game.Model, items);
-            items[0] = SortingItem.Box;
+            items[0] = SortingItem.Bottle;
             items[1] = SortingItem.Bottle;
-            items[2] = SortingItem.Stone;
-            items[3] = SortingItem.Leaf;
+            items[2] = SortingItem.Leaf;
+            items[3] = SortingItem.Box;
+            items[4] = SortingItem.Bolt;
+            items[5] = SortingItem.Stone;
             view.Refresh();
-            Assert.That(current.sprite.name, Is.EqualTo("003_item_bear_L"));
+            Assert.That(current.sprite.name, Is.EqualTo("003_item_robot_R"));
             Assert.That(first.sprite.name, Is.EqualTo("003_item_robot_R"));
-            Assert.That(second.sprite.name, Is.EqualTo("003_item_else_1"));
+            Assert.That(second.sprite.name, Is.EqualTo("003_item_else_2"));
             Assert.That(cards[0].activeSelf && cards[1].activeSelf, Is.True);
             Assert.That(second.transform.GetSiblingIndex(), Is.LessThan(first.transform.GetSiblingIndex()));
             Assert.That(first.transform.GetSiblingIndex(), Is.LessThan(current.transform.parent.GetSiblingIndex()));
-            Capture(game, "Preview", 1280, 960);
+            Assert.That(cards[2].GetComponent<UnityEngine.UI.Image>().sprite.name, Is.EqualTo("003_item_bear_L"));
+            Assert.That(cards[3].GetComponent<UnityEngine.UI.Image>().sprite.name, Is.EqualTo("003_item_else_3"));
+            Capture(game, "Preview", 1000, 750);
 
             yield return Keys(Key.Tab);
-            yield return Keys(Key.A);
+            yield return Keys(Key.D);
             Assert.That(game.State, Is.EqualTo(MiniGameState.Paused));
             Assert.That(game.Progress, Is.Zero);
             Assert.That(first.sprite.name, Is.EqualTo("003_item_robot_R"));
             yield return Keys();
             yield return Keys(Key.Tab);
             yield return Keys();
-            yield return Keys(Key.A);
+            yield return Keys(Key.D);
             Assert.That(game.Progress, Is.EqualTo(1));
             Assert.That(current.sprite.name, Is.EqualTo("003_item_robot_R"));
-            Assert.That(first.sprite.name, Is.EqualTo("003_item_else_1"));
-            Assert.That(second.sprite.name, Is.EqualTo("003_item_else_2"));
+            Assert.That(first.sprite.name, Is.EqualTo("003_item_else_2"));
+            Assert.That(second.sprite.name, Is.EqualTo("003_item_bear_L"));
 
             // 마지막 두 물건부터 1개, 0개로 줄고 완료 시에도 마지막 그림을 반복하지 않아야 합니다.
             while (game.Model.Remaining > 2)
@@ -250,6 +291,8 @@ namespace GE.MiniGames.PlayModeTests
             {
                 camera.targetTexture = target;
                 game.GetComponent<SortingView>().Refresh();
+                Canvas.ForceUpdateCanvases();
+                game.GetComponent<MiniGameScreenUI>().Refresh();
                 Canvas.ForceUpdateCanvases();
                 UnityEngine.Rendering.RenderPipeline.SubmitRenderRequest(camera,
                     new UnityEngine.Rendering.RenderPipeline.StandardRequest { destination = target });

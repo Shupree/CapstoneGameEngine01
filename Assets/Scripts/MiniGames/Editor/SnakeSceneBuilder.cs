@@ -39,10 +39,14 @@ namespace GE.MiniGames.Editor
             var existing = scene.GetRootGameObjects().FirstOrDefault(go => go.name == RootName);
             if (existing != null)
             {
-                var rules = scene.GetRootGameObjects().SelectMany(go => go.GetComponentsInChildren<TMP_Text>(true)).FirstOrDefault(text => text.name == "Goal");
-                existing.GetComponent<SnakeView>().ConfigureRulesLabel(rules);
-                EditorSceneManager.MarkSceneDirty(scene);
-                EditorSceneManager.SaveScene(scene, ScenePath);
+                // 이전에 저장한 10×10 씬은 기존 공통 UI와 입력 연결을 살려 한 번만 갱신합니다.
+                var ui = existing.GetComponent<MiniGameScreenUI>();
+                if (ui != null && !ui.usePixelField)
+                {
+                    ConfigurePixelBoard(existing.GetComponent<SnakeGame>(), existing.GetComponent<SnakeView>(), ui);
+                    EditorSceneManager.MarkSceneDirty(scene);
+                    EditorSceneManager.SaveScene(scene, ScenePath);
+                }
                 ValidateScene();
                 Debug.Log("Snake scene already configured; retained existing content.");
                 return;
@@ -81,7 +85,7 @@ namespace GE.MiniGames.Editor
             canvas.sortingOrder = 1;
             CanvasScaler scaler = canvas.GetComponent<CanvasScaler>() ?? canvas.gameObject.AddComponent<CanvasScaler>();
             scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
-            scaler.referenceResolution = new Vector2(1000, 760);
+            scaler.referenceResolution = new Vector2(1000, 750);
             scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.Expand;
             foreach (var es in roots.SelectMany(go => go.GetComponentsInChildren<EventSystem>(true))) es.gameObject.SetActive(false);
             foreach (var root in roots.Where(go => go.name == "TestObject")) root.SetActive(false);
@@ -92,35 +96,27 @@ namespace GE.MiniGames.Editor
             Stretch(screen);
             Image backdrop = screen.gameObject.AddComponent<Image>();
             backdrop.color = Ink; backdrop.raycastTarget = false;
-            RectTransform content = Rect("Content 1000 x 760", screen, Vector2.zero, new Vector2(1000, 760));
-            Text("Index", content, font, "MINI GAME  /  01", new Vector2(-215, 334), new Vector2(360, 32), 18, Mint, TextAlignmentOptions.Left);
-            Text("Mode", content, font, "1 PLAYER", new Vector2(284, 334), new Vector2(220, 32), 18, Mint, TextAlignmentOptions.Right);
-            Text("Title", content, font, "S N A K E", new Vector2(-140, 290), new Vector2(510, 52), 40, Paper, TextAlignmentOptions.Left);
-            // 새 씬의 안내도 게임의 목표값을 사용해 사과 개수를 중복 관리하지 않습니다.
-            TMP_Text progress = Text("Progress", content, font, $"사과  0 / {game.Target}", new Vector2(285, 290), new Vector2(220, 42), 25, Paper, TextAlignmentOptions.Right);
-            Image track = Panel("Progress track", content, new Vector2(0, 247), new Vector2(790, 8), new Color32(41, 67, 59, 255));
-            Image fill = Panel("Progress fill", track.transform, Vector2.zero, Vector2.zero, Mint);
-            Stretch(fill.rectTransform);
-            fill.rectTransform.anchorMax = new Vector2(0, 1);
-            Panel("Board border", content, new Vector2(0, -22), new Vector2(512, 512), new Color32(77, 114, 90, 255));
-            Image board = Panel("Board", content, new Vector2(0, -22), new Vector2(504, 504), Ink);
-            RectTransform cells = Rect("Cells", board.transform, Vector2.zero, new Vector2(500, 500));
-            Text("Controls", content, font, "W A S D  방향 전환     |     Tab  일시정지", new Vector2(0, -310), new Vector2(840, 36), 22, Paper);
-            TMP_Text rulesLabel = Text("Goal", content, font, $"10 × 10    /    사과 {game.Target}개를 모으세요    /    0.25초마다 이동", new Vector2(0, -347), new Vector2(920, 28), 18, Mint);
-            SnakeView view = controllerRoot.AddComponent<SnakeView>();
-            view.Configure(game, cells, progress, fill);
-            view.ConfigureRulesLabel(rulesLabel);
-            view.BuildGrid(10, 10);
-            game.ResetGame();
-            view.Refresh();
-
+            // 새 씬도 저장된 씬과 같은 픽셀 배치 경로를 탑니다. 상태 패널은 독립적인 상위 레이어입니다.
+            var safe = Rect("Safe frame", screen, Vector2.zero, new Vector2(960, 720));
+            var area = Rect("Game area", safe, Vector2.zero, Vector2.zero);
+            Stretch(area);
+            var field = Panel("Board", area, Vector2.zero, new Vector2(100, 75), Color.white);
+            var cells = Rect("Cells", field.transform, Vector2.zero, Vector2.zero);
+            var view = controllerRoot.AddComponent<SnakeView>();
+            view.Configure(game, cells, null, null);
+            var screenUI = controllerRoot.AddComponent<MiniGameScreenUI>();
+            screenUI.game = game;
+            screenUI.surface = (RectTransform)canvas.transform;
+            screenUI.playArea = area;
+            screenUI.field = field.rectTransform;
+            ConfigurePixelBoard(game, view, screenUI);
             Image overlay = Panel("State overlay", screen, Vector2.zero, Vector2.zero, new Color(0.025f, 0.065f, 0.07f, 0.87f));
             Stretch(overlay.rectTransform);
             Panel("Modal border", overlay.transform, Vector2.zero, new Vector2(612, 352), Mint);
             Image modal = Panel("Modal", overlay.transform, Vector2.zero, new Vector2(604, 344), Ink);
             TMP_Text heading = Text("State title", modal.transform, font, "스네이크", new Vector2(0, 113), new Vector2(560, 64), 43, Paper);
             TMP_Text body = Text("Instructions", modal.transform, font, game.StartInstructions, new Vector2(0, 10), new Vector2(558, 138), 25, Paper);
-            TMP_Text hint = Text("Prompt", modal.transform, font, "Spacebar로 시작", new Vector2(0, -112), new Vector2(562, 44), 22, Mint);
+            TMP_Text hint = Text("Prompt", modal.transform, font, "R로 시작", new Vector2(0, -112), new Vector2(562, 44), 22, Mint);
             var testUI = controllerRoot.AddComponent<MiniGameTestUI>();
             testUI.Configure(game, overlay.gameObject, heading, body, hint, body.text);
 
@@ -132,6 +128,48 @@ namespace GE.MiniGames.Editor
             Debug.Log("SNAKE_SCENE_BUILT " + ScenePath);
         }
 
+        // 배경색과 좌표는 100×75 미리보기를 기준으로 하고, 실제 그림은 모두 01번 폴더에서 연결합니다.
+        private static void ConfigurePixelBoard(SnakeGame game, SnakeView view, MiniGameScreenUI ui)
+        {
+            ui.usePixelField = true;
+            Stretch(ui.playArea);
+            ui.field.sizeDelta = new Vector2(100, 75);
+            Image background = ui.field.GetComponent<Image>();
+            background.sprite = null;
+            background.type = Image.Type.Simple;
+            background.color = new Color32(132, 195, 203, 255);
+
+            // 플레이 중 격자 위를 가리던 점수와 조작 안내를 숨기고, 기존 시작·결과 UI를 유지합니다.
+            if (ui.progressBackground != null) ui.progressBackground.gameObject.SetActive(false);
+            if (ui.progressDigits != null)
+                foreach (var digit in ui.progressDigits) digit.gameObject.SetActive(false);
+            var strip = ui.playArea.parent.Find("Instruction strip");
+            if (strip != null) strip.gameObject.SetActive(false);
+
+            var binding = new SerializedObject(view);
+            void Bind(string field, string name)
+            {
+                string path = $"Assets/_Art/Sprites/01_snakegame/{name}.png";
+                var sprite = AssetDatabase.LoadAssetAtPath<Sprite>(path);
+                if (sprite == null) throw new InvalidOperationException("Missing snake sprite: " + path);
+                binding.FindProperty(field).objectReferenceValue = sprite;
+            }
+            Bind("lineSprite", "001_background_line");
+            Bind("tileSprite", "001_background_tile");
+            // 원본 파일을 같은 경로에서 교체하면 씬과 생성기가 같은 스프라이트를 계속 사용합니다.
+            Bind("bodySprite", "001_snakebody");
+            Bind("appleSprite", "001_apple");
+            Bind("headUpSprite", "001_snakehead_w");
+            Bind("headLeftSprite", "001_snakehead_a");
+            Bind("headDownSprite", "001_snakehead_s");
+            Bind("headRightSprite", "001_snakehead_d");
+            binding.ApplyModifiedPropertiesWithoutUndo();
+            view.BuildGrid(SnakeGame.BoardWidth, SnakeGame.BoardHeight);
+            game.ResetGame();
+            view.Refresh();
+            Canvas.ForceUpdateCanvases();
+            ui.Refresh();
+        }
         private static TMP_FontAsset CreateFont()
         {
             var existing = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(FontPath);
@@ -143,7 +181,7 @@ namespace GE.MiniGames.Editor
             var font = TMP_FontAsset.CreateFontAsset(source, 64, 6, GlyphRenderMode.SDFAA, 1024, 1024, AtlasPopulationMode.Dynamic, false);
             font.name = "SnakeUI SDF";
             string glyphs = new string(Enumerable.Range(32, 95).Select(value => (char)value).ToArray()) +
-                "× 스네이크 방향 전환 사과 개를 먹으면 성공! 벽과 자신의 몸을 피하세요. Spacebar로 시작 " +
+                "× 스네이크 방향 전환 사과 개를 먹으면 성공! 벽과 자신의 몸을 피하세요. R로 시작 " +
                 "일시정지 Tab으로 재개 현재 위치와 진행도는 유지됩니다 다시 도전! 사과 목표를 달성했습니다! " +
                 "벽에 부딪혔습니다. 몸에 부딪혔습니다. Spacebar를 놓고 다시 눌러 재시도 시작 대기 중 진행 대기 중 " +
                 "사과 개를 모으세요 초마다 이동";
@@ -164,7 +202,9 @@ namespace GE.MiniGames.Editor
             if (scene.path != ScenePath) throw new InvalidOperationException("Open MiniGame01 before validation.");
             var roots = scene.GetRootGameObjects();
             if (roots.SelectMany(go => go.GetComponentsInChildren<SnakeGame>()).Count() != 1) throw new InvalidOperationException("Expected one active SnakeGame.");
-            Canvas canvas = roots.SelectMany(go => go.GetComponentsInChildren<Canvas>()).Single();
+            // 시작·결과 캔버스와 별도로 실제 게임 화면에 연결된 카메라를 검사합니다.
+            var screen = roots.SelectMany(go => go.GetComponentsInChildren<MiniGameScreenUI>()).Single();
+            Canvas canvas = screen.surface.GetComponent<Canvas>();
             if (canvas.worldCamera == null || canvas.renderMode != RenderMode.ScreenSpaceCamera) throw new InvalidOperationException("Camera-space canvas not configured.");
             foreach (var transform in roots.SelectMany(go => go.GetComponentsInChildren<Transform>(true)))
                 if (GameObjectUtility.GetMonoBehavioursWithMissingScriptCount(transform.gameObject) != 0)

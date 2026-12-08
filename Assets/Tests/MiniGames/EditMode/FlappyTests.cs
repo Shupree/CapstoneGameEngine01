@@ -162,7 +162,28 @@ namespace GE.MiniGames.Tests
             Assert.That(model.Passed, Is.EqualTo(18));
         }
 
-        // 원본 1.8배 물고기의 앞부분이 닿는 시점과 넓이가 다른 위·아래 해초를 각각 검증합니다.
+        [TestCase(false)]
+        [TestCase(true)]
+        public void TransparentContactPassesUntilOpaquePixelsOverlap(bool upper)
+        {
+            // 두 2×2 영역을 겹치고 서로 다른 열에 픽셀을 둡니다. 천장 해초는 위아래가 뒤집힙니다.
+            var model = new FlappyModel(new FlappyRules { gapHeight = 4 });
+            model.BirdHalfSize = Vector2.one / FlappyRules.PixelsPerUnit;
+            model.BirdMask = new bool[2, 2];
+            model.BirdMask[0, 0] = true;
+            var pipe = model.Pipes[0];
+            pipe.X = FlappyRules.BirdX;
+            pipe.GapY = upper ? -2.06f : 2.18f;
+            var mask = new bool[2, 2];
+            int row = upper ? 1 : 0;
+            mask[1, row] = true;
+            if (upper) pipe.UpperMask = mask; else pipe.LowerMask = mask;
+            Assert.That(model.Step(0.001f), Is.EqualTo(FlappyStep.Running));
+            mask[0, row] = true;
+            Assert.That(model.Step(0.001f), Is.EqualTo(FlappyStep.PipeCollision));
+        }
+
+        // 이미지가 없는 모델도 위·아래 해초별 판정 폭을 사용합니다.
         [TestCase(false)]
         [TestCase(true)]
         public void NativeSizeCollision_UsesEachSeaweedWidth(bool upper)
