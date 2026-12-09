@@ -60,7 +60,8 @@ public sealed class MotherClosetVisitEvent : MainGameEventBase
     protected override IEnumerator ExecuteEvent()
     {
         originalVolume = closetSource.volume;
-        closetSource.clip = closetClip;
+        // 기본 음원 교체는 공용 목록을 따르고 작은 소리·큰 소리의 비율은 이 이벤트가 유지합니다.
+        closetSource.clip = SoundManager.ResolveClip(SoundId.ClosetNoise, closetClip);
         closetSource.loop = false;
         closetDoors.CloseImmediately();
         exitDoor.SetOpenImmediate(false);

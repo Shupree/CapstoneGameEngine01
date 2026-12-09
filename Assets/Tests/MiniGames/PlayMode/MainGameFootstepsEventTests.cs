@@ -244,6 +244,9 @@ namespace GE.MiniGames.PlayModeTests
         [UnityTest]
         public IEnumerator RepeatProbability_SuccessfulStartsReduceActualPercentToFloor_WithoutChangingBaseWeights()
         {
+            // 씬의 사용자 밸런스와 분리한 테스트 조건입니다. 반복 감소 규칙은 4%p·하한 1%로 재현합니다.
+            Set(director, "probabilityReductionPercent", 4f);
+            Set(director, "minimumEventProbabilityPercent", 1f);
             Assert.That(Field<float>(director, "probabilityReductionPercent"), Is.EqualTo(4f));
             Assert.That(Field<float>(director, "minimumEventProbabilityPercent"), Is.EqualTo(1f));
             Select(0f);
@@ -295,6 +298,9 @@ namespace GE.MiniGames.PlayModeTests
         [UnityTest]
         public IEnumerator RepeatProbability_EligibilityChangesKeepHistory_AndMinimumIsFeasibleForCandidates()
         {
+            // 사용자 Inspector의 감소량을 덮어 저장하지 않고 이 실행의 검증 조건만 고정합니다.
+            Set(director, "probabilityReductionPercent", 4f);
+            Set(director, "minimumEventProbabilityPercent", 1f);
             Assert.That(RunForDevelopment(footsteps), Is.True);
             Call(director, "StopEvents");
             footsteps.enabled = false;

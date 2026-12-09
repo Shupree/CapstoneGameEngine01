@@ -76,7 +76,8 @@ public sealed class MotherCeilingVisitEvent : MainGameEventBase
         mother.Hide();
         exitDoor.SetOpenImmediate(false);
         Phase = VisitPhase.Footsteps;
-        footstepsSource.clip = footstepsClip;
+        // 천장 경고도 공용 발소리를 사용합니다. AudioSource 위치와 실제 재생 종료 대기는 보존합니다.
+        footstepsSource.clip = SoundManager.ResolveClip(SoundId.Footsteps, footstepsClip);
         footstepsSource.loop = false;
         footstepsSource.Play();
         while (footstepsSource.isPlaying) yield return null;

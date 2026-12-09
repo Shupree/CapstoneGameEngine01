@@ -180,7 +180,9 @@ public sealed class MotherLivesDepletedScene : MonoBehaviour
         phase = Phase.Slam;
         if (consoleView != null) consoleView.ForceLowerOver(slamSeconds);
         for (phaseTime = 0f; phaseTime < slamSeconds; phaseTime += Step()) yield return null;
-        PlayClip(roomAudio, slamClip != null ? slamClip : SynthesizedSlam(), slamVolume, 1f);
+        // Unity의 비어 있거나 파괴된 클립 참조는 != null로 판단해 기존 합성 기본값을 확실히 유지합니다.
+        var slam = SoundManager.ResolveClip(SoundId.LivesDepletedSlam, slamClip);
+        PlayClip(roomAudio, slam != null ? slam : SynthesizedSlam(), slamVolume, 1f);
         jolt = slamJoltDegrees;
         if (impactVolume != null) impactVolume.weight = 0.7f;
 
@@ -195,7 +197,8 @@ public sealed class MotherLivesDepletedScene : MonoBehaviour
 
         // 4) 빠른 발소리: 복도 불빛이 문틈으로 새고, 고개를 문 쪽으로 돌립니다.
         phase = Phase.Footsteps;
-        if (footstepsClip != null) PlayClip(doorAudio, footstepsClip, footstepsVolume, footstepsPitch);
+        var footsteps = SoundManager.ResolveClip(SoundId.Footsteps, footstepsClip);
+        if (footsteps != null) PlayClip(doorAudio, footsteps, footstepsVolume, footstepsPitch);
         for (phaseTime = 0f; phaseTime < footstepsSeconds; phaseTime += Step())
         {
             if (hallwayLight != null) hallwayLight.SetOverrideLevel(Mathf.Clamp01(phaseTime / 0.4f));
@@ -210,7 +213,8 @@ public sealed class MotherLivesDepletedScene : MonoBehaviour
             openedDoor = true;
         }
         if (doorAudio != null) doorAudio.Stop();
-        PlayClip(doorAudio, doorBangClip != null ? doorBangClip : SynthesizedBang(), doorBangVolume, 1f);
+        var bang = SoundManager.ResolveClip(SoundId.DoorBang, doorBangClip);
+        PlayClip(doorAudio, bang != null ? bang : SynthesizedBang(), doorBangVolume, 1f);
         if (hallwayLight != null) hallwayLight.SetOverrideLevel(hallwayBacklight);
         SetHallwayGlow(true);
         jolt = bangJoltDegrees;
@@ -221,7 +225,8 @@ public sealed class MotherLivesDepletedScene : MonoBehaviour
 
         // 7) 불 켜짐: 딸깍 소리와 함께 천장 불이 켜진 방을 잠깐 보여 줍니다.
         phase = Phase.Lights;
-        PlayClip(roomAudio, switchClip != null ? switchClip : SynthesizedSwitch(), switchVolume, 1f);
+        var click = SoundManager.ResolveClip(SoundId.SwitchClick, switchClip);
+        PlayClip(roomAudio, click != null ? click : SynthesizedSwitch(), switchVolume, 1f);
         if (roomLight != null) roomLight.enabled = true;
         for (phaseTime = 0f; phaseTime < lightsOnSeconds; phaseTime += Step()) yield return null;
 

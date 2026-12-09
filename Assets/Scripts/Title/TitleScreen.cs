@@ -9,8 +9,8 @@ using UnityEngine.UI;
 // 게임 시작은 기존 경로(MenuManager.NextScene → MainGameDayTransition.BeginNewSession → MainGame 로드)를 그대로 씁니다.
 public sealed class TitleScreen : MonoBehaviour
 {
-    // 설정 화면의 전체 음량 저장 키입니다. 타이틀이 첫 씬이므로 실행할 때마다 여기서 AudioListener.volume에 적용합니다.
-    public const string MasterVolumeKey = "Settings.MasterVolume";
+    // 기존 설정 키는 유지합니다. 저장값 복원은 SoundManager가 로비·직접 실행에서 공통으로 처리합니다.
+    public const string MasterVolumeKey = SoundManager.MasterVolumeKey;
 
     [Header("메뉴")]
     [SerializeField] private CanvasGroup mainMenu;
@@ -44,9 +44,8 @@ public sealed class TitleScreen : MonoBehaviour
 
     private void Awake()
     {
-        // 저장된 음량을 먼저 적용합니다. AudioListener.volume은 씬이 바뀌어도 유지되어 MainGame·미니게임에도 그대로 쓰입니다.
-        float volume = Mathf.Clamp01(PlayerPrefs.GetFloat(MasterVolumeKey, 1f));
-        AudioListener.volume = volume;
+        // 로비는 공통 매니저의 현재 음량을 표시합니다. 별도로 다시 곱하지 않아 기존 소리 크기를 보존합니다.
+        float volume = SoundManager.Singleton.MasterVolume;
         if (masterVolumeSlider != null) masterVolumeSlider.SetValueWithoutNotify(volume);
         UpdateVolumeLabel(volume);
         if (consoleGlow != null) glowBaseIntensity = consoleGlow.intensity;
@@ -144,9 +143,7 @@ public sealed class TitleScreen : MonoBehaviour
     public void SetMasterVolume(float value)
     {
         value = Mathf.Clamp01(value);
-        AudioListener.volume = value;
-        PlayerPrefs.SetFloat(MasterVolumeKey, value);
-        PlayerPrefs.Save();
+        SoundManager.Singleton.SetMasterVolume(value);
         UpdateVolumeLabel(value);
     }
 

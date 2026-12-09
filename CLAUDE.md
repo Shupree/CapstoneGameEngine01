@@ -70,6 +70,7 @@ Lobby(타이틀 화면)
 
 | 위치 | 책임과 주의사항 |
 | --- | --- |
+| `Assets/Scripts/Audio`, `Assets/Resources/Audio/GameAudio.asset`, `Assets/Audio/GameAudio.mixer` | `SoundManager`는 실행 전 자동 생성되어 전체·그룹 음량과 공용 음원 조회를 소유한다. 기존 AudioSource에는 `SoundSource`로 MainEvent·Heartbeat·MiniGame·UI·GameOver 분류를 지정한다. 재생·취소·3D 위치·페이드는 기존 이벤트가 소유하고 `isPlaying` 대기를 유지한다. Tab은 MiniGame 그룹만 정지하며 MainEvent·게임오버 음향은 진행한다. 전체 음량의 기존 PlayerPrefs 키와 선형 `AudioListener.volume`은 유지한다. 기본 그룹 밸런스는 `GameAudio.asset > Groups > Default Volume`, 교체 음원은 `Sounds > Clip`에서 수정한다. 합성 소리는 비어 있으면 기존 합성을 사용한다. 자세한 연결·확장 규칙은 MainGame README의 공용 음원 절을 따른다. |
 | `Assets/Scripts/Manager/MenuManager.cs` | Lobby → MainGame의 상위 씬 전환. 미니게임 재시도나 다음 미니게임 선택을 이곳에 연결하지 않는다. |
 | `Assets/Scripts/Title/TitleScreen.cs`, `Assets/_Art/Editor/TitleScreenBuilder.cs` | Lobby의 `TitleCanvas`에 붙은 타이틀 메뉴(게임 시작·설정·크레딧·게임 종료). `Start`에서 `MenuManager.currentScene = Lobby`를 지정하고, 게임 시작은 연속 클릭을 막고 unscaled 페이드 뒤 `MenuManager.NextScene()`을 부른다. 설정은 전체 음량(`AudioListener.volume`, PlayerPrefs `Settings.MasterVolume`)만 다루며 Esc는 열린 패널만 닫는다. 화면은 `Tools > Art > Build Title Screen (Lobby)`가 만든다: MainGame `Map`을 프리팹 연결째 복제한 `TitleRoom`(문·옷장·창문 제어 제거, 1인칭 `PlayerInBed` 끔), MainGame과 같은 달빛·주변광·Volume·카메라 설정, 침대 위 `TitleConsoleGlow`. 방을 고치면 다시 실행한다(MainGame은 저장하지 않는다). 제목 `엄마 몰래`는 임시다. EventSystem은 Lobby 최상위에 있다. |
 | `Assets/Scripts/Manager/MiniGameManager.cs` | Additive 씬 관리, 클리어 집계, 목숨, MainGame의 Tab·Shift 입력, 게임오버·전체 재시작. |

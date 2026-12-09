@@ -45,7 +45,8 @@ public sealed class MotherDoorVisitEvent : MainGameEventBase
         door.SetOpenImmediate(false);
         mother.Hide();
         phase = VisitPhase.Footsteps;
-        footstepsSource.clip = footstepsClip;
+        // 재생 순서와 종료 대기는 유지하고 공용 음원 목록에서 기본 클립만 조회합니다.
+        footstepsSource.clip = SoundManager.ResolveClip(SoundId.Footsteps, footstepsClip);
         footstepsSource.loop = false;
         footstepsSource.Play();
         // 클립 길이를 추정해 기다리지 않고 실제 재생 종료를 기준으로 이후 1초를 셉니다.

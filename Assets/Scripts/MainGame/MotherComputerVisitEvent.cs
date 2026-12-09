@@ -117,7 +117,8 @@ public sealed class MotherComputerVisitEvent : MainGameEventBase
 
     private void StartWarning()
     {
-        computerSource.clip = computerClip;
+        // 모니터 경고의 반복·시간은 기존 설정을 유지하고 기본 잡음만 공용 목록에서 조회합니다.
+        computerSource.clip = SoundManager.ResolveClip(SoundId.ComputerNoise, computerClip);
         computerSource.Play();
         if (monitorRenderer == null || warningScreenMaterial == null) return;
 

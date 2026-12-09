@@ -139,6 +139,9 @@ namespace GE.Art.Editor
             roomAudio.ignoreListenerPause = true;
             roomAudio.spatialBlend = 0f;
             if (footstepsSource != null) roomAudio.outputAudioMixerGroup = footstepsSource.outputAudioMixerGroup;
+            // 복사한 메인 이벤트 그룹을 게임오버 문맥의 전용 출력으로 바꿉니다. 재생 설정은 그대로 둡니다.
+            GameAudioSetup.ConfigureSource(doorAudio, SoundBus.GameOver);
+            GameAudioSetup.ConfigureSource(roomAudio, SoundBus.GameOver);
 
             var cutscene = root.AddComponent<MotherLivesDepletedScene>();
             var so = new SerializedObject(cutscene);

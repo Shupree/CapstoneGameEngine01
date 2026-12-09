@@ -90,7 +90,8 @@ public sealed class MotherWindowPeekEvent : MainGameEventBase
     // 노크 종료 시점은 고정 길이 추정 대신 AudioSource의 실제 재생 상태로 확인합니다.
     private IEnumerator PlaySound(AudioClip clip)
     {
-        windowSource.clip = clip;
+        // 위치와 노크 종료 대기를 유지한 채 기본 음원 교체만 공용 목록을 따릅니다.
+        windowSource.clip = SoundManager.ResolveClip(SoundId.WindowKnock, clip);
         windowSource.loop = false;
         windowSource.Play();
         while (windowSource.isPlaying) yield return null;

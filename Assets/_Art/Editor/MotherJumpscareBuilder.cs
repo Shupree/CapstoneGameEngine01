@@ -52,6 +52,8 @@ namespace GE.Art.Editor
             var audio = root.AddComponent<AudioSource>();
             audio.playOnAwake = false;
             audio.spatialBlend = 0f;
+            // 재생성해도 발각 연출의 전용 믹서 분류를 유지합니다.
+            GameAudioSetup.ConfigureSource(audio, SoundBus.GameOver);
 
             // 전용 카메라: 평소 꺼 두고 연출 중에만 RenderTexture로 그립니다. AudioListener는 붙이지 않습니다.
             var cameraGo = new GameObject("JumpscareCamera", typeof(Camera));

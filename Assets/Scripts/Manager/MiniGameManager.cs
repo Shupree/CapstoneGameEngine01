@@ -177,6 +177,8 @@ public class MiniGameManager : SingletonMono<MiniGameManager>
     private void HandleMiniGameStateChanged(MiniGameState state)
     {
         isMiniGamePaused = state == MiniGameState.Paused;
+        // 미니게임 소리만 상태를 따릅니다. 엄마 경고음과 게임오버 연출의 오디오 시계는 계속 진행합니다.
+        SoundManager.Singleton?.SetMiniGamePaused(isMiniGamePaused);
         RefreshPauseOverlay();
     }
 
@@ -556,6 +558,8 @@ public class MiniGameManager : SingletonMono<MiniGameManager>
         currentMiniGameController = null;
         currentResultHandler = null;
         isMiniGamePaused = false;
+        // Additive 씬 교체·Retry에서 이전 게임의 오디오 정지 상태를 다음 게임으로 넘기지 않습니다.
+        if (SoundManager.Singleton != null) SoundManager.Singleton.SetMiniGamePaused(false);
         RefreshPauseOverlay();
         if (currentMiniGameTestUI != null)
             currentMiniGameTestUI.SetExternalPauseOverlay(false);

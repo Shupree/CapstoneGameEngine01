@@ -181,7 +181,9 @@ public sealed class MotherJumpscare : MonoBehaviour
         lungeProgress = 0f;
         for (phaseTime = 0f; phaseTime < freezeSeconds; phaseTime += Step()) yield return null;
 
-        PlayClip(screamClip != null ? screamClip : SynthesizedScream(), screamVolume);
+        // Unity의 비어 있거나 파괴된 클립 참조는 CLR null과 다를 수 있으므로 != null로 합성 대체를 판단합니다.
+        var scream = SoundManager.ResolveClip(SoundId.JumpscareScream, screamClip);
+        PlayClip(scream != null ? scream : SynthesizedScream(), screamVolume);
         phase = Phase.Lunge;
         for (phaseTime = 0f; phaseTime < lungeSeconds; phaseTime += Step())
         {
@@ -206,7 +208,8 @@ public sealed class MotherJumpscare : MonoBehaviour
         jumpscareCamera.enabled = false;
         mother.gameObject.SetActive(false);
         if (faceLight != null) faceLight.enabled = false;
-        PlayClip(staticClip != null ? staticClip : SynthesizedStatic(), staticVolume);
+        var noiseClip = SoundManager.ResolveClip(SoundId.JumpscareStatic, staticClip);
+        PlayClip(noiseClip != null ? noiseClip : SynthesizedStatic(), staticVolume);
         if (impactVolume != null) impactVolume.weight = 0f;
         // 카메라를 꺼도 RenderTexture에는 마지막 얼굴 프레임이 남아 있어, 노이즈 중간에 그 프레임을 잔상으로 잠깐 끼워 넣습니다.
         Texture2D noise = NoiseTexture();

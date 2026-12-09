@@ -53,7 +53,8 @@ public sealed class MotherDoorRushEvent : MainGameEventBase
         door.SetOpenImmediate(false);
         mother.Hide();
         phase = RushPhase.Footsteps;
-        footstepsSource.clip = footstepsClip;
+        // 공용 발소리를 사용하되 이 이벤트의 재생·취소 책임은 그대로 유지합니다.
+        footstepsSource.clip = SoundManager.ResolveClip(SoundId.Footsteps, footstepsClip);
         footstepsSource.loop = false;
         footstepsSource.Play();
         // 일반 방문처럼 실제 Step_Walk 종료 후 대기하고 문을 엽니다. 재생 길이나 문 열기 속도를 따로 추정하지 않습니다.

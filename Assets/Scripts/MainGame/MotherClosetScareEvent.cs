@@ -87,7 +87,8 @@ public sealed class MotherClosetScareEvent : MainGameEventBase
     {
         closetSource.volume = originalVolume * multiplier;
         // 문 열림 소리가 길어도 마지막 소리 때문에 잘리지 않게 합니다. 두 소리 모두 원래 음량입니다.
-        closetSource.PlayOneShot(closetClip);
+        // 네 번의 소리와 마지막 재생 종료 대기는 바꾸지 않고 공용 클립만 조회합니다.
+        closetSource.PlayOneShot(SoundManager.ResolveClip(SoundId.ClosetNoise, closetClip));
     }
 
     protected override void OnCancelled()

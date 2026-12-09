@@ -73,7 +73,8 @@ public sealed class MotherWindowScareEvent : MainGameEventBase
 
     private IEnumerator PlayKnock()
     {
-        windowSource.clip = knockClip;
+        // 실제 재생 종료를 기다리는 기존 흐름을 보존하고 공용 노크를 조회합니다.
+        windowSource.clip = SoundManager.ResolveClip(SoundId.WindowKnock, knockClip);
         windowSource.loop = false;
         windowSource.Play();
         while (windowSource.isPlaying) yield return null;

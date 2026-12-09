@@ -31,7 +31,9 @@ public sealed class MotherFootstepsOnlyEvent : MainGameEventBase
         // Inspector에서 정한 원래 크기를 기준으로 줄입니다. 접근 소리와 다음 이벤트에 감쇠된 음량을 넘기지 않습니다.
         volumeBeforeEvent = footstepsSource.volume;
         hasSavedVolume = true;
-        footstepsSource.clip = footstepsClip;
+        // 돌아가는 소리의 길이도 실제 공용 음원으로 계산해 클립 교체 후에도 페이드 길이를 맞춥니다.
+        var clip = SoundManager.ResolveClip(SoundId.Footsteps, footstepsClip);
+        footstepsSource.clip = clip;
         footstepsSource.loop = false;
         phase = FootstepsPhase.Approaching;
         footstepsSource.Play();
@@ -44,7 +46,7 @@ public sealed class MotherFootstepsOnlyEvent : MainGameEventBase
         // 되돌아가는 인기척도 같은 원본을 정상 속도로 한 번 더 재생합니다. 역재생이나 엄마 이동은 하지 않습니다.
         phase = FootstepsPhase.Retreating;
         double retreatStartedAt = AudioSettings.dspTime;
-        float duration = footstepsClip.length / Mathf.Max(0.01f, Mathf.Abs(footstepsSource.pitch));
+        float duration = clip.length / Mathf.Max(0.01f, Mathf.Abs(footstepsSource.pitch));
         footstepsSource.Play();
         while (footstepsSource.isPlaying)
         {

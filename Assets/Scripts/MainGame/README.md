@@ -334,6 +334,27 @@ Shift를 놓으면 화면이 돌아오고 기존 Tab 상태를 유지한다. 숨
 
 `MainGameEvents/PlayerHeartbeat`의 Audio Source Volume에서 기준 음량을 조절한다. Shift로 게임기를 숨기면 `Heartbeat_Fast`를 반복하며, 안전 구간에는 기준 음량의 56.25%, 발각 구간에는 기준 음량으로 재생한다. 구간이 바뀌어도 재생 위치를 유지하고 Shift 해제, 게임오버, 목표 달성, 씬 종료 시 멈춘다.
 
+## 공용 음원과 AudioMixer
+
+`Assets/Resources/Audio/GameAudio.asset`의 `SoundLibrary`에서 음원 목록과 그룹 연결을 관리하고, `Assets/Audio/GameAudio.mixer`에서 출력 경로를 확인한다. `SoundManager`는 플레이 시작 전에 자동 생성되어 Lobby → MainGame → Retry 동안 하나만 유지된다. 씬에 따로 추가할 필요가 없다.
+
+| 출력 그룹 | 현재 음원·소스 | 기존 재생 책임 |
+| --- | --- | --- |
+| MainEvent | Step_Walk, Knock_Window, Closet_Sound, Computer_Noise / AudioSource 9개 | 각 엄마·안전 이벤트가 순서, 반복, 취소, 거리 감쇠, 돌아가는 발소리 페이드를 소유 |
+| Heartbeat | Heartbeat_Fast / PlayerHeartbeat 1개 | MainGameHeartbeat가 Shift와 안전·위험 배율을 소유 |
+| GameOver | 비명·잡음·쿵·문 충격·스위치 합성음, 목숨 소진 장면의 Step_Walk / 3개 | 기존 점프스케어·목숨 소진 연출이 실제 시간으로 재생 |
+| MiniGame | 현재 등록 음원 없음 | 새 미니게임 소스를 이 그룹에 등록하면 Tab 정지·재개를 따름 |
+| UI | 현재 등록 음원 없음 | 향후 버튼 음원을 분리할 출력 경로 |
+
+- 음원 변경: `GameAudio.asset > Sounds`의 해당 `Clip`을 교체한다. 원래 기본 클립을 참조하던 이벤트는 공용 교체를 따른다. 이벤트 Inspector에 별도로 지정한 클립은 우선하므로 기존 개별 설정과 테스트 클립은 보존된다. 합성 음원은 Clip이 비어 있으면 기존 합성·캐시를 사용한다. `Heartbeat_Basic`, `Open_Window`는 미사용 보관 항목이며 자동 재생되지 않는다.
+- 기본 그룹 음량: `GameAudio.asset > Groups > 해당 Category > Default Volume`(선형 0~1, 초기값 1). 그룹별 저장 음량이 있을 때는 저장값이 우선한다. 플레이 중에는 DontDestroyOnLoad의 `SoundManager` Inspector에서 현재 음량을 임시로 조절할 수 있다.
+- 저장하는 음량 API: `SoundManager.Singleton.SetCategoryVolume(SoundBus.Heartbeat, 0.5f)` 등. 세 번째 인자를 `false`로 주면 저장하지 않는다. 그룹 저장 키는 `Settings.Audio.<그룹 이름>`이다.
+- 전체 음량은 기존 Lobby 슬라이더와 `Settings.MasterVolume` 저장 키를 그대로 사용한다. `SoundManager.SetMasterVolume`이 `AudioListener.volume`에 한 번만 적용하므로 기존 선형 음량과 완전한 0을 유지한다. 믹서 Master는 0dB로 둔다.
+- 모든 그룹은 초기 0dB이며 필터·압축·잔향을 추가하지 않았다. AudioSource의 기존 Volume·Pitch·Loop·3D 감쇠 값과 이벤트 시간은 그대로다. 그룹을 무음으로 해도 `AudioSource.isPlaying`은 계속 진행하여 소리 종료 대기나 문틈 불빛의 판단이 바뀌지 않는다.
+- 새 소스는 기존 AudioSource와 같은 오브젝트에 `SoundSource`를 추가하고 Category를 지정한다. 활성화 때 등록하고 비활성화·씬 언로드 때 해제한다. `SoundSource`는 출력 연결만 담당하고, 재생·정지·위치는 원래 소유자가 계속 제어한다. 여러 AudioSource를 같은 오브젝트에 쌓지 말고 각각 자식 오브젝트로 분리한다.
+- Tab은 `MiniGameManager`의 실제 미니게임 상태를 통해 MiniGame 그룹 소스만 Pause/UnPause한다. MainEvent·Heartbeat·GameOver 소스와 `AudioListener.pause`는 건드리지 않는다. Shift로 숨겨도 기존 Tab 상태를 유지한다.
+- 씬 빌더로 게임오버 연출을 다시 만들 때도 `GameAudioSetup.ConfigureSource`로 같은 그룹을 연결한다. `Tools > Audio > Configure Game Audio`는 열린 씬의 기존 소스 분류를 다시 연결하며, 저장은 별도로 한다. 믹서 구조나 사용자가 바꾼 음원 목록을 다시 만들지 않는다. Volume 파라미터 이름을 Mixer 창에서 변경했다면 `GameAudio.asset > Groups > Volume Parameter`도 맞춰야 한다.
+
 ## 발각 점프스케어
 
 엄마에게 발각되어 `TriggerGameOver(EGameOverReason.CaughtByMother)`가 호출되면 `MainGameEvents/MotherJumpscare`가 약 1.7초짜리 점프스케어를 재생한다. 목숨 소진 게임오버에는 재생하지 않는다.

@@ -130,6 +130,7 @@ GameObject:
   - component: {fileID: 2503045}
   - component: {fileID: 2503046}
   - component: {fileID: 2503047}
+  - component: {fileID: 2503048}
   m_Layer: 0
   m_Name: MotherClosetVisit
   m_TagString: Untagged
@@ -161,7 +162,7 @@ AudioSource:
   m_GameObject: {fileID: 2503044}
   m_Enabled: 1
   serializedVersion: 4
-  OutputAudioMixerGroup: {fileID: 0}
+  OutputAudioMixerGroup: {fileID: -3463702105278484924, guid: d8ce3c6907944be46a5b62311a3431f4, type: 2}
   m_audioClip: {fileID: 0}
   m_Resource: {fileID: 8300000, guid: 45ae3e72c1d582c4dbd6cde0fc212ec9, type: 3}
   m_PlayOnAwake: 0
@@ -1654,6 +1655,7 @@ GameObject:
   - component: {fileID: 176364141}
   - component: {fileID: 176364143}
   - component: {fileID: 176364142}
+  - component: {fileID: 176364144}
   m_Layer: 0
   m_Name: MotherCeilingVisit
   m_TagString: Untagged
@@ -1685,7 +1687,7 @@ AudioSource:
   m_GameObject: {fileID: 176364140}
   m_Enabled: 1
   serializedVersion: 4
-  OutputAudioMixerGroup: {fileID: 0}
+  OutputAudioMixerGroup: {fileID: -3463702105278484924, guid: d8ce3c6907944be46a5b62311a3431f4, type: 2}
   m_audioClip: {fileID: 0}
   m_Resource: {fileID: 8300000, guid: 30999518edf48f444a44d800fa9c02c4, type: 3}
   m_PlayOnAwake: 0
@@ -4876,6 +4878,7 @@ GameObject:
   - component: {fileID: 649086168}
   - component: {fileID: 649086170}
   - component: {fileID: 649086169}
+  - component: {fileID: 649086171}
   m_Layer: 0
   m_Name: MotherWindowPeek
   m_TagString: Untagged
@@ -4907,7 +4910,7 @@ AudioSource:
   m_GameObject: {fileID: 649086167}
   m_Enabled: 1
   serializedVersion: 4
-  OutputAudioMixerGroup: {fileID: 0}
+  OutputAudioMixerGroup: {fileID: -3463702105278484924, guid: d8ce3c6907944be46a5b62311a3431f4, type: 2}
   m_audioClip: {fileID: 0}
   m_Resource: {fileID: 0}
   m_PlayOnAwake: 0
@@ -6929,6 +6932,7 @@ GameObject:
   - component: {fileID: 1093784438}
   - component: {fileID: 1093784439}
   - component: {fileID: 1093784440}
+  - component: {fileID: 1093784441}
   m_Layer: 0
   m_Name: MotherComputerVisit
   m_TagString: Untagged
@@ -6960,7 +6964,7 @@ AudioSource:
   m_GameObject: {fileID: 1093784437}
   m_Enabled: 1
   serializedVersion: 4
-  OutputAudioMixerGroup: {fileID: 0}
+  OutputAudioMixerGroup: {fileID: -3463702105278484924, guid: d8ce3c6907944be46a5b62311a3431f4, type: 2}
   m_audioClip: {fileID: 0}
   m_Resource: {fileID: 8300000, guid: 59a3608c727f849418ab1714ba81775f, type: 3}
   m_PlayOnAwake: 0
@@ -8213,6 +8217,7 @@ GameObject:
   - component: {fileID: 1162535553}
   - component: {fileID: 1162535552}
   - component: {fileID: 1162535551}
+  - component: {fileID: 1162535554}
   m_Layer: 0
   m_Name: MotherWindowScare
   m_TagString: Untagged
@@ -8249,7 +8254,7 @@ AudioSource:
   m_GameObject: {fileID: 1162535550}
   m_Enabled: 1
   serializedVersion: 4
-  OutputAudioMixerGroup: {fileID: 0}
+  OutputAudioMixerGroup: {fileID: -3463702105278484924, guid: d8ce3c6907944be46a5b62311a3431f4, type: 2}
   m_audioClip: {fileID: 0}
   m_Resource: {fileID: 0}
   m_PlayOnAwake: 0
@@ -9957,6 +9962,7 @@ GameObject:
   - component: {fileID: 1314702609}
   - component: {fileID: 1314702611}
   - component: {fileID: 1314702610}
+  - component: {fileID: 1314702612}
   m_Layer: 0
   m_Name: PlayerHeartbeat
   m_TagString: Untagged
@@ -10003,7 +10009,7 @@ AudioSource:
   m_GameObject: {fileID: 1314702608}
   m_Enabled: 1
   serializedVersion: 4
-  OutputAudioMixerGroup: {fileID: 0}
+  OutputAudioMixerGroup: {fileID: -443192179953523631, guid: d8ce3c6907944be46a5b62311a3431f4, type: 2}
   m_audioClip: {fileID: 0}
   m_Resource: {fileID: 0}
   m_PlayOnAwake: 0
@@ -10739,6 +10745,7 @@ GameObject:
   - component: {fileID: 1446632204}
   - component: {fileID: 1446632203}
   - component: {fileID: 1446632202}
+  - component: {fileID: 1446632205}
   m_Layer: 0
   m_Name: MotherFootstepsOnly
   m_TagString: Untagged
@@ -10795,7 +10802,7 @@ AudioSource:
   m_GameObject: {fileID: 1446632201}
   m_Enabled: 1
   serializedVersion: 4
-  OutputAudioMixerGroup: {fileID: 0}
+  OutputAudioMixerGroup: {fileID: -3463702105278484924, guid: d8ce3c6907944be46a5b62311a3431f4, type: 2}
   m_audioClip: {fileID: 0}
   m_Resource: {fileID: 8300000, guid: 30999518edf48f444a44d800fa9c02c4, type: 3}
   m_PlayOnAwake: 0
@@ -10909,6 +10916,7 @@ GameObject:
   - component: {fileID: 1450425670}
   - component: {fileID: 1450425671}
   - component: {fileID: 1450425669}
+  - component: {fileID: 1450425672}
   m_Layer: 0
   m_Name: MotherComputerScare
   m_TagString: Untagged
@@ -10963,7 +10971,7 @@ AudioSource:
   m_GameObject: {fileID: 1450425668}
   m_Enabled: 1
   serializedVersion: 4
-  OutputAudioMixerGroup: {fileID: 0}
+  OutputAudioMixerGroup: {fileID: -3463702105278484924, guid: d8ce3c6907944be46a5b62311a3431f4, type: 2}
   m_audioClip: {fileID: 0}
   m_Resource: {fileID: 8300000, guid: 59a3608c727f849418ab1714ba81775f, type: 3}
   m_PlayOnAwake: 0
@@ -12161,6 +12169,7 @@ GameObject:
   - component: {fileID: 1621878958}
   - component: {fileID: 1621878956}
   - component: {fileID: 1621878957}
+  - component: {fileID: 1621878959}
   m_Layer: 0
   m_Name: MotherDoorVisit
   m_TagString: Untagged
@@ -12209,7 +12218,7 @@ AudioSource:
   m_GameObject: {fileID: 1621878955}
   m_Enabled: 1
   serializedVersion: 4
-  OutputAudioMixerGroup: {fileID: 0}
+  OutputAudioMixerGroup: {fileID: -3463702105278484924, guid: d8ce3c6907944be46a5b62311a3431f4, type: 2}
   m_audioClip: {fileID: 0}
   m_Resource: {fileID: 8300000, guid: 30999518edf48f444a44d800fa9c02c4, type: 3}
   m_PlayOnAwake: 0
@@ -16033,6 +16042,7 @@ GameObject:
   - component: {fileID: 2091564135}
   - component: {fileID: 2091564134}
   - component: {fileID: 2091564133}
+  - component: {fileID: 2091564136}
   m_Layer: 0
   m_Name: MotherClosetScare
   m_TagString: Untagged
@@ -16068,7 +16078,7 @@ AudioSource:
   m_GameObject: {fileID: 2091564132}
   m_Enabled: 1
   serializedVersion: 4
-  OutputAudioMixerGroup: {fileID: 0}
+  OutputAudioMixerGroup: {fileID: -3463702105278484924, guid: d8ce3c6907944be46a5b62311a3431f4, type: 2}
   m_audioClip: {fileID: 0}
   m_Resource: {fileID: 8300000, guid: 45ae3e72c1d582c4dbd6cde0fc212ec9, type: 3}
   m_PlayOnAwake: 0
@@ -16673,6 +16683,175 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 5502659631272702177, guid: 1ab0005bd37076443ac6f8317a97b396, type: 3}
   m_PrefabInstance: {fileID: 6022229403246246511}
   m_PrefabAsset: {fileID: 0}
+--- !u!114 &2503048
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2503044}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7df48efb824b88041a17888b8a3f6456, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Assembly-CSharp::SoundSource
+  category: 0
+--- !u!114 &176364144
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 176364140}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7df48efb824b88041a17888b8a3f6456, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Assembly-CSharp::SoundSource
+  category: 0
+--- !u!114 &487560271
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 487560267}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7df48efb824b88041a17888b8a3f6456, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Assembly-CSharp::SoundSource
+  category: 4
+--- !u!114 &647097424
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 647097420}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7df48efb824b88041a17888b8a3f6456, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Assembly-CSharp::SoundSource
+  category: 4
+--- !u!114 &649086171
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 649086167}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7df48efb824b88041a17888b8a3f6456, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Assembly-CSharp::SoundSource
+  category: 0
+--- !u!114 &1093784441
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1093784437}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7df48efb824b88041a17888b8a3f6456, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Assembly-CSharp::SoundSource
+  category: 0
+--- !u!114 &1162535554
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1162535550}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7df48efb824b88041a17888b8a3f6456, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Assembly-CSharp::SoundSource
+  category: 0
+--- !u!114 &1314702612
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1314702608}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7df48efb824b88041a17888b8a3f6456, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Assembly-CSharp::SoundSource
+  category: 1
+--- !u!114 &1446632205
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1446632201}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7df48efb824b88041a17888b8a3f6456, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Assembly-CSharp::SoundSource
+  category: 0
+--- !u!114 &1450425672
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1450425668}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7df48efb824b88041a17888b8a3f6456, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Assembly-CSharp::SoundSource
+  category: 0
+--- !u!114 &1621878959
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1621878955}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7df48efb824b88041a17888b8a3f6456, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Assembly-CSharp::SoundSource
+  category: 0
+--- !u!114 &1728200362
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1728200359}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7df48efb824b88041a17888b8a3f6456, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Assembly-CSharp::SoundSource
+  category: 4
+--- !u!114 &2091564136
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2091564132}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7df48efb824b88041a17888b8a3f6456, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Assembly-CSharp::SoundSource
+  category: 0
 --- !u!1660057539 &9223372036854775807
 SceneRoots:
   m_ObjectHideFlags: 0
@@ -16793,6 +16972,7 @@ GameObject:
   - component: {fileID: 487560268}
   - component: {fileID: 487560270}
   - component: {fileID: 487560269}
+  - component: {fileID: 487560271}
   m_Layer: 0
   m_Name: MotherJumpscare
   m_TagString: Untagged
@@ -16877,7 +17057,7 @@ AudioSource:
   m_GameObject: {fileID: 487560267}
   m_Enabled: 1
   serializedVersion: 4
-  OutputAudioMixerGroup: {fileID: 0}
+  OutputAudioMixerGroup: {fileID: 7535695895262115268, guid: d8ce3c6907944be46a5b62311a3431f4, type: 2}
   m_audioClip: {fileID: 0}
   m_Resource: {fileID: 0}
   m_PlayOnAwake: 0
@@ -18035,6 +18215,7 @@ GameObject:
   - component: {fileID: 647097421}
   - component: {fileID: 647097423}
   - component: {fileID: 647097422}
+  - component: {fileID: 647097424}
   m_Layer: 0
   m_Name: LivesDepletedScene
   m_TagString: Untagged
@@ -18123,7 +18304,7 @@ AudioSource:
   m_GameObject: {fileID: 647097420}
   m_Enabled: 1
   serializedVersion: 4
-  OutputAudioMixerGroup: {fileID: 0}
+  OutputAudioMixerGroup: {fileID: 7535695895262115268, guid: d8ce3c6907944be46a5b62311a3431f4, type: 2}
   m_audioClip: {fileID: 0}
   m_Resource: {fileID: 0}
   m_PlayOnAwake: 0
@@ -18349,6 +18530,7 @@ GameObject:
   m_Component:
   - component: {fileID: 1728200360}
   - component: {fileID: 1728200361}
+  - component: {fileID: 1728200362}
   m_Layer: 0
   m_Name: DoorAudio
   m_TagString: Untagged
@@ -18380,7 +18562,7 @@ AudioSource:
   m_GameObject: {fileID: 1728200359}
   m_Enabled: 1
   serializedVersion: 4
-  OutputAudioMixerGroup: {fileID: 0}
+  OutputAudioMixerGroup: {fileID: 7535695895262115268, guid: d8ce3c6907944be46a5b62311a3431f4, type: 2}
   m_audioClip: {fileID: 0}
   m_Resource: {fileID: 0}
   m_PlayOnAwake: 0

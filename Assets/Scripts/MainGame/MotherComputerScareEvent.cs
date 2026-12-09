@@ -84,7 +84,8 @@ public sealed class MotherComputerScareEvent : MainGameEventBase
         originalClip = computerSource.clip;
         originalLoop = computerSource.loop;
         hasSavedAudio = true;
-        computerSource.clip = computerClip;
+        // 원래 소스 복원은 그대로 유지하며 공용 모니터 잡음을 사용합니다.
+        computerSource.clip = SoundManager.ResolveClip(SoundId.ComputerNoise, computerClip);
         // Inspector에서 클립 길이보다 긴 경고를 설정해도 지정 시간 내내 잡음이 이어지도록 반복합니다.
         computerSource.loop = true;
         computerSource.Play();

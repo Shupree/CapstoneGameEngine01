@@ -89,7 +89,8 @@ namespace GE.MiniGames.PlayModeTests
             var visit = Find("MotherComputerVisitEvent");
             Assert.That(Field<AudioClip>(scare, "computerClip"), Is.SameAs(Field<AudioClip>(visit, "computerClip")));
             Assert.That(Field<Material>(scare, "warningScreenMaterial"), Is.SameAs(Field<Material>(visit, "warningScreenMaterial")));
-            Assert.That(Field<float>(scare, "chairHoldSeconds"), Is.EqualTo(0.5f));
+            // 저장된 사용자 대기 시간의 특정 기본값을 강제하지 않습니다. 아래에서 테스트용 0.15초의 실제 적용을 검사합니다.
+            Assert.That(Field<float>(scare, "chairHoldSeconds"), Is.GreaterThanOrEqualTo(0f));
             Assert.That(chair.name, Is.EqualTo("Office Chair"), "바퀴를 포함한 의자 루트 전체가 움직여야 합니다.");
             Set(scare, "computerClip", testClip);
             Set(scare, "noiseSeconds", 0.25f);

@@ -37,9 +37,11 @@ public sealed class MainGameHeartbeat : MonoBehaviour
     private void PlayHeartbeat(bool detectionActive)
     {
         // 안전·발각 구간을 오갈 때 음량만 바꿔 재생 위치를 이어갑니다.
+        // 사용자 심장 음량은 Mixer에서 조절하므로 여기의 기존 기준 음량·안전 배율과 충돌하지 않습니다.
         heartbeatSource.volume = detectionActive ? baseVolume : baseVolume * SafeVolumeMultiplier;
-        if (heartbeatSource.clip == fastHeartbeat) return;
-        heartbeatSource.clip = fastHeartbeat;
+        var clip = SoundManager.ResolveClip(SoundId.HeartbeatFast, fastHeartbeat);
+        if (heartbeatSource.clip == clip) return;
+        heartbeatSource.clip = clip;
         heartbeatSource.Play();
     }
 

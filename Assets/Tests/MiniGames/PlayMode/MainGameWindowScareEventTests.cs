@@ -75,7 +75,7 @@ namespace GE.MiniGames.PlayModeTests
         }
 
         [UnityTest]
-        public IEnumerator OriginalKnocksAndIntervals_OpenForOneSecond_ThenCloseWithoutDetection()
+        public IEnumerator OriginalKnocksAndInspectorIntervals_OpenThenCloseWithoutDetection()
         {
             var visit = Find("MotherWindowPeekEvent");
             var originalSource = Field<AudioSource>(visit, "windowSource");
@@ -87,7 +87,8 @@ namespace GE.MiniGames.PlayModeTests
             Assert.That(source.spatialBlend, Is.EqualTo(originalSource.spatialBlend));
             foreach (var field in new[] { "afterFirstKnockDelay", "afterSecondKnockDelay", "windowOpenSeconds", "windowCloseSeconds" })
                 Assert.That(Field<float>(scare, field), Is.EqualTo(Field<float>(visit, field)));
-            Assert.That(Field<float>(scare, "openHoldSeconds"), Is.EqualTo(1f));
+            // Inspector에서 조정한 열린 창문 유지 시간을 그대로 측정해 이전 기본값 1초에 종속되지 않게 합니다.
+            float openHoldSeconds = Field<float>(scare, "openHoldSeconds");
             float at = Time.time;
             StartScare();
             Assert.That(source.isPlaying, Is.True);
@@ -107,7 +108,7 @@ namespace GE.MiniGames.PlayModeTests
             Assert.That(Vector3.Distance(panel.localPosition, closedPosition), Is.GreaterThan(0.01f));
             at = Time.time;
             yield return WaitSafe(() => Phase == "Closing");
-            Assert.That(Time.time - at, Is.EqualTo(1f).Within(0.15f));
+            Assert.That(Time.time - at, Is.EqualTo(openHoldSeconds).Within(0.15f));
             Assert.That(source.isPlaying, Is.False);
             Assert.That(Property<object>(director, "State").ToString(), Is.EqualTo("Running"));
             yield return WaitSafe(() => !Property<bool>(scare, "IsRunning"));
