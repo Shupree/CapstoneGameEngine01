@@ -15,6 +15,8 @@ namespace GE.MiniGames.Sorting
         public SortingChoice MovingChoice { get; private set; }
         public float SortProgress => sorting ? Mathf.Clamp01(sortTime / .18f) : 0f;
         public override string GameId => "MiniGame03";
+        // 게임별 PlaySfx를 직접 연결했으므로 공통 기본 소리를 끕니다.
+        protected override bool UseDefaultSfx => false;
         public override int Progress => Model?.Correct ?? 0;
         public override int Target => Model?.Target ?? Mathf.Max(1, targetCount);
         // 메인 안내 UI도 같은 문구를 사용하므로 새 그림의 분류 대상을 여기에서 함께 안내합니다.
@@ -51,6 +53,8 @@ namespace GE.MiniGames.Sorting
                 : choices == GameButtons.D ? SortingChoice.Right : SortingChoice.Discard;
             // 오답도 입력한 방향으로 이동시킨 뒤 판정합니다. 이동 중에는 다음 물건 입력을 받지 않습니다.
             MovingChoice = choice; sortTime = 0; sorting = true;
+            // 보내는 쪽 물건에 맞춰 곰 인형(뿌웅)·로봇(삐빅)·새(짹짹) 소리를 냅니다.
+            PlaySfx(choice == SortingChoice.Left ? RetroSound.SortBear : choice == SortingChoice.Right ? RetroSound.SortRobot : RetroSound.SortBird, 0.7f);
         }
 
         private void CompleteSort()
@@ -60,9 +64,12 @@ namespace GE.MiniGames.Sorting
             if (result == SortingStep.Success)
                 Finish(MiniGameOutcome.Success, $"{Target}개를 모두 정확하게 분류했습니다!");
             else if (result == SortingStep.Wrong)
+            {
                 // 메인이 실행당 한 번 목숨을 차감하고, 목숨이 남으면 결과 화면에서 R 재시도를 받습니다.
+                PlaySfx(RetroSound.SortWrong);
                 Finish(MiniGameOutcome.Failure, "잘못 분류했습니다. 처음부터 다시 도전하세요.");
-            else NotifyChanged();
+            }
+            else { PlaySfx(RetroSound.SortCorrect, 0.6f); NotifyChanged(); }
         }
 
         // 공통 Playing 틱으로 이동 시간을 관리해 정지·재개 때 위치와 예약 판정을 그대로 유지합니다.

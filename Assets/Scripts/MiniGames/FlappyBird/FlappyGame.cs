@@ -9,6 +9,8 @@ namespace GE.MiniGames.FlappyBird
         [SerializeField] private FlappyRules rules = new FlappyRules();
         public FlappyModel Model { get; private set; }
         public override string GameId => "MiniGame02";
+        // 게임별 PlaySfx를 직접 연결했으므로 공통 기본 소리를 끕니다.
+        protected override bool UseDefaultSfx => false;
         public override int Progress => Model?.Passed ?? 0;
         public override int Target => FlappyRules.Goal;
         // 실제 모델의 조작·목표·실패 조건을 안내하며, 공통 시작 화면과 씬 전용 View가 이 문구를 사용합니다.
@@ -35,15 +37,21 @@ namespace GE.MiniGames.FlappyBird
             }
 #endif
             // 공통 API가 눌림 순간만 전달하므로 키 유지로 연속 날갯짓하지 않습니다.
-            if ((pressed & GameButtons.Space) != 0) Model.Flap();
+            if ((pressed & GameButtons.Space) != 0) { Model.Flap(); PlaySfx(RetroSound.FishSwim, 0.7f); }
         }
         protected override void OnGameTick(float deltaTime)
         {
+            int passedBefore = Model.Passed;
             var result = Model.Step(deltaTime);
             if (result == FlappyStep.Success) Finish(MiniGameOutcome.Success, $"해초 사이를 {Target}번 통과했습니다!");
-            else if (result == FlappyStep.PipeCollision) Finish(MiniGameOutcome.Failure, "해초에 부딪혔습니다.");
-            else if (result == FlappyStep.BoundaryCollision) Finish(MiniGameOutcome.Failure, "화면 경계에 부딪혔습니다.");
-            else NotifyChanged();
+            else if (result == FlappyStep.PipeCollision) { PlaySfx(RetroSound.FishHit); Finish(MiniGameOutcome.Failure, "해초에 부딪혔습니다."); }
+            else if (result == FlappyStep.BoundaryCollision) { PlaySfx(RetroSound.FishHit); Finish(MiniGameOutcome.Failure, "화면 경계에 부딪혔습니다."); }
+            else
+            {
+                // 통과 수가 늘어난 틱에만 득점음을 냅니다(마지막 통과는 공통 클리어음).
+                if (Model.Passed > passedBefore) PlaySfx(RetroSound.FishPass, 0.8f);
+                NotifyChanged();
+            }
         }
         // 입력 예약과 별도 물리를 사용하지 않아 공통 정지·숨김 시 추가 진행이 없습니다.
         protected override void OnClearInput() { }

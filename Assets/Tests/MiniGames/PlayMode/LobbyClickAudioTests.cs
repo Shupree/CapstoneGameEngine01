@@ -136,7 +136,32 @@ namespace GE.MiniGames.PlayModeTests
             yield return WaitFor(() => Find("MiniGameManager") != null);
             var manager = Find("MiniGameManager"); yield return WaitFor(() => !Property<bool>(manager, "IsTransitioning"));
             Assert.That(Property<object>(Find("MainGameEventDirector"), "AppliedDifficulty").ToString(), Is.EqualTo(hard ? "Hard" : "Normal"));
-            Assert.That(Property<int>(audio, "RegisteredSourceCount"), Is.EqualTo(16), "MainGame 클리어·BGM 소스를 포함하며 로비 전용 소스는 남기지 않습니다.");
+            Assert.That(Property<int>(audio, "RegisteredSourceCount"), Is.EqualTo(24), "MainGame 클리어·BGM 소스·방 환경음 4층·주인공 동작음 2개·화면 전환 소리 2개를 포함하며 로비 전용 소스는 남기지 않습니다.");
+        }
+
+        [UnityTest]
+        public IEnumerator LobbyMusic_LoopsDroneOnMainEvent_AndFadesOutWithStartFade()
+        {
+            // 로비 배경음이 MainEvent 그룹 2D로 드론을 반복하고, 난이도 확정 뒤 시작 페이드에 맞춰 0이 된 다음 MainGame에서 남지 않는지 확인합니다.
+            var music = Find("LobbyMusic");
+            Assert.That(music, Is.Not.Null);
+            var drone = Field<AudioSource>(music, "droneSource");
+            var box = Field<AudioSource>(music, "musicBoxSource");
+            foreach (var s in new[] { drone, box })
+            {
+                Assert.That(s.outputAudioMixerGroup.name, Is.EqualTo("MainEvent"));
+                Assert.That(s.spatialBlend, Is.Zero);
+            }
+            Assert.That(drone.isPlaying && drone.loop, Is.True);
+            Assert.That(drone.clip.name, Is.EqualTo("Lobby_DarkDrone"));
+            Assert.That(box.loop, Is.False, "오르골은 간격을 두고 한 곡씩 반복합니다.");
+            Assert.That(box.clip.name, Is.EqualTo("Lobby_MusicBox"));
+            yield return WaitFor(() => Property<float>(music, "Level") >= 1f);
+            yield return ClickAndAssert(Button("StartButton"));
+            yield return ClickAndAssert(Button("DifficultyButton"));
+            yield return WaitFor(() => music == null || Property<float>(music, "Level") <= 0f);
+            yield return WaitFor(() => Find("MiniGameManager") != null);
+            Assert.That(Find("LobbyMusic") == null, Is.True, "MainGame에는 로비 배경음이 남지 않습니다.");
         }
 
         [UnityTest]
@@ -154,6 +179,8 @@ namespace GE.MiniGames.PlayModeTests
         [UnityTest]
         public IEnumerator UiMute_StopsActualOutputWithoutBlockingButtonActions()
         {
+            // 실제 출력에서 클릭음만 재기 위해 MainEvent 그룹의 로비 배경음(LobbyMusic)을 멈춥니다.
+            var music = Find("LobbyMusic"); if (music != null) music.enabled = false;
             yield return ClickAndAssert(Button("SettingsButton"));
             yield return new WaitForSecondsRealtime(0.07f);
             Assert.That(OutputRms(), Is.GreaterThan(0.0001f), "실제 클릭음 출력이 있어야 합니다.");

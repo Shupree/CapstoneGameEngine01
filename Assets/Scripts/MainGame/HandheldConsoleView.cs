@@ -67,6 +67,11 @@ public sealed class HandheldConsoleView : MonoBehaviour
     private Material originalScreenMaterial;
     private Camera routedCamera;
 
+    // 든 자세(내림·떨림 0)에서 리그의 카메라 기준 위치와 화면 면까지의 거리. 목숨 하트 등 화면 위 MainGame UI가 따라갈 때 쓴다.
+    private Vector3 restLocalPosition;
+    private float restScreenDistance;
+    private bool hasRestPose;
+
     /// <summary>연출 진행도(0 = 들고 있음, 1 = 다 내림). 테스트·다른 연출에서 읽기 전용으로 사용한다.</summary>
     public float LoweredAmount => lowered;
 
@@ -108,6 +113,27 @@ public sealed class HandheldConsoleView : MonoBehaviour
     public void SetExternalShake(float degrees)
     {
         externalShake = Mathf.Max(0f, degrees);
+    }
+
+    /// <summary>
+    /// 든 자세 기준으로 미니게임 화면 위 한 점(화면 픽셀)이, 지금 게임기 자세(내림·떨림)에서는 화면 어디에 보이는지 돌려준다.
+    /// 미니게임 화면 효과(틴트) 뒤에 따로 그리는 MainGame UI(목숨 하트)가 게임기와 함께 움직이게 할 때 쓰는 표시용 변환이며,
+    /// 숨김·발각 판정이나 미니게임 카메라에는 관여하지 않는다. 든 자세에서는 입력을 그대로 돌려준다.
+    /// </summary>
+    public Vector2 RestToCurrentScreenPoint(Vector2 restScreenPoint)
+    {
+        Camera cam = targetCamera != null ? targetCamera : GetComponentInParent<Camera>();
+        Transform rig = transform;
+        if (cam == null || !hasRestPose || rig.parent != cam.transform) return restScreenPoint;
+        if (lowered <= 0f && externalShake <= 0f) return restScreenPoint;
+
+        // 든 자세의 화면 면(카메라 앞 restScreenDistance 평면)에서 그 점을 찾고, 리그가 움직인 만큼 같이 옮긴 뒤 다시 화면에 투영한다.
+        Vector3 direction = cam.transform.InverseTransformDirection(cam.ScreenPointToRay(restScreenPoint).direction);
+        if (direction.z <= Epsilon) return restScreenPoint;
+        Vector3 onRestScreen = direction * (restScreenDistance / direction.z);
+        Vector3 now = rig.localPosition + rig.localRotation * (onRestScreen - restLocalPosition);
+        Vector3 screen = cam.WorldToScreenPoint(cam.transform.TransformPoint(now));
+        return new Vector2(screen.x, screen.y);
     }
 
     private void OnEnable()
@@ -300,6 +326,10 @@ public sealed class HandheldConsoleView : MonoBehaviour
         Quaternion rotation = Quaternion.Euler(lowerTiltDegrees * t, 0f, 0f);
         Vector3 offset = new Vector3(0f, -lowerDrop * viewHeight, lowerForward * viewHeight) * t;
         Vector3 position = targetCenter - rotation * screenCenter + offset;
+        // 내림·떨림이 없는 든 자세를 기억해 RestToCurrentScreenPoint에서 화면 위 UI를 따라 옮기는 기준으로 쓴다.
+        restLocalPosition = targetCenter - screenCenter;
+        restScreenDistance = targetCenter.z;
+        hasRestPose = true;
 
         // 외부 연출의 손 떨림: 실제 시간 기반의 빠른 흔들림을 회전·위치에 더한다(게임오버의 timeScale 0에서도 움직임).
         if (Application.isPlaying && externalShake > 0f)

@@ -14,6 +14,10 @@ namespace GE.MiniGames
     public abstract class MiniGameController : MonoBehaviour, IMiniGame
     {
         [SerializeField] private bool keyboardInputEnabled = true;
+        [Tooltip("8bit 효과음을 낼 씬의 AudioSource(MiniGame 그룹). Tools > Art > Place MiniGame Sfx Sources가 연결합니다. 비어 있으면 아래 자동 생성 설정을 따릅니다.")]
+        [SerializeField] private AudioSource sfxSource;
+        [Tooltip("Sfx Source가 비어 있으면 처음 소리를 낼 때 자식 MiniGameSfx 소스를 실행 중에 만듭니다. 끄면 소스가 없는 동안 효과음을 내지 않습니다.")]
+        [SerializeField] private bool autoCreateSfxSource = true;
         private GameButtons previousButtons;
         private GameButtons blockedButtons;
         private bool resultSent;
@@ -35,6 +39,18 @@ namespace GE.MiniGames
         public event Action<MiniGameResult> Completed;
         public event Action<MiniGameState> StateChanged;
         public event Action Changed;
+
+        /// <summary>
+        /// 실행 중 자동으로 만든 효과음 소스를 메인 쪽에 알립니다. 메인 어셈블리(MiniGameSfxRouting)가 여기에
+        /// SoundSource(MiniGame 그룹)를 붙여 Tab 정지·그룹 음량을 연결합니다. 미니게임은 메인 타입을 참조하지 않습니다.
+        /// </summary>
+        public static Action<AudioSource> SfxSourceCreated;
+
+        /// <summary>
+        /// 게임별 효과음을 직접 연결하지 않은 미니게임에 공통 기본 소리를 냅니다(새 조작 입력 삑, 진행도 증가 득점음, 실패음).
+        /// 자기 PlaySfx 호출을 갖춘 게임은 false로 재정의해 소리가 겹치지 않게 합니다.
+        /// </summary>
+        protected virtual bool UseDefaultSfx => true;
 
         protected virtual void Awake() { EnsureInitialized(); }
 
@@ -80,9 +96,15 @@ namespace GE.MiniGames
             }
             if (State != MiniGameState.Playing) return;
             if (skipNextTick) { skipNextTick = false; return; }
+            bool defaultSfx = UseDefaultSfx;
+            int progressBefore = defaultSfx ? Progress : 0;
             OnGameInput(pressed);
+            // 기본 소리: 결과가 나지 않은 새 조작 입력(Tab 제외)에 짧은 삑을 냅니다.
+            if (defaultSfx && State == MiniGameState.Playing && (pressed & ~GameButtons.Tab) != 0) PlaySfx(RetroSound.Blip, 0.4f);
             if (State == MiniGameState.Playing)
                 OnGameTick(Mathf.Clamp(deltaTime, 0f, 0.1f));
+            // 기본 소리: 진행도가 오른 프레임에 득점음을 냅니다. 마지막 성공은 메인의 공통 클리어음이 맡습니다.
+            if (defaultSfx && State == MiniGameState.Playing && Progress > progressBefore) PlaySfx(RetroSound.Score, 0.7f);
         }
 
         /// <summary>최초 시작과 결과 화면의 재시도에 공통 사용합니다. 실행 번호는 이전 결과 구분을 위해 증가합니다.</summary>
@@ -141,6 +163,8 @@ namespace GE.MiniGames
         {
             if (State != MiniGameState.Playing || resultSent) return;
             resultSent = true;
+            // 기본 소리: 게임별 실패음이 없는 미니게임은 실패 순간 공통 오답음을 냅니다.
+            if (UseDefaultSfx && outcome == MiniGameOutcome.Failure) PlaySfx(RetroSound.Wrong);
             ResultReason = reason;
             // 구독자가 초기화/씬 전환을 해도 이번 실행의 결과가 유지되도록 통지 전에 값을 확정합니다.
             var result = new MiniGameResult(GameId, RunId, outcome, Progress, Target, reason);
@@ -152,12 +176,55 @@ namespace GE.MiniGames
 
         private void SetState(MiniGameState state)
         {
+            // 단독 실행의 Tab 정지에도 남은 효과음이 함께 멈추게 합니다. MainGame에서는 SoundManager도 MiniGame 그룹을 멈춥니다.
+            // 시작 대기·정리 상태로 돌아가면 이전 실행의 소리를 끊습니다. 성공·실패 상태는 방금 낸 결과음을 유지합니다.
+            if (sfxSource != null)
+            {
+                if (state == MiniGameState.Paused) sfxSource.Pause();
+                else if (State == MiniGameState.Paused && state == MiniGameState.Playing) sfxSource.UnPause();
+                else if (state == MiniGameState.Ready || state == MiniGameState.Stopped) sfxSource.Stop();
+            }
             State = state;
             StateChanged?.Invoke(state);
             NotifyChanged();
         }
 
         protected void NotifyChanged() { Changed?.Invoke(); }
+
+        /// <summary>
+        /// 게임 안 동작(먹기·점프·충돌 등)의 8bit 효과음을 한 번 냅니다. 소리는 RetroSfx가 합성하며 겹쳐 재생됩니다.
+        /// 씬의 sfxSource에는 메인 쪽 도구가 MiniGame 그룹 분류를 붙여 두므로 MainGame의 Tab 정지·그룹 음량을 그대로 따릅니다.
+        /// 공통 시작·클리어·실패 알림음은 여기서 내지 않습니다(메인 매니저 책임). 소스가 없으면 아무 일도 하지 않습니다.
+        /// </summary>
+        /// <param name="semitones">같은 소리를 반음 단위로 높이거나 낮춥니다(진행에 따라 올라가는 음 등). 0이면 기본 음높이입니다.</param>
+        protected void PlaySfx(RetroSound sound, float volumeScale = 1f, int semitones = 0)
+        {
+            // 소스 유무와 관계없이 마지막 요청을 기록합니다. 테스트 어셈블리가 어떤 소리를 골랐는지 확인할 때만 사용합니다.
+            LastSfx = sound;
+            var source = EnsureSfxSource();
+            if (source == null || !source.isActiveAndEnabled) return;
+            source.PlayOneShot(RetroSfx.Get(sound, semitones), volumeScale);
+        }
+
+        internal RetroSound? LastSfx { get; private set; }
+
+        // 씬에 소스를 배치하지 않은 미니게임도 소리를 낼 수 있게 처음 필요할 때 한 번 만듭니다(편집 모드 테스트에서는 만들지 않음).
+        // 비활성 상태로 만들어 메인 쪽 연결(SfxSourceCreated)이 그룹을 정한 뒤 켜므로 잘못된 그룹으로 먼저 등록되지 않습니다.
+        private AudioSource EnsureSfxSource()
+        {
+            if (sfxSource != null || !autoCreateSfxSource || !Application.isPlaying) return sfxSource;
+            var child = new GameObject("MiniGameSfx");
+            child.SetActive(false);
+            child.transform.SetParent(transform, false);
+            sfxSource = child.AddComponent<AudioSource>();
+            sfxSource.playOnAwake = false;
+            sfxSource.spatialBlend = 0f;
+            sfxSource.dopplerLevel = 0f;
+            sfxSource.volume = 0.5f;
+            SfxSourceCreated?.Invoke(sfxSource);
+            child.SetActive(true);
+            return sfxSource;
+        }
 
         private void FlushInput(bool readCurrentInput = true)
         {

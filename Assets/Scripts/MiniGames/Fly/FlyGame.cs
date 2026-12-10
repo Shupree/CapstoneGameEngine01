@@ -10,6 +10,8 @@ namespace GE.MiniGames.Fly
         private GameButtons held, blocked;
         public FlyModel Model { get; private set; }
         public override string GameId => "MiniGame17";
+        // 게임별 PlaySfx를 직접 연결했으므로 공통 기본 소리를 끕니다.
+        protected override bool UseDefaultSfx => false;
         public override int Progress => Model?.Hits ?? 0;
         public override int Target => FlyModel.Goal;
         // 실제 모델의 조작·목표·실패 조건을 안내하며, 공통 시작 화면과 씬 전용 View가 이 문구를 사용합니다.
@@ -33,7 +35,12 @@ namespace GE.MiniGames.Fly
 #endif
             held = KeyboardInputEnabled ? ReadButtons() : GameButtons.None;
             blocked &= held; held &= ~blocked;
-            if ((pressed & GameButtons.Space) != 0 && Model != null && Model.Swing()) { if (Model.Success) Finish(MiniGameOutcome.Success, "파리 5마리를 모두 잡았습니다!"); else NotifyChanged(); }
+            if ((pressed & GameButtons.Space) != 0 && Model != null)
+            {
+                // 잡으면 철썩, 헛치면 휙 소리를 냅니다(다섯 번째 파리는 공통 클리어음).
+                if (Model.Swing()) { if (Model.Success) Finish(MiniGameOutcome.Success, "파리 5마리를 모두 잡았습니다!"); else { PlaySfx(RetroSound.FlySwat); NotifyChanged(); } }
+                else PlaySfx(RetroSound.FlyWhiff, 0.6f);
+            }
         }
         // 공통 Playing 상태에서만 진행하므로 정지 중 물리·타이머·파리 이동이 모두 유지됩니다.
         protected override void OnGameTick(float deltaTime)
@@ -41,7 +48,10 @@ namespace GE.MiniGames.Fly
             if (Model == null) return;
             int horizontal = ((held & GameButtons.D) != 0 ? 1 : 0) - ((held & GameButtons.A) != 0 ? 1 : 0);
             int vertical = ((held & GameButtons.S) != 0 ? 1 : 0) - ((held & GameButtons.W) != 0 ? 1 : 0);
+            bool sitting = Model.Sitting;
             Model.Step(deltaTime, horizontal, vertical);
+            // 앉아 있던 파리가 다시 날아오르면 윙 소리를 냅니다.
+            if (sitting && !Model.Sitting && !Model.Success) PlaySfx(RetroSound.FlyBuzz, 0.5f);
         }
         // 시작·정지·재개 때 누른 이동 키는 놓은 뒤 다시 눌러야 합니다. 기존 Invaders 입력 처리와 같습니다.
         protected override void OnClearInput()

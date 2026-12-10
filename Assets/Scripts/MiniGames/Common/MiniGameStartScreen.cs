@@ -6,6 +6,8 @@ namespace GE.MiniGames
     public sealed class MiniGameStartScreen : MiniGameController
     {
         public override string GameId => "MiniGame00";
+        // 시작 안내 화면이라 효과음을 내지 않습니다.
+        protected override bool UseDefaultSfx => false;
         public override int Progress => 0;
         public override int Target => 0;
         public event Action StartRequested;

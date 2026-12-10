@@ -11,6 +11,8 @@ namespace GE.MiniGames.Gust
         private GameButtons held, blocked;
         public GustModel Model { get; private set; }
         public override string GameId => "MiniGame16";
+        // 게임별 PlaySfx를 직접 연결했으므로 공통 기본 소리를 끕니다.
+        protected override bool UseDefaultSfx => false;
         public override int Progress => Mathf.FloorToInt((float)(GustModel.Duration - (Model?.TimeLeft ?? GustModel.Duration)));
         // 초 사이에도 모델 틱에 맞춰 생존 진행 바가 차오릅니다.
         public override float ProgressRatio => 1f - (float)(Model?.TimeLeft ?? GustModel.Duration) / GustModel.Duration;
@@ -40,12 +42,20 @@ namespace GE.MiniGames.Gust
         {
             if (Model == null) return;
             int direction = ((held & GameButtons.D) != 0 ? 1 : 0) - ((held & GameButtons.A) != 0 ? 1 : 0);
+            bool warning = Model.Warning, stop = Model.StopActive;
             Model.Step(deltaTime, direction);
+            // 바람 경고가 켜질 때 삐삐, 실제 역풍으로 바뀔 때 바람 소리를 냅니다.
+            if (Model.Result == GustStep.Running)
+            {
+                if (!warning && Model.Warning) PlaySfx(RetroSound.GustWarn, 0.7f);
+                if (!stop && Model.StopActive && Model.WindDirection > 0) PlaySfx(RetroSound.GustBlow);
+            }
             CheckResult();
         }
         private void CheckResult()
         {
-            if (Model.Result == GustStep.Success) Finish(MiniGameOutcome.Success, $"{Target}초 동안 버텼습니다!"); else if (Model.Result == GustStep.WallHit) Finish(MiniGameOutcome.Failure, "벽에 부딪혔습니다!");
+            if (Model.Result == GustStep.Success) Finish(MiniGameOutcome.Success, $"{Target}초 동안 버텼습니다!");
+            else if (Model.Result == GustStep.WallHit && State == MiniGameState.Playing) { PlaySfx(RetroSound.GustWall); Finish(MiniGameOutcome.Failure, "벽에 부딪혔습니다!"); }
         }
         // 상태 전환 때 누른 이동 키는 해제 후 다시 눌러야 합니다. 새 눌림 차단은 공통 컨트롤러가 담당합니다.
         protected override void OnClearInput()

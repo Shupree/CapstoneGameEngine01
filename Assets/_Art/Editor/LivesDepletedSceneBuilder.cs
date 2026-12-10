@@ -15,7 +15,6 @@ namespace GE.Art.Editor
     /// Tools > Art > Place MainGame Feedback FX(충격 Volume·문틈 불빛)가 배치돼 있어야 합니다. 이 도구는 그 오브젝트를 참조만 합니다.
     /// - DoorwaySpot: 일반 방문 경로의 Doorway와 OutsideDoor 사이 복도 쪽 바닥(좌우는 문틀 중심). 앞(파란 축)이 방 안을 향합니다.
     /// - HallwayGlow: 엄마 뒤 0.35m 복도의 Unlit 사각형(M_DoorGapGlow, 평소 꺼짐). 문이 열리면 켜져 역광 실루엣을 만듭니다.
-    /// - RoomLight: 맵 천장등(Light_Ceiling*) 바로 아래의 Point Light(평소 꺼짐, 그림자 없음).
     /// - DoorAudio: 문간의 3D AudioSource(일반 방문 발소리 소스의 3D 설정을 복사), RoomAudio: 2D AudioSource.
     /// 새 UI·Image는 만들지 않습니다.
     /// </summary>
@@ -85,16 +84,6 @@ namespace GE.Art.Editor
             spot.SetParent(root.transform, false);
             spot.SetPositionAndRotation(spotPosition, Quaternion.LookRotation(inward, Vector3.up));
 
-            // 천장 불: 맵의 천장등(Light_Ceiling*) 바로 아래 0.25m. 없으면 카메라 위 천장 아래에 둡니다. 그림자는 쓰지 않습니다.
-            var lamp = Object.FindObjectsByType<Renderer>(FindObjectsInactive.Include, FindObjectsSortMode.None)
-                .FirstOrDefault(r => r.name.StartsWith("Light_Ceiling") && r.gameObject.scene == scene);
-            Vector3 lightPosition;
-            if (lamp != null) lightPosition = lamp.bounds.center + Vector3.down * (lamp.bounds.extents.y + 0.25f);
-            else
-            {
-                float ceilingY = Physics.Raycast(camera, Vector3.up, out var ceilingHit, 10f) ? ceilingHit.point.y : camera.y + 1.6f;
-                lightPosition = new Vector3(camera.x, ceilingY - 0.25f, camera.z);
-            }
             // 복도 배경판: 엄마 뒤 0.35m에 방 쪽을 향한 Unlit 사각형. 문틀 밖은 벽에 가려 문간만 밝게 보입니다.
             // 더 멀리 두면 복도 벽에 가려 문간 일부가 검게 남습니다.
             var glow = GameObject.CreatePrimitive(PrimitiveType.Quad);
@@ -108,17 +97,6 @@ namespace GE.Art.Editor
             glowRenderer.shadowCastingMode = ShadowCastingMode.Off;
             glowRenderer.receiveShadows = false;
             glowRenderer.enabled = false;
-
-            var lightGo = new GameObject("RoomLight", typeof(Light));
-            lightGo.transform.SetParent(root.transform, false);
-            lightGo.transform.position = lightPosition;
-            var light = lightGo.GetComponent<Light>();
-            light.type = LightType.Point;
-            light.color = new Color(1f, 0.95f, 0.85f);
-            light.range = 9f;
-            light.intensity = 4f;
-            light.shadows = LightShadows.None;
-            light.enabled = false;
 
             var doorAudioGo = new GameObject("DoorAudio", typeof(AudioSource));
             doorAudioGo.transform.SetParent(root.transform, false);
@@ -153,7 +131,6 @@ namespace GE.Art.Editor
             so.FindProperty("doorwaySpot").objectReferenceValue = spot;
             so.FindProperty("door").objectReferenceValue = door;
             so.FindProperty("hallwayLight").objectReferenceValue = hallway;
-            so.FindProperty("roomLight").objectReferenceValue = light;
             so.FindProperty("hallwayGlow").objectReferenceValue = glowRenderer;
             so.FindProperty("impactVolume").objectReferenceValue = impactVolume;
             so.FindProperty("doorAudio").objectReferenceValue = doorAudio;
@@ -162,7 +139,7 @@ namespace GE.Art.Editor
             so.ApplyModifiedPropertiesWithoutUndo();
 
             EditorSceneManager.MarkSceneDirty(scene);
-            return $"목숨 소진 연출 배치 완료(문간 {spotPosition}, 천장 불 {lightPosition}). 확인 후 씬을 저장하세요.";
+            return $"목숨 소진 연출 배치 완료(문간 {spotPosition}). 확인 후 씬을 저장하세요.";
         }
 
         // 수평면에서 inward와 수직인(문틀 좌우) 성분만 남깁니다.

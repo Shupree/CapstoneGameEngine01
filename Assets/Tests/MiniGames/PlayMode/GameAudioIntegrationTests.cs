@@ -35,6 +35,24 @@ namespace GE.MiniGames.PlayModeTests
         private static void Set(object target, string name, object value) => target.GetType().GetField(name, Fields).SetValue(target, value);
         private static void PrivateCall(object target, string name, params object[] args) => target.GetType().GetMethod(name, Fields).Invoke(target, args);
 
+        // Listener 출력을 직접 재는 테스트는 시험 신호·이벤트 소리만 남겨야 합니다. 계속 재생되는 방 환경음은 측정 전에 멈춥니다.
+        private static void SilenceRoomAmbience()
+        {
+            var ambience = Find("MainGameAmbience");
+            if (ambience == null) return;
+            ambience.enabled = false;
+            foreach (var source in ambience.GetComponentsInChildren<AudioSource>(true)) source.Stop();
+        }
+
+        // 게임오버 연출 소리는 GameAudio.asset의 Clip이 있으면 그 음원, 비어 있으면 기존 합성음을 재생합니다.
+        // 음원 교체 여부와 무관하게 실제 재생 경로를 검증하도록 기대 클립 이름을 공용 목록에서 계산합니다.
+        private string ExpectedClip(string id, string synthesized)
+        {
+            var library = Property<object>(audio, "Library");
+            var clip = (AudioClip)library.GetType().GetMethod("ResolveClip").Invoke(library, new[] { Id(id), null });
+            return clip != null ? clip.name : synthesized;
+        }
+
         [UnitySetUp]
         public IEnumerator LoadHost()
         {
@@ -98,17 +116,19 @@ namespace GE.MiniGames.PlayModeTests
         public IEnumerator AuthoredSourcesAndCatalog_PreserveDefaultClipsAndLocalOverrides()
         {
             var sources = Object.FindObjectsByType<AudioSource>(FindObjectsInactive.Include, FindObjectsSortMode.None);
-            // 방문 개폐음·클리어·BGM 전용 소스를 분리하고 미니게임 두 소스만 Tab 정지를 따릅니다.
-            Assert.That(sources.Length, Is.EqualTo(16));
-            Assert.That(sources.Count(s => s.outputAudioMixerGroup?.name == "MainEvent"), Is.EqualTo(10));
+            // 방문 개폐음·클리어·BGM 전용 소스를 기존 경고·심장·게임오버 소스와 분리하고, 미니게임 두 소스(클리어·BGM)만 Tab 정지를 따릅니다.
+            // MainEvent에는 방 환경음 4층(MainGameEvents/RoomAmbience)과 주인공 동작음 2개(MainGameEvents/PlayerFoley)가 포함됩니다.
+            // 화면 전환 소리(MainGameEvents/ScreenTransitionAudio)는 일차 시계 UI 1개와 게임오버 스팅어 GameOver 1개입니다.
+            Assert.That(sources.Length, Is.EqualTo(24));
+            Assert.That(sources.Count(s => s.outputAudioMixerGroup?.name == "MainEvent"), Is.EqualTo(16));
             Assert.That(sources.Count(s => s.outputAudioMixerGroup?.name == "Heartbeat"), Is.EqualTo(1));
-            Assert.That(sources.Count(s => s.outputAudioMixerGroup?.name == "GameOver"), Is.EqualTo(3));
+            Assert.That(sources.Count(s => s.outputAudioMixerGroup?.name == "GameOver"), Is.EqualTo(4));
             Assert.That(sources.Count(s => s.outputAudioMixerGroup?.name == "MiniGame"), Is.EqualTo(2));
             Assert.That(sources.All(s => s.GetComponent(TypeOf("SoundSource")) != null), Is.True);
-            Assert.That(Property<int>(audio, "RegisteredSourceCount"), Is.EqualTo(16));
+            Assert.That(Property<int>(audio, "RegisteredSourceCount"), Is.EqualTo(24));
             var original = (ScriptableObject)Property<object>(audio, "Library");
             var library = Object.Instantiate(original); temporary.Add(library);
-            Assert.That(((IList)library.GetType().GetField("sounds").GetValue(library)).Count, Is.EqualTo(19));
+            Assert.That(((IList)library.GetType().GetField("sounds").GetValue(library)).Count, Is.EqualTo(31));
             var resolve = library.GetType().GetMethod("ResolveClip");
             var defaultClip = (AudioClip)resolve.Invoke(library, new[] { Id("Footsteps"), null });
             Assert.That(defaultClip.name, Is.EqualTo("Step_Walk"));
@@ -250,7 +270,7 @@ namespace GE.MiniGames.PlayModeTests
             manager.enabled = false; director = Find("MainGameEventDirector"); Call(director, "StopEvents");
             Assert.That(Object.FindObjectsByType(TypeOf("MiniGameBgmController"), FindObjectsSortMode.None).Length, Is.EqualTo(1));
             Assert.That(Property<AudioSource>(Find("MiniGameBgmController"), "Source").isPlaying, Is.False);
-            Assert.That(Property<int>(audio, "RegisteredSourceCount"), Is.EqualTo(16));
+            Assert.That(Property<int>(audio, "RegisteredSourceCount"), Is.EqualTo(24));
         }
 
         // 모든 실제 미니게임 씬의 공통 성공 콜백을 사용해 PASS·진행도·전체 종료까지 함께 검증합니다.
@@ -261,6 +281,7 @@ namespace GE.MiniGames.PlayModeTests
             var source = Field<AudioSource>(manager, "miniGameClearSource");
             Assert.That(scenes.Count, Is.EqualTo(18));
             Assert.That(source.outputAudioMixerGroup.name, Is.EqualTo("MiniGame"));
+            SilenceRoomAmbience();
             OutputRms();
             bool stereo = AudioSettings.speakerMode != AudioSpeakerMode.Mono;
             if (stereo) OutputRms(1);
@@ -414,6 +435,7 @@ namespace GE.MiniGames.PlayModeTests
             var source = go.AddComponent<AudioSource>();
             source.playOnAwake = false; source.loop = true; source.spatialBlend = 0f; source.volume = 0.1f; source.clip = clip;
             var library = Property<object>(audio, "Library");
+            SilenceRoomAmbience();
             var report = new List<string> { "bus\tbypassRms\tfullRms\thalfRms\tmutedRms\trestoredRms" };
             // 최종 출력의 분석 버퍼를 먼저 요청해 최초 요청 직후의 빈 버퍼를 측정값으로 사용하지 않습니다.
             OutputRms();
@@ -460,6 +482,7 @@ namespace GE.MiniGames.PlayModeTests
                 "MotherComputerVisitEvent", "MotherCeilingVisitEvent", "MotherFootstepsOnlyEvent", "MotherClosetScareEvent",
                 "MotherComputerScareEvent", "MotherWindowScareEvent" };
             bool stereo = AudioSettings.speakerMode != AudioSpeakerMode.Mono;
+            SilenceRoomAmbience();
             OutputRms(); if (stereo) OutputRms(1);
             var report = new List<string> { "event\tsource\tpeakRms" };
             System.IO.Directory.CreateDirectory("Temp/AudioAudit-20261210");
@@ -524,7 +547,7 @@ namespace GE.MiniGames.PlayModeTests
             Assert.That(sources["MiniGame"].isPlaying, Is.False, "소유자가 직접 정지한 소리는 임의로 재개하지 않습니다.");
             foreach (var pair in sources) Object.Destroy(pair.Value.gameObject);
             yield return null;
-            Assert.That(Property<int>(audio, "RegisteredSourceCount"), Is.EqualTo(16));
+            Assert.That(Property<int>(audio, "RegisteredSourceCount"), Is.EqualTo(24));
         }
 
         [UnityTest]
@@ -580,8 +603,9 @@ namespace GE.MiniGames.PlayModeTests
                 "게임오버 소리 재생: phase=" + Field<object>(jumpscare, "phase") +
                 ", phaseTime=" + Field<float>(jumpscare, "phaseTime") + ", clip=" + source.clip + ", active=" + source.gameObject.activeInHierarchy);
             Assert.That(source.outputAudioMixerGroup.name, Is.EqualTo("GameOver"));
-            Assert.That(source.clip.name, Is.EqualTo("MotherJumpscareScream"), "비어 있는 직렬화 클립은 기존 합성 비명으로 대체합니다.");
-            yield return WaitFor(() => source.clip != null && source.clip.name == "MotherJumpscareStatic", "합성 잡음 재생");
+            Assert.That(source.clip.name, Is.EqualTo(ExpectedClip("JumpscareScream", "MotherJumpscareScream")), "공용 목록이 비어 있으면 기존 합성 비명으로 대체합니다.");
+            string noise = ExpectedClip("JumpscareStatic", "MotherJumpscareStatic");
+            yield return WaitFor(() => source.clip != null && source.clip.name == noise, "잡음 재생");
             Assert.That(source.isPlaying, Is.True);
             Call(manager, "RestartMainGame");
             yield return WaitFor(() => Find("MiniGameManager") != manager, "Retry 매니저 교체");
@@ -589,7 +613,7 @@ namespace GE.MiniGames.PlayModeTests
             yield return WaitFor(() => !Property<bool>(manager, "IsTransitioning"), "Retry 일차 전환 완료");
             Assert.That(Find("SoundManager"), Is.SameAs(original));
             Assert.That(Object.FindObjectsByType(TypeOf("SoundManager"), FindObjectsInactive.Include, FindObjectsSortMode.None).Length, Is.EqualTo(1));
-            Assert.That(Property<int>(audio, "RegisteredSourceCount"), Is.EqualTo(16));
+            Assert.That(Property<int>(audio, "RegisteredSourceCount"), Is.EqualTo(24));
             Assert.That(AudioListener.volume, Is.EqualTo(0.37f));
             Assert.That(Call(audio, "GetCategoryVolume", Bus("Heartbeat")), Is.EqualTo(0.6f));
         }
@@ -619,28 +643,125 @@ namespace GE.MiniGames.PlayModeTests
             yield return WaitFor(() => !Property<bool>(manager, "IsTransitioning"));
             Assert.That(Find("SoundManager"), Is.SameAs(original));
             Assert.That(AudioListener.volume, Is.EqualTo(0.42f));
-            Assert.That(Property<int>(audio, "RegisteredSourceCount"), Is.EqualTo(16));
+            Assert.That(Property<int>(audio, "RegisteredSourceCount"), Is.EqualTo(24));
         }
 
         [UnityTest]
-        public IEnumerator LivesDepleted_UsesAllOriginalSynthesizedEffectsAndFootstepsAtZeroTimeScale()
+        public IEnumerator LivesDepleted_GrowingFootstepsDoorAndRinging_ThenAdvancesToNextDay()
         {
             var sequence = Find("MotherLivesDepletedScene");
             var room = Field<AudioSource>(sequence, "roomAudio");
             var door = Field<AudioSource>(sequence, "doorAudio");
-            // 전용 연출을 끝까지 실행해 합성 세 종류와 공유 발소리가 각각 원래 경로로 재생되는지 확인합니다.
+            var stinger = Field<AudioSource>(Find("ScreenTransitionAudio"), "stingerSource");
+            // 전용 연출을 끝까지 실행해 효과음(공용 목록 음원 또는 합성 기본값)·커지는 발소리·커지는 이명을 확인하고,
+            // 연출이 끝나면 Retry와 같은 경로로 다음 일차가 시작되는지(스팅어 없이) 확인합니다.
+            string slam = ExpectedClip("LivesDepletedSlam", "LivesDepletedSlam");
+            string bang = ExpectedClip("DoorBang", "LivesDepletedDoorBang");
+            string ringing = ExpectedClip("LivesDepletedRinging", "LivesDepletedRinging");
+            int day = (int)TypeOf("MainGameDayTransition").GetProperty("CurrentDay").GetValue(null);
             Call(manager, "TriggerGameOver", Enum.Parse(TypeOf("EGameOverReason"), "LivesDepleted"));
             Assert.That(Time.timeScale, Is.Zero);
-            yield return WaitFor(() => room.clip != null && room.clip.name == "LivesDepletedSlam", "내리치기 합성음");
+            yield return WaitFor(() => room.clip != null && room.clip.name == slam, "내리치기 소리");
             Assert.That(room.isPlaying, Is.True);
-            yield return WaitFor(() => door.clip != null && door.clip.name == "Step_Walk", "목숨 소진 발소리");
+            float slamAt = Time.realtimeSinceStartup;
+            yield return WaitFor(() => door.clip != null && door.clip.name == "Step_Walk" && door.isPlaying, "목숨 소진 발소리");
+            float quiet = door.volume;
+            yield return new WaitForSecondsRealtime(1.5f);
+            Assert.That(door.volume, Is.GreaterThan(quiet + 0.2f), "발소리는 다가올수록 커집니다.");
+            yield return WaitFor(() => door.clip != null && door.clip.name == bang, "문 충격 소리");
+            Assert.That(Time.realtimeSinceStartup - slamAt, Is.InRange(3f, 4.2f), "게임기를 내리친 뒤 엄마가 문을 열기까지 3~4초입니다.");
             Assert.That(door.isPlaying, Is.True);
-            yield return WaitFor(() => door.clip != null && door.clip.name == "LivesDepletedDoorBang", "문 충격 합성음");
-            Assert.That(door.isPlaying, Is.True);
-            yield return WaitFor(() => room.clip != null && room.clip.name == "LivesDepletedSwitch", "스위치 합성음");
-            Assert.That(room.isPlaying, Is.True);
+            yield return WaitFor(() => room.clip != null && room.clip.name == ringing && room.isPlaying, "이명");
+            float soft = room.volume;
+            Assert.That(soft, Is.LessThan(0.2f), "이명은 작게 시작합니다.");
+            yield return new WaitForSecondsRealtime(1.5f);
+            Assert.That(room.volume, Is.GreaterThan(soft + 0.2f), "이명은 줌인과 함께 커집니다.");
             Assert.That(room.outputAudioMixerGroup.name, Is.EqualTo("GameOver"));
             Assert.That(door.outputAudioMixerGroup.name, Is.EqualTo("GameOver"));
+            yield return WaitFor(() => (int)TypeOf("MainGameDayTransition").GetProperty("CurrentDay").GetValue(null) == day + 1, "다음 일차로 전환");
+            Assert.That(stinger == null || !stinger.isPlaying, Is.True, "바로 다음 일차로 넘어가면 게임오버 스팅어를 내지 않습니다.");
+            yield return WaitFor(() => Find("MiniGameManager") != null && Find("MiniGameManager") != manager, "새 MainGame");
+            manager = Find("MiniGameManager"); director = Find("MainGameEventDirector");
+            yield return WaitFor(() => !Property<bool>(manager, "IsTransitioning"), "일차 전환 완료");
+            Assert.That(Time.timeScale, Is.EqualTo(1f));
+            Assert.That(Property<int>(manager, "CurrentLives"), Is.EqualTo(3));
+        }
+
+        [UnityTest]
+        public IEnumerator ScreenTransition_StingerWaitsForCutsceneEnd_AndDayClockFollowsRetryIntro()
+        {
+            // 게임오버 스팅어는 연출이 끝나 Retry 화면이 드러날 때 한 번, 일차 시계는 Retry 뒤 일차 화면 동안만 재생되는지 확인합니다.
+            var transition = Find("ScreenTransitionAudio");
+            Assert.That(transition, Is.Not.Null);
+            var stinger = Field<AudioSource>(transition, "stingerSource");
+            Assert.That(stinger.outputAudioMixerGroup.name, Is.EqualTo("GameOver"));
+            Assert.That(Field<AudioSource>(transition, "dayClockSource").outputAudioMixerGroup.name, Is.EqualTo("UI"));
+            Call(manager, "TriggerGameOver", Enum.Parse(TypeOf("EGameOverReason"), "CaughtByMother"));
+            var jumpscare = Find("MotherJumpscare");
+            yield return null;
+            Assert.That(Property<bool>(jumpscare, "IsPlaying"), Is.True);
+            Assert.That(stinger.isPlaying, Is.False, "연출 중에는 스팅어를 미룹니다.");
+            yield return WaitFor(() => !Property<bool>(jumpscare, "IsPlaying"), "발각 연출 종료");
+            yield return WaitFor(() => stinger.isPlaying, "스팅어 재생");
+            Assert.That(stinger.clip.name, Is.EqualTo(ExpectedClip("GameOverStinger", null)));
+            Call(manager, "RestartMainGame");
+            yield return WaitFor(() => Find("ScreenTransitionAudio") != transition && Find("ScreenTransitionAudio") != null, "Retry 뒤 새 화면 전환 소리");
+            manager = Find("MiniGameManager"); director = Find("MainGameEventDirector");
+            var clock = Field<AudioSource>(Find("ScreenTransitionAudio"), "dayClockSource");
+            yield return WaitFor(() => clock.isPlaying, "일차 시계 재생");
+            Assert.That(clock.clip.name, Is.EqualTo(ExpectedClip("TransitionDayClock", null)));
+            yield return WaitFor(() => !Property<bool>(manager, "IsTransitioning"), "일차 전환 완료");
+            yield return null;
+            Assert.That(clock.isPlaying, Is.False, "일차 화면이 끝나면 시계 소리도 멈춥니다.");
+        }
+
+        [UnityTest]
+        public IEnumerator PlayerFoley_RustlesOnHideAndRaise_AndBreathesOnlyWhileHidden()
+        {
+            // Shift 숨김 전환마다 이불 바스락을 한 번 내고, 숨긴 동안에만 숨소리를 반복하는지 확인합니다.
+            var foley = Find("PlayerFoley");
+            Assert.That(foley, Is.Not.Null);
+            var rustle = Field<AudioSource>(foley, "rustleSource");
+            var breathing = Field<AudioSource>(foley, "breathingSource");
+            Assert.That(rustle.outputAudioMixerGroup.name, Is.EqualTo("MainEvent"));
+            Assert.That(breathing.outputAudioMixerGroup.name, Is.EqualTo("MainEvent"));
+            Assert.That(breathing.isPlaying, Is.False, "숨기기 전에는 숨소리가 없습니다.");
+            PrivateCall(manager, "SetMiniGameHidden", true);
+            yield return null; yield return null;
+            Assert.That(rustle.isPlaying, Is.True);
+            Assert.That(rustle.clip.name, Is.EqualTo(ExpectedClip("PlayerBlanketLower", null)));
+            yield return WaitFor(() => Property<float>(foley, "BreathingLevel") >= 1f, "숨소리 페이드 인");
+            Assert.That(breathing.isPlaying && breathing.loop, Is.True);
+            Assert.That(breathing.clip.name, Is.EqualTo(ExpectedClip("PlayerBreathing", null)));
+            PrivateCall(manager, "SetMiniGameHidden", false);
+            yield return null; yield return null;
+            Assert.That(rustle.isPlaying, Is.True);
+            Assert.That(rustle.clip.name, Is.EqualTo(ExpectedClip("PlayerBlanketRaise", null)));
+            yield return WaitFor(() => !breathing.isPlaying, "게임기를 든 뒤 숨소리 정지");
+            Assert.That(Property<float>(foley, "BreathingLevel"), Is.Zero);
+        }
+
+        [UnityTest]
+        public IEnumerator RoomAmbience_LoopsOnMainEvent_AndFadesOutOnGameOverAtZeroTimeScale()
+        {
+            // 방 환경음 4층이 공용 목록의 음원으로 반복 재생되고, 게임오버(timeScale 0)에서 실제 시간으로 사라지는지 확인합니다.
+            var ambience = Find("MainGameAmbience");
+            Assert.That(ambience, Is.Not.Null);
+            var layers = ((IEnumerable)Field<object>(ambience, "layers")).Cast<object>().ToList();
+            Assert.That(layers.Count, Is.EqualTo(4));
+            var sources = layers.Select(l => (AudioSource)l.GetType().GetField("source").GetValue(l)).ToList();
+            yield return WaitFor(() => Property<float>(ambience, "Level") >= 1f, "환경음 페이드 인");
+            foreach (var pair in layers.Zip(sources, (l, s) => (id: l.GetType().GetField("id").GetValue(l).ToString(), source: s)))
+            {
+                Assert.That(pair.source.isPlaying && pair.source.loop, Is.True, pair.id);
+                Assert.That(pair.source.outputAudioMixerGroup.name, Is.EqualTo("MainEvent"), pair.id);
+                Assert.That(pair.source.clip.name, Is.EqualTo(ExpectedClip(pair.id, null)), pair.id);
+                Assert.That(pair.source.volume, Is.GreaterThan(0f), pair.id);
+            }
+            Call(manager, "TriggerGameOver", Enum.Parse(TypeOf("EGameOverReason"), "CaughtByMother"));
+            Assert.That(Time.timeScale, Is.Zero);
+            yield return WaitFor(() => Property<float>(ambience, "Level") <= 0f, "게임오버 환경음 페이드 아웃");
+            Assert.That(sources.All(s => s.volume == 0f), Is.True);
         }
 
         [UnityTest]

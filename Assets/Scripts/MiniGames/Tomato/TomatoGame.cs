@@ -10,6 +10,8 @@ namespace GE.MiniGames.Tomato
         private GameButtons held, blocked;
         public TomatoModel Model { get; private set; }
         public override string GameId => "MiniGame15";
+        // 게임별 PlaySfx를 직접 연결했으므로 공통 기본 소리를 끕니다.
+        protected override bool UseDefaultSfx => false;
         public override int Progress => Model?.Catches ?? 0;
         public override int Target => TomatoModel.Goal; // 모델과 공통 목표 UI가 같은 개수를 사용합니다.
         // 실제 모델의 조작·목표·실패 조건을 안내하며, 공통 시작 화면과 씬 전용 View가 이 문구를 사용합니다.
@@ -35,11 +37,20 @@ namespace GE.MiniGames.Tomato
         protected override void OnGameTick(float deltaTime)
         {
             if (Model == null) return;
-            int horizontal = ((held & GameButtons.D) != 0 ? 1 : 0) - ((held & GameButtons.A) != 0 ? 1 : 0); Model.Step(deltaTime, horizontal);
+            int horizontal = ((held & GameButtons.D) != 0 ? 1 : 0) - ((held & GameButtons.A) != 0 ? 1 : 0);
+            int catches = Model.Catches;
+            Model.Step(deltaTime, horizontal);
+            // 받은 수가 늘어난 틱에 퐁 소리를 내며, 받을수록 한 음씩(최대 12반음) 높입니다(마지막은 공통 클리어음).
+            if (Model.Catches > catches && Model.Result == TomatoStep.Running) PlaySfx(RetroSound.TomatoCatch, 0.8f, Mathf.Min(Model.Catches - 1, 12));
             CheckResult();
         }
         private void CheckResult()
         {
+            if (State == MiniGameState.Playing)
+            {
+                if (Model.Result == TomatoStep.RockCaught) PlaySfx(RetroSound.TomatoRock);
+                else if (Model.Result == TomatoStep.Missed) PlaySfx(RetroSound.TomatoSplat);
+            }
             if (Model.Result == TomatoStep.Success) Finish(MiniGameOutcome.Success, $"토마토 {Target}개를 모두 받았습니다!"); else if (Model.Result == TomatoStep.RockCaught) Finish(MiniGameOutcome.Failure, "돌을 받았습니다!"); else if (Model.Result == TomatoStep.Missed) Finish(MiniGameOutcome.Failure, "토마토를 놓쳤습니다!");
         }
         // 상태 전환 때 누른 이동 키는 해제 후 다시 눌러야 합니다. 새 눌림 차단은 공통 컨트롤러가 담당합니다.

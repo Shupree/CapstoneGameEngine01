@@ -13,6 +13,8 @@ namespace GE.MiniGames.Dino
         public DinoRules Settings => rules;
         public DinoArt Art => art;
         public override string GameId => "MiniGame04";
+        // 게임별 PlaySfx를 직접 연결했으므로 공통 기본 소리를 끕니다.
+        protected override bool UseDefaultSfx => false;
         public override int Progress => Mathf.FloorToInt(Model?.Distance ?? 0);
         // 장애물이 이동한 실제 거리를 진행 바에 반영합니다.
         public override float ProgressRatio => Model?.Progress01 ?? 0;
@@ -45,15 +47,26 @@ namespace GE.MiniGames.Dino
             // 숙이기는 유지 입력, 점프는 새 눌림으로 받습니다. 정지 시 숙이기를 해제합니다.
             bool held = KeyboardInputEnabled && UnityEngine.InputSystem.Keyboard.current?.sKey.isPressed == true;
             if (!held) duckArmed = true;
+            bool wasDucking = Model != null && Model.Ducking;
             Model?.SetDuck(held && duckArmed);
-            if ((pressed & GameButtons.Space) != 0) Model?.Jump();
+            // 숙이기 시작한 순간에만 스윽 소리를 냅니다(유지 중 반복 없음).
+            if (Model != null && !wasDucking && Model.Ducking) PlaySfx(RetroSound.DinoDuck, 0.7f);
+            if ((pressed & GameButtons.Space) != 0 && Model != null)
+            {
+                // 땅에 있을 때만 실제로 뛰므로 그때만 점프음을 냅니다.
+                bool couldJump = Model.Grounded;
+                Model.Jump();
+                if (couldJump && (!Model.Grounded || Model.Velocity > 0f)) PlaySfx(RetroSound.DinoJump, 0.7f);
+            }
         }
         protected override void OnGameTick(float deltaTime)
         {
             if (Model == null) return;
+            bool wasAirborne = !Model.Grounded;
             var result = Model.Step(deltaTime);
+            if (wasAirborne && Model.Grounded && result != DinoStep.Collision) PlaySfx(RetroSound.DinoLand, 0.6f);
             // 공통 결과 UI를 재사용하되 거리형 게임의 실패 원인을 명시합니다.
-            if (result == DinoStep.Collision) Finish(MiniGameOutcome.Failure, "실패: 장애물에 부딪혔습니다.");
+            if (result == DinoStep.Collision) { PlaySfx(RetroSound.DinoHit); Finish(MiniGameOutcome.Failure, "실패: 장애물에 부딪혔습니다."); }
             else if (result == DinoStep.Success) Finish(MiniGameOutcome.Success, "목표지점에 도착했습니다!");
             else NotifyChanged();
         }

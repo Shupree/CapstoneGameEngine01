@@ -80,28 +80,28 @@ MonoBehaviour:
   - name: "\uBC1C\uAC01 \uB178\uC774\uC988"
     id: 6
     defaultCategory: 4
-    clip: {fileID: 0}
+    clip: {fileID: 8300000, guid: bfc5cd9ef76b0e94887ecdc63637b417, type: 3}
     usage: "\uBE44\uC6CC \uB450\uBA74 MotherJumpscare\uC758 \uAE30\uC874 \uD569\uC131
       \uB178\uC774\uC988\uB97C \uC0AC\uC6A9\uD569\uB2C8\uB2E4."
     legacyDefaultClip: {fileID: 0}
   - name: "\uAC8C\uC784\uAE30 \uB0B4\uB9AC\uCE58\uAE30"
     id: 7
     defaultCategory: 4
-    clip: {fileID: 0}
+    clip: {fileID: 8300000, guid: ef61a2290569e074f8c2f97c7e5074af, type: 3}
     usage: "\uBE44\uC6CC \uB450\uBA74 MotherLivesDepletedScene\uC758 \uAE30\uC874
       \uD569\uC131\uC744 \uC0AC\uC6A9\uD569\uB2C8\uB2E4."
     legacyDefaultClip: {fileID: 0}
   - name: "\uAC8C\uC784\uC624\uBC84 \uBB38 \uCDA9\uACA9"
     id: 8
     defaultCategory: 4
-    clip: {fileID: 0}
+    clip: {fileID: 8300000, guid: 3009c08c586e14a4991963235658da45, type: 3}
     usage: "\uBE44\uC6CC \uB450\uBA74 MotherLivesDepletedScene\uC758 \uAE30\uC874
       \uD569\uC131\uC744 \uC0AC\uC6A9\uD569\uB2C8\uB2E4."
     legacyDefaultClip: {fileID: 0}
   - name: "\uC2A4\uC704\uCE58 \uD074\uB9AD"
     id: 9
     defaultCategory: 4
-    clip: {fileID: 0}
+    clip: {fileID: 8300000, guid: cfdcca1ed10da9f4bb7d6ac38646cc0c, type: 3}
     usage: "\uBE44\uC6CC \uB450\uBA74 MotherLivesDepletedScene\uC758 \uAE30\uC874
       \uD569\uC131\uC744 \uC0AC\uC6A9\uD569\uB2C8\uB2E4."
     legacyDefaultClip: {fileID: 0}
@@ -176,3 +176,89 @@ MonoBehaviour:
       \uBC18\uBCF5\uD569\uB2C8\uB2E4. \uACE1 \uBC30\uC815\uACFC \uC74C\uB7C9\uC740
       MiniGameBgmController\uC5D0\uC11C \uC870\uC808\uD569\uB2C8\uB2E4."
     legacyDefaultClip: {fileID: 8300000, guid: c8a0ba6e4690a904eb22312c76243bcc, type: 3}
+  - name: "\uD658\uACBD\uC74C: \uBC29 \uACF5\uAE30\uC74C"
+    id: 19
+    defaultCategory: 0
+    clip: {fileID: 8300000, guid: 9593263ff1a45644e827a66702a26f00, type: 3}
+    usage: "\uBC29 \uACF5\uAE30\uC74C(2D \uB8E8\uD504). 30\uCD08 \uBAA8\uB178 \uB8E8\uD504\uB85C
+      \uC55E\uB4A4 \uD398\uC774\uB4DC\uB97C \uD06C\uB85C\uC2A4\uD398\uC774\uB4DC\uB85C
+      \uC774\uC5C8\uC2B5\uB2C8\uB2E4."
+    legacyDefaultClip: {fileID: 8300000, guid: 9593263ff1a45644e827a66702a26f00, type: 3}
+  - name: "\uD658\uACBD\uC74C: \uCC3D\uBC16 \uD480\uBC8C\uB808"
+    id: 20
+    defaultCategory: 0
+    clip: {fileID: 8300000, guid: 92f18cb49ab6bb545aef6c4061d1d5a2, type: 3}
+    usage: "\uCE68\uB300 \uC606 \uCC3D\uBB38 \uBC16 \uD480\uBC8C\uB808(3D \uB8E8\uD504)."
+    legacyDefaultClip: {fileID: 8300000, guid: 92f18cb49ab6bb545aef6c4061d1d5a2, type: 3}
+  - name: "\uD658\uACBD\uC74C: \uBCF5\uB3C4 \uB0C9\uC7A5\uACE0"
+    id: 21
+    defaultCategory: 0
+    clip: {fileID: 8300000, guid: c9d3f78f8d98cca4ba35731939d7d7d7, type: 3}
+    usage: "\uBB38 \uBC16 \uBCF5\uB3C4\uC758 \uB0C9\uC7A5\uACE0 \uD5D8(3D \uB8E8\uD504)."
+    legacyDefaultClip: {fileID: 8300000, guid: c9d3f78f8d98cca4ba35731939d7d7d7, type: 3}
+  - name: "\uD658\uACBD\uC74C: \uCC45\uC0C1 \uC2DC\uACC4"
+    id: 22
+    defaultCategory: 0
+    clip: {fileID: 8300000, guid: 1a8ef94333ffbf347abb4666cf5fb35b, type: 3}
+    usage: "\uCC45\uC0C1 \uCABD \uC2DC\uACC4 \uCD08\uCE68(3D \uB8E8\uD504). \uD2F1
+      15\uAC1C \uC8FC\uAE30\uB85C \uC798\uB77C \uBC18\uBCF5 \uAC04\uACA9\uC744 \uC720\uC9C0\uD588\uC2B5\uB2C8\uB2E4."
+    legacyDefaultClip: {fileID: 8300000, guid: 1a8ef94333ffbf347abb4666cf5fb35b, type: 3}
+  - name: "\uC8FC\uC778\uACF5: \uC774\uBD88 \uBC14\uC2A4\uB77D(\uB0B4\uB9BC)"
+    id: 23
+    defaultCategory: 0
+    clip: {fileID: 8300000, guid: 10e4aee1c4d82a64387be98f4e1dd0ec, type: 3}
+    usage: "Shift\uB85C \uAC8C\uC784\uAE30\uB97C \uB0B4\uB9B4 \uB54C \uD55C \uBC88
+      \uC7AC\uC0DD\uD569\uB2C8\uB2E4."
+    legacyDefaultClip: {fileID: 8300000, guid: 10e4aee1c4d82a64387be98f4e1dd0ec, type: 3}
+  - name: "\uC8FC\uC778\uACF5: \uC774\uBD88 \uBC14\uC2A4\uB77D(\uB4E6)"
+    id: 24
+    defaultCategory: 0
+    clip: {fileID: 8300000, guid: cb62191e8a9210640b365241254e3a82, type: 3}
+    usage: "Shift\uB97C \uB5BC\uC5B4 \uAC8C\uC784\uAE30\uB97C \uB4E4 \uB54C \uD55C
+      \uBC88 \uC7AC\uC0DD\uD569\uB2C8\uB2E4."
+    legacyDefaultClip: {fileID: 8300000, guid: cb62191e8a9210640b365241254e3a82, type: 3}
+  - name: "\uC8FC\uC778\uACF5: \uC228\uC18C\uB9AC"
+    id: 25
+    defaultCategory: 0
+    clip: {fileID: 8300000, guid: 93078247484b88e40be9586a21f28c55, type: 3}
+    usage: "\uC228\uAE34 \uB3D9\uC548 \uBC18\uBCF5\uD558\uACE0 \uBC1C\uAC01 \uAD6C\uAC04\uC5D0\uB294
+      \uC228\uC744 \uCC38\uB4EF \uC904\uC785\uB2C8\uB2E4."
+    legacyDefaultClip: {fileID: 8300000, guid: 93078247484b88e40be9586a21f28c55, type: 3}
+  - name: "\uD654\uBA74 \uC804\uD658: \uC77C\uCC28 \uC2DC\uACC4"
+    id: 26
+    defaultCategory: 3
+    clip: {fileID: 8300000, guid: 2a7b712de1def7541824c682ffe75388, type: 3}
+    usage: "\uC77C\uCC28 \uBB38\uAD6C\uAC00 \uBCF4\uC77C \uB54C \uC7AC\uC0DD\uD558\uACE0
+      \uD398\uC774\uB4DC\uC5D0 \uB9DE\uCDB0 \uC904\uC785\uB2C8\uB2E4."
+    legacyDefaultClip: {fileID: 8300000, guid: 2a7b712de1def7541824c682ffe75388, type: 3}
+  - name: "\uD654\uBA74 \uC804\uD658: \uAC8C\uC784\uC624\uBC84 \uC2A4\uD305\uC5B4"
+    id: 27
+    defaultCategory: 4
+    clip: {fileID: 8300000, guid: 7ab96276a1c08f74fb01b269b8d39385, type: 3}
+    usage: "\uAC8C\uC784\uC624\uBC84 \uC5F0\uCD9C\uC774 \uB05D\uB098 Retry \uD654\uBA74\uC774
+      \uB4DC\uB7EC\uB0A0 \uB54C \uD55C \uBC88 \uC7AC\uC0DD\uD569\uB2C8\uB2E4."
+    legacyDefaultClip: {fileID: 8300000, guid: 7ab96276a1c08f74fb01b269b8d39385, type: 3}
+  - name: "\uB85C\uBE44: \uC5B4\uB450\uC6B4 \uB4DC\uB860"
+    id: 28
+    defaultCategory: 0
+    clip: {fileID: 8300000, guid: 7170e38d6ce1d604a9720a8d674fa546, type: 3}
+    usage: "\uB85C\uBE44\uAC00 \uC5F4\uB824 \uC788\uB294 \uB3D9\uC548 \uACC4\uC18D
+      \uBC18\uBCF5\uD558\uACE0, \uC2DC\uC791 \uD398\uC774\uB4DC\uC5D0 \uB9DE\uCDB0
+      \uC904\uC785\uB2C8\uB2E4."
+    legacyDefaultClip: {fileID: 8300000, guid: 7170e38d6ce1d604a9720a8d674fa546, type: 3}
+  - name: "\uB85C\uBE44: \uC624\uB974\uACE8"
+    id: 29
+    defaultCategory: 0
+    clip: {fileID: 8300000, guid: dcbe7d05b9894ff4280a8974edc9efda, type: 3}
+    usage: "\uB85C\uBE44\uC5D0\uC11C \uD55C \uACE1\uC529 \uAC04\uACA9\uC744 \uB450\uACE0
+      \uBC18\uBCF5\uD558\uACE0, \uC2DC\uC791 \uD398\uC774\uB4DC\uC5D0 \uB9DE\uCDB0
+      \uC904\uC785\uB2C8\uB2E4."
+    legacyDefaultClip: {fileID: 8300000, guid: dcbe7d05b9894ff4280a8974edc9efda, type: 3}
+  - name: "\uBAA9\uC228 \uC18C\uC9C4 \uC774\uBA85"
+    id: 30
+    defaultCategory: 4
+    clip: {fileID: 0}
+    usage: "\uBE44\uC6CC \uB450\uBA74 MotherLivesDepletedScene\uC758 \uD569\uC131
+      \uC774\uBA85(\uC090\uC774\uC789)\uC744 \uC0AC\uC6A9\uD569\uB2C8\uB2E4. \uBB38\uC774
+      \uC5F4\uB9B0 \uB4A4 \uC90C\uC778\uACFC \uD568\uAED8 \uCEE4\uC9D1\uB2C8\uB2E4."
+    legacyDefaultClip: {fileID: 0}

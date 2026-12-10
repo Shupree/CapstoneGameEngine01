@@ -19,6 +19,8 @@ namespace GE.MiniGames.Snake
         private float elapsed;
         public SnakeModel Model { get; private set; }
         public override string GameId => "MiniGame01";
+        // 게임별 PlaySfx를 직접 연결했으므로 공통 기본 소리를 끕니다.
+        protected override bool UseDefaultSfx => false;
         public override int Progress => Model?.ApplesEaten ?? 0;
         public override int Target => Model?.TargetApples ?? TargetApples;
         public float MoveInterval => moveInterval;
@@ -50,10 +52,13 @@ namespace GE.MiniGames.Snake
             }
 #endif
             // 같은 프레임에 여러 방향을 누르면 W→A→S→D 우선순위로 한 방향만 예약합니다.
-            if ((pressed & GameButtons.W) != 0) Model.QueueDirection(Vector2Int.up);
-            else if ((pressed & GameButtons.A) != 0) Model.QueueDirection(Vector2Int.left);
-            else if ((pressed & GameButtons.S) != 0) Model.QueueDirection(Vector2Int.down);
-            else if ((pressed & GameButtons.D) != 0) Model.QueueDirection(Vector2Int.right);
+            bool turned = false;
+            if ((pressed & GameButtons.W) != 0) turned = Model.QueueDirection(Vector2Int.up);
+            else if ((pressed & GameButtons.A) != 0) turned = Model.QueueDirection(Vector2Int.left);
+            else if ((pressed & GameButtons.S) != 0) turned = Model.QueueDirection(Vector2Int.down);
+            else if ((pressed & GameButtons.D) != 0) turned = Model.QueueDirection(Vector2Int.right);
+            // 받아들여진 방향 전환에만 짧은 효과음을 냅니다(역방향 등 무시된 입력은 무음).
+            if (turned) PlaySfx(RetroSound.SnakeTurn, 0.6f);
         }
 
         protected override void OnGameTick(float deltaTime)
@@ -66,9 +71,14 @@ namespace GE.MiniGames.Snake
             // 실패 Finish는 Completed를 통해 MainGame의 MiniGameManager.OnMiniGameFailed로 연결되어 목숨을 차감합니다.
             // 목숨이 남으면 결과 화면에서 R 재시도를 받고, 성공 후 다음 씬 전환은 매니저가 담당합니다.
             if (result == SnakeStepResult.Won) Finish(MiniGameOutcome.Success, "사과 목표를 달성했습니다!");
-            else if (result == SnakeStepResult.HitWall) Finish(MiniGameOutcome.Failure, "벽에 부딪혔습니다.");
-            else if (result == SnakeStepResult.HitBody) Finish(MiniGameOutcome.Failure, "몸에 부딪혔습니다.");
-            else NotifyChanged();
+            else if (result == SnakeStepResult.HitWall) { PlaySfx(RetroSound.SnakeHitWall); Finish(MiniGameOutcome.Failure, "벽에 부딪혔습니다."); }
+            else if (result == SnakeStepResult.HitBody) { PlaySfx(RetroSound.SnakeHitBody); Finish(MiniGameOutcome.Failure, "몸에 부딪혔습니다."); }
+            else
+            {
+                // 마지막 사과(성공)는 메인의 공통 클리어음이 맡으므로 중간 사과만 먹는 소리를 냅니다. 먹을수록 한 음씩 높아집니다.
+                if (result == SnakeStepResult.AteApple) PlaySfx(RetroSound.SnakeEat, 1f, Mathf.Min(Model.ApplesEaten - 1, 12));
+                NotifyChanged();
+            }
         }
 
         protected override void OnClearInput() { Model?.ClearPendingInput(); }

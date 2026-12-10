@@ -96,7 +96,10 @@ public static class MiniGameArtworkInstaller
         }
         // 초기 씬은 컨트롤러·카메라·Canvas가 서로 다른 루트에 있으므로 해당 씬 안에서만 찾습니다.
         var roots=scene.GetRootGameObjects();
-        var camera=roots.SelectMany(root=>root.GetComponentsInChildren<Camera>(true)).First();
+        // 비활성 예전 카메라(Legacy placeholders)가 먼저 나오는 씬이 있어, 실제로 켜진 카메라를 우선 고릅니다.
+        // 꺼진 카메라에 연결하면 결과 화면(FAIL·재시작 안내)이 그려지지 않습니다.
+        var cameras=roots.SelectMany(root=>root.GetComponentsInChildren<Camera>(true)).ToArray();
+        var camera=cameras.FirstOrDefault(c=>c.enabled && c.gameObject.activeInHierarchy) ?? cameras.First();
         var canvas=NewCanvas(game.transform,camera,500);
         var panel=Rect("Result artwork panel",canvas.transform,Vector2.zero,Vector2.zero); Stretch(panel);
         var background=panel.gameObject.AddComponent<Image>(); background.color=new Color(0,0,0,.93f);

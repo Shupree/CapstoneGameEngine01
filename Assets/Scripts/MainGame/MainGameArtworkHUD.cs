@@ -15,6 +15,8 @@ public sealed class MainGameArtworkHUD : MonoBehaviour
     [SerializeField] private TMP_Text gameOverReason;
     [SerializeField] private RawImage[] hearts;
     [SerializeField] private Texture heartFull, heartEmpty;
+    [Tooltip("게임기 리그(Base/Main Camera/HandheldConsoleRig)입니다. 하트가 게임기 내림·떨림을 따라가게 합니다. 비우면 실행 중 찾습니다.")]
+    [SerializeField] private HandheldConsoleView console;
     private MiniGameScreenUI activeScreen;
     public void Configure(MiniGameManager owner, RectTransform viewport, GameObject lives, RawImage[] images, Texture[] textures, TMP_Text reason)
     { manager=owner; area=viewport; lifeRoot=lives; digits=images; numbers=textures; gameOverReason=reason; }
@@ -29,13 +31,18 @@ public sealed class MainGameArtworkHUD : MonoBehaviour
         // 기존 LIFE 글자와 숫자는 재시작 후에도 다시 보이지 않게 하고, 총 목숨 하트만 유지합니다.
         foreach(var label in lifeRoot.GetComponentsInChildren<TMP_Text>(true)) label.gameObject.SetActive(false);
         foreach(var digit in digits) digit.gameObject.SetActive(false);
-        lifeRoot.SetActive(!manager.IsMiniGameHidden && (manager.IsMiniGameActive || manager.IsGameOver));
+        bool showLives=!manager.IsMiniGameHidden && (manager.IsMiniGameActive || manager.IsGameOver);
+        lifeRoot.SetActive(showLives);
         if(hearts!=null && hearts.Length>0)
         {
             for(int i=0;i<hearts.Length;i++) hearts[i].texture=i<manager.CurrentLives?heartFull:heartEmpty;
             if(activeScreen==null) activeScreen=Object.FindFirstObjectByType<MiniGameScreenUI>();
-            if(activeScreen!=null)
+            // 게임 화면 UI가 없는 시작 안내(MiniGame00)에서는 게임기 밖에 떠 보이지 않도록 하트를 표시하지 않습니다.
+            if(activeScreen==null) lifeRoot.SetActive(false);
+            else
             {
+                // 하트는 미니게임 화면 효과(청록 틴트) 뒤인 MainGame 오버레이에 그려 원래 색을 유지하고,
+                // 게임기 화면 위 위치는 게임기 리그의 내림·떨림을 따라 매 프레임 옮겨 게임기와 함께 움직이게 합니다.
                 // 고정 viewport 비율 대신 실제 게임 영역 좌표를 HUD 좌표로 변환합니다.
                 // 실제 필드 왼쪽 경계에서 40px 안으로 옮겨 CRT의 둥근 모서리에도 하트가 걸리지 않게 합니다.
                 var play=activeScreen.playArea;
@@ -44,11 +51,19 @@ public sealed class MainGameArtworkHUD : MonoBehaviour
                 var field=activeScreen.field;
                 var fieldTopLeft=play.InverseTransformPoint(field.TransformPoint(new Vector3(field.rect.xMin,field.rect.yMax,0)));
                 var origin=fieldTopLeft+new Vector3(40,-28,0);
+                // 미니게임 카메라가 게임기 화면 텍스처로 옮겨 그리는 동안에도 텍스처가 화면과 같은 크기라 든 자세 기준 좌표가 같습니다.
                 Vector2 point=RectTransformUtility.WorldToScreenPoint(camera,play.TransformPoint(origin));
                 Vector2 next=RectTransformUtility.WorldToScreenPoint(camera,play.TransformPoint(origin+Vector3.right));
+                if(console==null) console=Object.FindFirstObjectByType<HandheldConsoleView>();
+                if(console!=null) { point=console.RestToCurrentScreenPoint(point); next=console.RestToCurrentScreenPoint(next); }
+                // 게임기를 끝까지 내려 감춘 동안(발각·목숨 소진 연출의 강제 내림)에는 하트도 함께 감춥니다.
+                if(console!=null && console.LoweredAmount>=1f) lifeRoot.SetActive(false);
                 RectTransformUtility.ScreenPointToLocalPointInRectangle(area,point,null,out var local);
                 RectTransformUtility.ScreenPointToLocalPointInRectangle(area,next,null,out var localNext);
-                lifeRoot.transform.localScale=Vector3.one*Vector2.Distance(local,localNext);
+                // 게임기가 기울면 하트 줄도 같은 각도로 돌리고, 멀어지면 같은 비율로 줄입니다.
+                Vector2 axis=localNext-local;
+                lifeRoot.transform.localScale=Vector3.one*axis.magnitude;
+                lifeRoot.transform.localRotation=Quaternion.Euler(0,0,Mathf.Atan2(axis.y,axis.x)*Mathf.Rad2Deg);
                 ((RectTransform)lifeRoot.transform).anchoredPosition=local-new Vector2(area.rect.xMin,area.rect.yMax);
                 activeScreen.SetExternalLives(true);
             }

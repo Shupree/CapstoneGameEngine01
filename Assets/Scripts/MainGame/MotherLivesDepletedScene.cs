@@ -3,20 +3,23 @@ using UnityEngine;
 using UnityEngine.Rendering;
 using UnityEngine.UI;
 
-// 목숨을 모두 잃었을 때(EGameOverReason.LivesDepleted) 게임오버 화면 위에 "화가 나 게임기를 내리쳐 엄마를 깨우는" 짧은 장면을 보여 줍니다.
+// 목숨을 모두 잃었을 때(EGameOverReason.LivesDepleted) 게임오버 화면 위에 "화가 나 게임기를 내리쳐 엄마를 깨우는" 장면을 보여 주고 다음 일차로 넘깁니다.
 //
 // 연결 계약
 // - MiniGameManager.GameOverTriggered만 구독합니다. 게임오버 판정·timeScale 0·Retry 화면 표시는 기존 매니저가 그대로 담당하고,
 //   이 컴포넌트는 GameOverOverlay의 마지막 자식(JumpscareView, 클릭을 받지 않는 RawImage)만 잠시 덮습니다.
 //   그래서 R·Retry?는 연출 중에도 그대로 동작하며(건너뛰기), 엄마 발각 게임오버는 MotherJumpscare가 따로 맡습니다.
+// - 연출이 끝나면 Retry와 같은 공개 경로 MiniGameManager.RestartMainGame()을 한 번 호출해 다음 일차로 넘깁니다(일차 증가·재로드는 매니저 책임).
+//   advanceToNextDay를 끄거나 매니저 참조가 없으면 예전처럼 GAME OVER 화면에서 멈춥니다.
 // - 화면·연출 모델·충격 Volume은 MotherJumpscare가 쓰는 전용 카메라(JumpscareCamera)·JumpscareView·JumpscareMother를 함께 씁니다.
 //   두 연출은 게임오버 원인으로 나뉘어 동시에 재생되지 않습니다. 공용 엄마 배우는 Director가 숨기므로 건드리지 않습니다.
 // - 전역 시간이 0이므로 모든 진행은 unscaled time으로 하고, 한 프레임에 더하는 시간을 1/30초로 제한합니다.
 // - 문은 DoorController.SetOpenImmediate로 한 번에 벌컥 열고, 끝나거나 취소되면 원래 닫힘 상태로 되돌립니다(문은 게임오버 중 timeScale 0이라 스스로 움직이지 않음).
 // - 게임기는 HandheldConsoleView의 외부 떨림(SetExternalShake)과 빠른 강제 내림(ForceLowerOver)만 요청합니다. 숨김·발각 판정은 바꾸지 않습니다.
 // - 문 너머 복도에는 연출 동안만 켜는 밝은 배경판(hallwayGlow)을 두어 문간의 엄마가 역광 실루엣으로 보이게 합니다.
-// - 순서: 분노 떨림 → 게임기 내리치기(쿵) → 정적 → 빠른 발소리(문 쪽으로 고개) → 문 벌컥(쾅)·복도 역광 → 문간 실루엣 → 불 켜짐(흰 화면) → GAME OVER.
-// - 소리는 발소리(Step_Walk)만 기존 클립을 쓰고, 쿵·쾅·스위치 소리는 비워 두면 코드로 합성합니다.
+// - 순서: 분노 떨림 → 게임기 내리치기(쿵) → 정적 → 점점 커지는 발소리(약 3초, 문 쪽으로 고개) → 문 벌컥(쾅)·복도 역광 → 문간 실루엣으로 줌인하며
+//   작게 시작해 커지는 이명(삐이잉) → 이명이 가장 클 때 끊기며 다음 일차 화면.
+// - 소리는 발소리(Step_Walk)만 기존 클립을 쓰고, 쿵·쾅·이명은 공용 목록과 Inspector가 비어 있으면 코드로 합성합니다.
 // 씬 배치는 Tools > Art > Place Lives Depleted Scene이 만듭니다.
 public sealed class MotherLivesDepletedScene : MonoBehaviour
 {
@@ -38,26 +41,31 @@ public sealed class MotherLivesDepletedScene : MonoBehaviour
     [Tooltip("문 너머 복도의 밝은 배경판(Unlit, 평소 꺼짐). 문이 열리면 켜서 엄마를 역광 실루엣으로 보이게 합니다.")]
     [SerializeField] private Renderer hallwayGlow;
     [SerializeField] private Color hallwayGlowColor = new Color(1f, 0.82f, 0.6f);
-    [Tooltip("불을 켤 때 잠깐 켜는 천장 조명(평소 꺼짐).")]
-    [SerializeField] private Light roomLight;
     [Tooltip("내리치는 순간 색수차를 거는 전역 Volume(MotherJumpscare/JumpscareImpactVolume). 비우면 생략합니다.")]
     [SerializeField] private Volume impactVolume;
     [Tooltip("문 쪽에서 나는 발소리·문 소리(3D).")]
     [SerializeField] private AudioSource doorAudio;
-    [Tooltip("내리치기·스위치 소리(2D).")]
+    [Tooltip("내리치기·이명 소리(2D).")]
     [SerializeField] private AudioSource roomAudio;
 
-    [Header("소리 (비우면 쿵·쾅·딸깍은 합성)")]
+    [Header("소리 (비우면 쿵·쾅·이명은 합성)")]
     [SerializeField] private AudioClip footstepsClip;
-    [Tooltip("발소리 재생 속도. 1보다 크면 화가 나 빠르게 다가옵니다.")]
-    [SerializeField, Range(0.5f, 3f)] private float footstepsPitch = 1.6f;
+    [Tooltip("발소리 재생 속도. 1보다 크면 화가 나 빠르게 다가옵니다. 발소리 시간보다 클립이 짧으면 반복합니다.")]
+    [SerializeField, Range(0.5f, 3f)] private float footstepsPitch = 1.4f;
+    [Tooltip("멀리서 들리기 시작할 때의 발소리 크기.")]
+    [SerializeField, Range(0f, 1f)] private float footstepsStartVolume = 0.12f;
+    [Tooltip("문 앞에 다다랐을 때의 발소리 크기.")]
     [SerializeField, Range(0f, 1f)] private float footstepsVolume = 1f;
     [SerializeField] private AudioClip slamClip;
     [SerializeField, Range(0f, 1f)] private float slamVolume = 0.9f;
     [SerializeField] private AudioClip doorBangClip;
     [SerializeField, Range(0f, 1f)] private float doorBangVolume = 1f;
-    [SerializeField] private AudioClip switchClip;
-    [SerializeField, Range(0f, 1f)] private float switchVolume = 0.8f;
+    [Tooltip("문이 열린 뒤 줌인과 함께 커지는 이명(삐이잉). 비우면 높은 사인파를 합성합니다.")]
+    [SerializeField] private AudioClip ringingClip;
+    [Tooltip("이명이 시작할 때의 크기(작게).")]
+    [SerializeField, Range(0f, 1f)] private float ringingStartVolume = 0.03f;
+    [Tooltip("다음 일차로 넘어가기 직전 이명의 가장 큰 크기.")]
+    [SerializeField, Range(0f, 1f)] private float ringingVolume = 0.85f;
 
     [Header("시간(초, 실제 시간)")]
     [Tooltip("게임기를 쥔 손이 점점 세게 떨리는 시간.")]
@@ -66,16 +74,14 @@ public sealed class MotherLivesDepletedScene : MonoBehaviour
     [SerializeField, Min(0f)] private float breathSeconds = 0.14f;
     [Tooltip("게임기를 이불로 내리치는 시간. HandheldConsoleView의 평소 내림(0.3초)보다 짧게 씁니다.")]
     [SerializeField, Min(0.01f)] private float slamSeconds = 0.09f;
-    [Tooltip("내리친 뒤 조용한 시간.")]
-    [SerializeField, Min(0f)] private float silenceSeconds = 0.45f;
-    [Tooltip("발소리가 다가오는 시간. 이 동안 고개를 문 쪽으로 돌립니다.")]
-    [SerializeField, Min(0.1f)] private float footstepsSeconds = 1.0f;
-    [Tooltip("문을 연 엄마가 노려보는 시간.")]
-    [SerializeField, Min(0f)] private float stareSeconds = 1.8f;
-    [Tooltip("천장 불이 켜진 방을 보여 주는 시간.")]
-    [SerializeField, Min(0f)] private float lightsOnSeconds = 0.1f;
-    [Tooltip("하얗게 날아간 화면이 걷히며 GAME OVER가 드러나는 시간.")]
-    [SerializeField, Min(0.01f)] private float whiteoutSeconds = 0.55f;
+    [Tooltip("내리친 뒤 발소리가 들리기 전까지 조용한 시간. 발소리 시간과 합쳐 내리친 뒤 엄마가 오기까지의 시간이 됩니다.")]
+    [SerializeField, Min(0f)] private float silenceSeconds = 0.6f;
+    [Tooltip("발소리가 점점 커지며 다가오는 시간. 이 동안 고개를 문 쪽으로 돌립니다.")]
+    [SerializeField, Min(0.1f)] private float footstepsSeconds = 3f;
+    [Tooltip("문을 연 엄마 쪽으로 줌인하며 이명이 커지는 시간. 끝나면 다음 일차로 넘어갑니다.")]
+    [SerializeField, Min(0f)] private float stareSeconds = 2.6f;
+    [Tooltip("연출이 끝나면 Retry와 같은 경로로 다음 일차를 시작합니다. 끄면 GAME OVER 화면에서 멈춥니다.")]
+    [SerializeField] private bool advanceToNextDay = true;
 
     [Header("움직임")]
     [Tooltip("분노 떨림 끝의 게임기 떨림 각도.")]
@@ -87,9 +93,9 @@ public sealed class MotherLivesDepletedScene : MonoBehaviour
     [Tooltip("문이 열리는 순간 화면이 움찔하는 각도.")]
     [SerializeField, Range(0f, 15f)] private float bangJoltDegrees = 3f;
     [Tooltip("고개를 문 쪽으로 다 돌리는 데 쓰는 비율(발소리 시간 대비).")]
-    [SerializeField, Range(0.1f, 1f)] private float turnPortion = 0.6f;
-    [Tooltip("엄마를 노려보는 동안 서서히 좁힐 화면각(도).")]
-    [SerializeField, Range(0f, 30f)] private float stareZoomDegrees = 14f;
+    [SerializeField, Range(0.1f, 1f)] private float turnPortion = 0.35f;
+    [Tooltip("문이 열린 뒤 엄마 쪽으로 점점 빠르게 좁힐 화면각(도).")]
+    [SerializeField, Range(0f, 40f)] private float stareZoomDegrees = 24f;
     [Tooltip("엄마 눈높이(문간 바닥 기준, m). 고개를 이 높이로 돌립니다.")]
     [SerializeField, Min(0f)] private float lookHeight = 1.3f;
     [Tooltip("문이 열렸을 때 복도 불빛 세기 배율(1 = 평소 문틈 불빛).")]
@@ -99,7 +105,7 @@ public sealed class MotherLivesDepletedScene : MonoBehaviour
     [Tooltip("연출 카메라의 레트로 화면 효과 강도. MainGame 카메라와 같은 1이면 평소 방 화면과 같습니다.")]
     [SerializeField, Range(0f, 1f)] private float screenEffectIntensity = 1f;
 
-    private enum Phase { Idle, Rage, Slam, Silence, Footsteps, Stare, Lights, Whiteout }
+    private enum Phase { Idle, Rage, Slam, Silence, Footsteps, Stare }
 
     private Phase phase = Phase.Idle;
     private Coroutine routine;
@@ -117,7 +123,7 @@ public sealed class MotherLivesDepletedScene : MonoBehaviour
     private const float MaxFrameStep = 1f / 30f;
     private static AudioClip synthesizedSlam;
     private static AudioClip synthesizedBang;
-    private static AudioClip synthesizedSwitch;
+    private static AudioClip synthesizedRinging;
 
     public bool IsPlaying => phase != Phase.Idle;
 
@@ -195,13 +201,19 @@ public sealed class MotherLivesDepletedScene : MonoBehaviour
         }
         if (impactVolume != null) impactVolume.weight = 0f;
 
-        // 4) 빠른 발소리: 복도 불빛이 문틈으로 새고, 고개를 문 쪽으로 돌립니다.
+        // 4) 다가오는 발소리: 멀리서 작게 시작해 문 앞에서 가장 커집니다. 고개는 문 쪽으로 돌립니다.
         phase = Phase.Footsteps;
         var footsteps = SoundManager.ResolveClip(SoundId.Footsteps, footstepsClip);
-        if (footsteps != null) PlayClip(doorAudio, footsteps, footstepsVolume, footstepsPitch);
+        if (footsteps != null)
+        {
+            PlayClip(doorAudio, footsteps, footstepsStartVolume, footstepsPitch);
+            doorAudio.loop = true;
+        }
         for (phaseTime = 0f; phaseTime < footstepsSeconds; phaseTime += Step())
         {
-            if (hallwayLight != null) hallwayLight.SetOverrideLevel(Mathf.Clamp01(phaseTime / 0.4f));
+            float approach = phaseTime / footstepsSeconds;
+            // 다가오는 동안 문 쪽 불빛은 켜지 않습니다(요청). 문이 열린 뒤의 역광만 사용합니다.
+            if (doorAudio != null) doorAudio.volume = Mathf.Lerp(footstepsStartVolume, footstepsVolume, approach * Mathf.Sqrt(approach));
             yield return null;
         }
 
@@ -212,35 +224,32 @@ public sealed class MotherLivesDepletedScene : MonoBehaviour
             door.SetOpenImmediate(true);
             openedDoor = true;
         }
-        if (doorAudio != null) doorAudio.Stop();
+        if (doorAudio != null) { doorAudio.Stop(); doorAudio.loop = false; }
         var bang = SoundManager.ResolveClip(SoundId.DoorBang, doorBangClip);
         PlayClip(doorAudio, bang != null ? bang : SynthesizedBang(), doorBangVolume, 1f);
         if (hallwayLight != null) hallwayLight.SetOverrideLevel(hallwayBacklight);
         SetHallwayGlow(true);
         jolt = bangJoltDegrees;
 
-        // 6) 노려봄: 화면이 조금씩 엄마 쪽으로 좁혀집니다.
+        // 6) 줌인·이명: 화면이 점점 빠르게 엄마 쪽으로 좁혀지고(LateUpdate), 삐이잉 소리가 작게 시작해 끝으로 갈수록 커집니다.
         phase = Phase.Stare;
-        for (phaseTime = 0f; phaseTime < stareSeconds; phaseTime += Step()) yield return null;
-
-        // 7) 불 켜짐: 딸깍 소리와 함께 천장 불이 켜진 방을 잠깐 보여 줍니다.
-        phase = Phase.Lights;
-        var click = SoundManager.ResolveClip(SoundId.SwitchClick, switchClip);
-        PlayClip(roomAudio, click != null ? click : SynthesizedSwitch(), switchVolume, 1f);
-        if (roomLight != null) roomLight.enabled = true;
-        for (phaseTime = 0f; phaseTime < lightsOnSeconds; phaseTime += Step()) yield return null;
-
-        // 8) 눈부심: 흰 화면이 걷히며 기존 GAME OVER 화면이 드러납니다(새 Image 없이 같은 RawImage의 색만 바꿈).
-        phase = Phase.Whiteout;
-        view.texture = Texture2D.whiteTexture;
-        for (phaseTime = 0f; phaseTime < whiteoutSeconds; phaseTime += Step())
+        var ringing = SoundManager.ResolveClip(SoundId.LivesDepletedRinging, ringingClip);
+        PlayClip(roomAudio, ringing != null ? ringing : SynthesizedRinging(), ringingStartVolume, 1f);
+        if (roomAudio != null) roomAudio.loop = true;
+        for (phaseTime = 0f; phaseTime < stareSeconds; phaseTime += Step())
         {
-            float fade = phaseTime / whiteoutSeconds;
-            view.color = new Color(1f, 1f, 1f, 1f - fade * fade);
+            float swell = phaseTime / Mathf.Max(0.01f, stareSeconds);
+            if (roomAudio != null) roomAudio.volume = Mathf.Lerp(ringingStartVolume, ringingVolume, swell * swell);
             yield return null;
         }
 
+        // 7) 이명이 가장 클 때 끊고 다음 일차로 넘어갑니다. 매니저가 일차 화면을 먼저 덮은 뒤 MainGame을 다시 로드합니다.
         routine = null;
+        if (advanceToNextDay && miniGameManager != null && miniGameManager.IsGameOver)
+        {
+            if (roomAudio != null) roomAudio.Stop();
+            miniGameManager.RestartMainGame();
+        }
         Stop();
     }
 
@@ -268,14 +277,14 @@ public sealed class MotherLivesDepletedScene : MonoBehaviour
             sceneCamera.targetTexture = null;
         }
         if (mother != null) mother.gameObject.SetActive(false);
-        if (roomLight != null) roomLight.enabled = false;
         SetHallwayGlow(false);
         if (impactVolume != null) impactVolume.weight = 0f;
         if (hallwayLight != null) hallwayLight.ClearOverride();
         if (openedDoor && door != null) door.SetOpenImmediate(false);
         openedDoor = false;
         if (doorAudio != null) { doorAudio.Stop(); doorAudio.pitch = 1f; }
-        if (roomAudio != null) roomAudio.Stop();
+        if (doorAudio != null) doorAudio.loop = false;
+        if (roomAudio != null) { roomAudio.Stop(); roomAudio.loop = false; }
         if (consoleView != null)
         {
             consoleView.SetExternalShake(0f);
@@ -355,7 +364,7 @@ public sealed class MotherLivesDepletedScene : MonoBehaviour
 
     private void LateUpdate()
     {
-        if (phase == Phase.Idle || phase == Phase.Whiteout) return;
+        if (phase == Phase.Idle) return;
         float t = Time.unscaledTime;
         float step = Step();
 
@@ -372,8 +381,9 @@ public sealed class MotherLivesDepletedScene : MonoBehaviour
         Quaternion shake = Quaternion.Euler(Noise(t, 0f) * tremble + jolt, Noise(t, 7f) * tremble, Noise(t, 13f) * tremble * 0.5f);
         sceneCamera.transform.SetPositionAndRotation(basePosition, look * shake);
 
-        float zoom = phase == Phase.Stare ? stareZoomDegrees * Mathf.Clamp01(phaseTime / Mathf.Max(0.01f, stareSeconds))
-            : phase == Phase.Lights ? stareZoomDegrees : 0f;
+        // 줌인은 문이 열린 뒤 천천히 시작해 점점 빨라집니다(이명이 커지는 곡선과 같음).
+        float zoomProgress = phase == Phase.Stare ? Mathf.Clamp01(phaseTime / Mathf.Max(0.01f, stareSeconds)) : 0f;
+        float zoom = stareZoomDegrees * zoomProgress * zoomProgress;
         sceneCamera.fieldOfView = baseFieldOfView - zoom;
 
         // 실루엣은 Idle 자세로 서서 카메라를 향합니다(수평 방향만).
@@ -429,19 +439,23 @@ public sealed class MotherLivesDepletedScene : MonoBehaviour
         return synthesizedBang;
     }
 
-    // 벽 스위치 딸깍.
-    private static AudioClip SynthesizedSwitch()
+    // 귀가 울리는 이명(삐이잉): 높은 사인파에 느린 떨림과 약한 배음을 섞습니다. 반복 재생하므로 길이를 주기의 정수배로 맞춥니다.
+    // 크기 변화(작게 시작해 커짐)는 재생하는 쪽의 AudioSource.volume이 담당하고, 클립 자체는 일정한 크기입니다.
+    private static AudioClip SynthesizedRinging()
     {
-        if (synthesizedSwitch != null) return synthesizedSwitch;
-        synthesizedSwitch = Synthesize("LivesDepletedSwitch", 0.08f, 5, (time, noise, state) =>
+        if (synthesizedRinging != null) return synthesizedRinging;
+        const float seconds = 2f, tone = 3500f, wobble = 2.5f;
+        synthesizedRinging = Synthesize("LivesDepletedRinging", seconds, 31, (time, noise, state) =>
         {
-            float click = Mathf.Sin(time * 2f * Mathf.PI * 2300f) * Mathf.Exp(-time * 220f);
-            return click + noise * 0.4f * Mathf.Exp(-time * 400f);
-        });
-        return synthesizedSwitch;
+            // 위상을 직접 쌓아 떨림을 넣어도 끊기지 않게 합니다. 2초 동안 떨림 5주기라 반복 이음새가 맞습니다.
+            state[0] += 2f * Mathf.PI * tone * (1f + 0.004f * Mathf.Sin(time * 2f * Mathf.PI * wobble)) / 44100f;
+            return Mathf.Sin(state[0]) + 0.18f * Mathf.Sin(state[0] * 2f) + 0.06f * Mathf.Sin(state[0] * 3.01f);
+        }, false);
+        return synthesizedRinging;
     }
 
-    private static AudioClip Synthesize(string name, float seconds, int seed, System.Func<float, float, float[], float> sample)
+    // fadeTail: 한 번 재생하는 소리의 끝 0.03초를 줄여 딸깍임을 막습니다. 반복 재생하는 이명은 끄고 씁니다.
+    private static AudioClip Synthesize(string name, float seconds, int seed, System.Func<float, float, float[], float> sample, bool fadeTail = true)
     {
         const int rate = 44100;
         int count = (int)(rate * seconds);
@@ -453,7 +467,7 @@ public sealed class MotherLivesDepletedScene : MonoBehaviour
         {
             float time = i / (float)rate;
             float noise = (float)(random.NextDouble() * 2.0 - 1.0);
-            data[i] = sample(time, noise, state) * Mathf.Clamp01((seconds - time) / 0.03f);
+            data[i] = sample(time, noise, state) * (fadeTail ? Mathf.Clamp01((seconds - time) / 0.03f) : 1f);
             peak = Mathf.Max(peak, Mathf.Abs(data[i]));
         }
         for (int i = 0; i < count; i++) data[i] *= 0.95f / peak;

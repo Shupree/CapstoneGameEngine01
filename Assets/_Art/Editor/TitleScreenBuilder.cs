@@ -32,7 +32,8 @@ namespace GE.Art.Editor
     {
         private const string LobbyPath = "Assets/Scenes/Lobby.unity";
         private const string MainGamePath = "Assets/Scenes/MainGame.unity";
-        private const string FontPath = "Assets/TextMesh Pro/Resources/SpoqaHanSansNeo-BoldBlack SDF.asset";
+        // 게임 화면의 모든 텍스트는 갈무리(Galmuri11) 글꼴을 씁니다.
+        private const string FontPath = GalmuriFontApplier.GalmuriFontPath;
 
         private const string RoomName = "TitleRoom";
         private const string CanvasName = "TitleCanvas";
@@ -65,7 +66,7 @@ namespace GE.Art.Editor
             }
 
             TMP_FontAsset font = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(FontPath);
-            if (font == null) return "메인 UI 폰트를 찾을 수 없습니다: " + FontPath;
+            if (font == null) return "갈무리 폰트를 찾을 수 없습니다: " + FontPath;
 
             Scene main = EditorSceneManager.OpenScene(MainGamePath, OpenSceneMode.Single);
             Scene lobby = EditorSceneManager.OpenScene(LobbyPath, OpenSceneMode.Additive);
@@ -309,8 +310,10 @@ namespace GE.Art.Editor
 
             // 타이틀을 재생성해도 공용 UI 클릭음과 버튼 전용 닫기 경로를 다시 연결합니다.
             report.Add(GameAudioSetup.ConfigureLobbyClickAudio(screen));
+            // TitleCanvas를 새로 만들면 그 아래의 로비 배경음도 사라지므로 함께 다시 배치합니다.
+            report.Add(LobbyMusicBuilder.Place(screen));
 
-            // Static 아틀라스에 없는 글자는 네모로 보이므로 미리 확인한다(있으면 Bake Main UI Font를 다시 실행).
+            // Static 아틀라스에 없는 글자는 네모로 보이므로 미리 확인한다(있으면 Bake Galmuri Font를 다시 실행).
             string allText = string.Concat(canvasGo.GetComponentsInChildren<TMP_Text>(true).Select(t => t.text)).Replace("\n", "");
             font.HasCharacters(allText, out List<char> missing);
             missing = missing?.Where(c => !char.IsWhiteSpace(c)).Distinct().ToList();

@@ -23,5 +23,15 @@ public enum SoundId
     // 에셋에 직렬화한 기존 번호를 보존하며 모든 미니게임의 성공음을 공유합니다.
     MiniGameClear,
     // 저장된 기존 음원 ID를 유지하고 BGM 세 곡도 공용 음원 교체 경로를 사용합니다.
-    MiniGameBgmPlayful, MiniGameBgmTension, MiniGameBgm02
+    MiniGameBgmPlayful, MiniGameBgmTension, MiniGameBgm02,
+    // MainGame 방 환경음 루프입니다. MainGameAmbience가 MainEvent 그룹으로 재생하며 기존 번호를 바꾸지 않도록 끝에 둡니다.
+    AmbienceRoomTone, AmbienceCrickets, AmbienceFridge, AmbienceClock,
+    // 주인공 동작음입니다. PlayerFoley가 Shift 숨김 전환의 이불 바스락과 숨김 중 숨소리로 재생합니다.
+    PlayerBlanketLower, PlayerBlanketRaise, PlayerBreathing,
+    // 화면 전환 소리입니다. ScreenTransitionAudio가 일차 전환 화면과 게임오버 Retry 화면 공개 때 재생합니다.
+    TransitionDayClock, GameOverStinger,
+    // 로비(타이틀 화면) 배경음입니다. LobbyMusic이 어두운 드론 루프와 간격을 두고 반복하는 오르골을 재생합니다.
+    LobbyDrone, LobbyMusicBox,
+    // 목숨 소진 장면에서 문이 열린 뒤 커지는 이명입니다. 비어 있으면 MotherLivesDepletedScene의 합성을 사용합니다.
+    LivesDepletedRinging
 }

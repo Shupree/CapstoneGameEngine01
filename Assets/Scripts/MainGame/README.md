@@ -340,11 +340,11 @@ Shift를 놓으면 화면이 돌아오고 기존 Tab 상태를 유지한다. 숨
 
 | 출력 그룹 | 현재 음원·소스 | 기존 재생 책임 |
 | --- | --- | --- |
-| MainEvent | Step_Walk, Knock_Window, Closet_Sound, Computer_Noise, Door_Open, Door_Close / AudioSource 10개 | 각 이벤트가 경고음·페이드를 소유하고 DoorMovementAudio가 방문 개폐음을 소유 |
+| MainEvent | Step_Walk, Knock_Window, Closet_Sound, Computer_Noise, Door_Open, Door_Close, 방 환경음 4종, 주인공 동작음 3종 / AudioSource 16개, 로비 배경음 Lobby_DarkDrone·Lobby_MusicBox / Lobby의 LobbyMusic 2개 | 각 이벤트가 경고음·페이드를 소유하고 DoorMovementAudio가 방문 개폐음, MainGameAmbience가 환경음 루프, PlayerFoley가 이불·숨소리를 소유, LobbyMusic이 로비 배경음을 소유 |
 | Heartbeat | Heartbeat_Fast / PlayerHeartbeat 1개 | MainGameHeartbeat가 Shift와 안전·위험 배율을 소유 |
-| GameOver | 비명·잡음·쿵·문 충격·스위치 합성음, 목숨 소진 장면의 Step_Walk / 3개 | 기존 점프스케어·목숨 소진 연출이 실제 시간으로 재생 |
-| MiniGame | Clear_8bit와 BGM Playful·Tension·02 / MiniGameClearAudio·MiniGameBgmAudio 2개 | 성공음 전체 재생 동안 PASS 유지, BGM은 실제 Playing에서만 반복하고 Tab 정지·재개를 따름 |
-| UI | Click_8bit / Lobby의 ButtonClickAudio 1개 | TitleScreen이 버튼 클릭·패널 닫기·시작/종료 전 재생 구간을 제어 |
+| GameOver | 비명(합성), GameOver_Static·GameOver_ConsoleSlam·GameOver_DoorBang, 목숨 소진 장면의 Step_Walk·이명(합성), Transition_GameOverStinger / 4개 | 기존 점프스케어·목숨 소진 연출이 실제 시간으로 재생하고, ScreenTransitionAudio가 연출 종료 뒤 스팅어를 재생 |
+| MiniGame | Clear_8bit와 BGM Playful·Tension·02 / MiniGameClearAudio·MiniGameBgmAudio 2개, 미니게임 동작 효과음(코드 합성) / 각 MiniGame01~18 씬의 MiniGameSfx 1개씩 | 성공음 전체 재생 동안 PASS 유지, BGM은 실제 Playing에서만 반복하고 Tab 정지·재개를 따름. 동작 효과음은 각 게임 컨트롤러가 `PlaySfx`로 재생 |
+| UI | Click_8bit / Lobby의 ButtonClickAudio 1개, Transition_DayClock / MainGame의 DayClock 1개 | TitleScreen이 버튼 클릭·패널 닫기·시작/종료 전 재생 구간을 제어하고, ScreenTransitionAudio가 일차 화면의 시계 소리를 제어 |
 
 - 음원 변경: `GameAudio.asset > Sounds`의 해당 `Clip`을 교체한다. 원래 기본 클립을 참조하던 이벤트는 공용 교체를 따른다. 이벤트 Inspector에 별도로 지정한 클립은 우선하므로 기존 개별 설정과 테스트 클립은 보존된다. 합성 음원은 Clip이 비어 있으면 기존 합성·캐시를 사용한다. `Heartbeat_Basic`, `Open_Window`는 미사용 보관 항목이며 자동 재생되지 않는다.
 - 기본 그룹 음량: `GameAudio.asset > Groups > 해당 Category > Default Volume`(선형 0~1, 초기값 1). 그룹별 저장 음량이 있을 때는 저장값이 우선한다. 플레이 중에는 DontDestroyOnLoad의 `SoundManager` Inspector에서 현재 음량을 임시로 조절할 수 있다.
@@ -354,6 +354,66 @@ Shift를 놓으면 화면이 돌아오고 기존 Tab 상태를 유지한다. 숨
 - 새 소스는 기존 AudioSource와 같은 오브젝트에 `SoundSource`를 추가하고 Category를 지정한다. 활성화 때 등록하고 비활성화·씬 언로드 때 해제한다. `SoundSource`는 출력 연결만 담당하고, 재생·정지·위치는 원래 소유자가 계속 제어한다. 여러 AudioSource를 같은 오브젝트에 쌓지 말고 각각 자식 오브젝트로 분리한다.
 - Tab은 `MiniGameManager`의 실제 미니게임 상태를 통해 MiniGame 그룹 소스만 Pause/UnPause한다. MainEvent·Heartbeat·GameOver 소스와 `AudioListener.pause`는 건드리지 않는다. Shift로 숨겨도 기존 Tab 상태를 유지한다.
 - 씬 빌더로 게임오버 연출을 다시 만들 때도 `GameAudioSetup.ConfigureSource`로 같은 그룹을 연결한다. `Tools > Audio > Configure Game Audio`는 열린 씬의 기존 소스 분류를 다시 연결하며, 저장은 별도로 한다. 믹서 구조나 사용자가 바꾼 음원 목록을 다시 만들지 않는다. Volume 파라미터 이름을 Mixer 창에서 변경했다면 `GameAudio.asset > Groups > Volume Parameter`도 맞춰야 한다.
+
+### 방 환경음
+
+`MainGameEvents/RoomAmbience`의 `MainGameAmbience`가 자식 AudioSource 네 개를 루프로 재생한다. 모두 `SoundSource`(MainEvent)이며 매니저 상태를 조회만 한다.
+
+| 자식 | 공용 목록 ID | 음원 | 위치·설정 |
+| --- | --- | --- | --- |
+| RoomTone | AmbienceRoomTone | Ambience_RoomTone.wav (30초 모노 루프) | 2D, Volume 0.25 |
+| Crickets | AmbienceCrickets | Ambience_Crickets.mp3 | 침대 옆 창문 밖, Spatial 0.85, Volume 0.9 |
+| Fridge | AmbienceFridge | Ambience_FridgeHum.mp3 | 문 밖 복도, 3D, Volume 0.35 |
+| Clock | AmbienceClock | Ambience_ClockTick.wav (틱 15개 주기 루프) | 책상 쪽, 3D, Volume 0.6 |
+
+- 씬 시작 뒤 `Fade In Seconds`(2초) 동안 커지고, 게임오버·목표 달성 때 `Fade Out Seconds`(0.4초, 실제 시간)에 걸쳐 사라진다. 게임오버 연출 소리가 묻히지 않게 하기 위한 것이다. Tab 정지·Shift 숨김에는 반응하지 않는다.
+- 층별 크기·3D 거리는 각 자식 AudioSource에서, 음원 교체는 `GameAudio.asset > Sounds > 환경음: …`의 Clip에서 한다. 전체 환경음 크기는 MainEvent 그룹 음량을 따른다. 시작 위치는 매번 무작위다.
+- 받은 Room Tone은 앞뒤가 페이드되어 있고 시계는 끝에 약 2초 무음이 있어 그대로 반복하면 끊긴다. 그래서 각각 크로스페이드한 30초 루프, 틱 간격에 맞춘 6.97초 루프로 변환했다. 원본은 Pixabay(무료, 출처 표기 불필요)다.
+- 배치 도구 `Tools > Art > Place Room Ambience`(`Assets/_Art/Editor/RoomAmbienceBuilder.cs`)는 RoomAmbience만 다시 만들고 공용 목록에 없는 항목만 추가한다. 씬은 저장하지 않는다.
+- PlayMode `GameAudioIntegrationTests.RoomAmbience_…`가 네 층의 루프·MainEvent 출력·공용 음원, 게임오버(timeScale 0)에서의 페이드 아웃을 검증한다.
+
+### 주인공 동작음
+
+`MainGameEvents/PlayerFoley`의 `PlayerFoley`가 매니저의 숨김 상태와 Director의 발각 구간을 조회만 해 두 2D 소스를 재생한다. 모두 `SoundSource`(MainEvent)다.
+
+| 자식 | 공용 목록 ID | 음원 | 동작 |
+| --- | --- | --- | --- |
+| BlanketRustle | PlayerBlanketLower / PlayerBlanketRaise | Player_BlanketLower.wav(0.6초) / Player_BlanketRaise.wav(0.35초) | 숨김 상태가 실제로 바뀐 프레임에 한 번. 빠르게 반복하면 이전 소리를 끊고 새로 낸다. Volume 0.8 |
+| Breathing | PlayerBreathing | Player_BreathingLoop.wav(6.55초 루프) | 숨긴 동안 0.8초에 걸쳐 커진다. 발각 구간이 시작되면 0.25초 만에 숨을 참듯 사라지고 구간이 끝나면 다시 들린다. 게임기를 들거나 게임이 끝나면 0.3초에 사라진다. Volume 0.35 |
+
+- 게임오버·목표 달성으로 숨김이 풀리는 경우에는 바스락을 내지 않는다. 시간 값은 `PlayerFoley` Inspector에서 조절한다(실제 시간 기준).
+- 숨김·발각 판정, 게임기 내림 연출(`HandheldConsoleView`)과 심장 소리(`MainGameHeartbeat`)는 바꾸지 않는다.
+- 받은 이불 파일(Pixabay "Movement in bed, blanket")은 약 -50dB로 작아서, 바스락이 뚜렷한 두 구간(21.2~21.8초, 0.95~1.3초)을 잘라 피크 0.5로 키웠다. 숨소리(Pixabay "Scared Breathing 2")는 숨 사이 조용한 2.2~8.75초를 크로스페이드 루프로 만들었다.
+- 배치 도구는 `Tools > Art > Place Player Foley`(`Assets/_Art/Editor/PlayerFoleyBuilder.cs`)다. 저장하지 않는다.
+- PlayMode `GameAudioIntegrationTests.PlayerFoley_…`가 숨김·해제 바스락과 숨김 중에만 나는 숨소리를 검증한다.
+
+### 화면 전환 소리
+
+`MainGameEvents/ScreenTransitionAudio`의 `ScreenTransitionAudio`가 일차 전환·게임오버 연출 상태를 조회만 해 두 2D 소스를 재생한다. 전환 시간·게임오버 판정·오버레이 표시는 바꾸지 않는다.
+
+| 자식 | 그룹 | 공용 목록 ID | 음원 | 동작 |
+| --- | --- | --- | --- | --- |
+| DayClock | UI | TransitionDayClock | Transition_DayClock.mp3 | `MainGameDayTransition`이 Holding에 들어가면 처음부터 재생하고, Fading 동안 `Day Clock Fade Seconds`(기본 1.5초, 일차 전환 Fade Seconds와 맞춤)에 걸쳐 줄여 Completed에서 멈춘다. 첫 진입·Retry 모두 같다. Volume 0.6 |
+| GameOverStinger | GameOver | GameOverStinger | Transition_GameOverStinger.mp3 | `GameOverTriggered`를 받으면 점프스케어·목숨 소진 장면이 끝나는 프레임까지 미뤘다가 Retry 화면이 드러날 때 한 번 재생한다. 목숨 소진 장면은 끝나며 바로 다음 일차로 넘어가므로(재시작 중) 내지 않는다. R·`Retry?`로 연출을 건너뛰면 재로드로 함께 정리된다. Volume 0.7 |
+
+- 실측(Play): 발각은 연출 종료 1.76초에 스팅어가 시작됐다. Retry 뒤 일차 화면은 약 0.37초에 시계 소리가 시작돼 2.88초에 멈췄다. 목숨 소진은 연출 끝(약 7.3초)에 바로 다음 일차로 넘어가며 스팅어가 없다.
+- 배치 도구는 `Tools > Art > Place Screen Transition Audio`(`Assets/_Art/Editor/ScreenTransitionAudioBuilder.cs`)다. 저장하지 않는다.
+- PlayMode `GameAudioIntegrationTests.ScreenTransition_…`이 연출 뒤 스팅어와 Retry 뒤 일차 시계 재생·정지를 검증한다.
+
+### 로비 배경음
+
+Lobby의 `TitleCanvas/LobbyMusic`의 `LobbyMusic`이 두 2D 소스(MainEvent)를 재생한다. 로비 전용 그룹이 없어 배경·환경음과 같은 MainEvent에 두었다.
+
+| 자식 | 공용 목록 ID | 음원 | 동작 |
+| --- | --- | --- | --- |
+| DarkDrone | LobbyDrone | Lobby_DarkDrone.wav(23초 루프) | 로비가 열리면 3초에 걸쳐 커지며 계속 반복한다. Volume 0.5 |
+| MusicBox | LobbyMusicBox | Lobby_MusicBox.mp3(30초) | 로비가 열린 뒤 2초에 시작하고, 한 곡이 끝나면 8초 쉬었다가 다시 재생한다. Volume 0.35 |
+
+- 난이도를 확정해 시작 페이드(`TitleScreen`의 `fadeOverlay`)가 진행되면 화면이 덮이는 만큼 두 소리를 줄여, 검은 화면이 되면 무음이다. MainGame으로 넘어가면 Lobby 씬과 함께 사라진다. TitleScreen의 입력·클릭음·전환은 바꾸지 않는다.
+- 시간 값(페이드 인, 오르골 첫 지연·간격)은 `LobbyMusic` Inspector에서 조절한다.
+- 받은 드론 파일은 앞 1.5초가 페이드 인이고 끝이 갑자기 끊겨, 2초부터 23초를 쓰고 그 뒤 2초를 앞부분에 크로스페이드해 이음새 없는 루프로 만들었다. 오르골은 끝이 무음으로 끝나 그대로 쓴다.
+- 배치 도구는 `Tools > Art > Place Lobby Music`(`Assets/_Art/Editor/LobbyMusicBuilder.cs`)이다. `Build Title Screen (Lobby)`로 TitleCanvas를 다시 만들 때도 함께 배치된다.
+- PlayMode `LobbyClickAudioTests.LobbyMusic_…`이 그룹·반복 설정과 시작 페이드에 따른 무음, MainGame에 남지 않음을 검증한다. 실제 출력으로 클릭음을 재는 `UiMute_…` 테스트는 배경음을 끄고 잰다.
 
 ### 미니게임 BGM
 
@@ -378,6 +438,43 @@ Shift를 놓으면 화면이 돌아오고 기존 Tab 상태를 유지한다. 숨
 - 성공 대기 중 R로 다시 시작하거나 중복 결과로 화면을 건너뛰지 않는다. Shift 숨김과 엄마 이벤트·발각은 계속 동작한다. 엄마에게 발각되거나 개발자 도구로 게임을 교체하거나 씬을 닫으면 이전 성공음과 지연 전환을 함께 취소한다.
 - 음량 0도 결과 화면의 재생 시간은 유지한다. 음원·소스가 누락되면 경고 후 기존 2.4초 유지로 진행 정지를 피한다. `Tools → Audio → Configure MiniGame Clear Audio`로 전용 소스와 참조를 보충할 수 있다.
 - PlayMode `GameAudioIntegrationTests.ClearAudio_…`가 전체 18개 씬의 실제 출력과 PASS 유지, 마지막 성공, Pitch·무음·timeScale 0, 강제 교체와 게임오버 취소를 검증한다.
+
+### 미니게임 동작 효과음(8bit)
+
+먹기·점프·충돌 같은 게임 안 동작 소리는 파일 없이 `GE.MiniGames`의 `RetroSfx`(`Assets/Scripts/MiniGames/Common/RetroSfx.cs`)가 코드로 합성한다. 사각파·삼각파·잡음의 음높이 스윕·떨림과 짧은 음 나열만 쓰고 진폭을 16단계로 깎은 71종(`RetroSound`)이며, (소리, 반음) 조합마다 처음 요청할 때 한 번 만들어 캐시한다.
+
+- 재생: 각 게임 컨트롤러가 공통 `MiniGameController.PlaySfx(RetroSound, 음량 배율)`를 부른다. 모델에 이벤트가 없으므로 모델 호출 전후의 공개 값(점수·개수·위치·상태) 변화를 비교해 소리를 고른다. 미니게임 어셈블리는 `SoundManager`를 참조하지 않는다.
+- 소스: 각 MiniGame01~18 씬의 대표 컨트롤러 아래 `MiniGameSfx`(2D AudioSource, Volume 0.5, `SoundSource` MiniGame)를 컨트롤러의 `Sfx Source`에 연결했다. MiniGame 그룹이라 Tab 정지·그룹 음량을 그대로 따른다.
+- 소스가 없는 씬: `Sfx Source`가 비어 있고 `Auto Create Sfx Source`(기본 켬)이면 처음 소리를 낼 때 컨트롤러가 같은 설정의 자식 `MiniGameSfx`를 실행 중에 만든다. 미니게임 어셈블리는 메인 타입을 모르므로 `MiniGameController.SfxSourceCreated` 연결 지점으로 알리고, 메인 쪽 `Assets/Scripts/Audio/MiniGameSfxRouting.cs`가 `SoundSource`(MiniGame)를 붙인다. 편집 모드에서는 만들지 않는다. 단독 실행의 Tab 정지·재시작에서도 컨트롤러가 남은 효과음을 멈추거나 끊는다.
+- 게임별 연결이 없는 미니게임(새로 추가한 게임 등)은 공통 기본 소리를 낸다: 결과가 나지 않은 새 조작 입력(Tab 제외)에 짧은 삑(Blip), 진행도(`Progress`)가 오른 프레임에 득점음(Score), 실패 순간 오답음(Wrong). 게임별 소리를 붙이면 그 컨트롤러에서 `protected override bool UseDefaultSfx => false;`로 끈다(현재 18개 게임과 시작 안내 화면 MiniGame00은 끔).
+- 공통 시작·클리어·실패 알림음은 내지 않는다. 마지막 득점(성공)은 매니저의 `Clear_8bit`이 맡으므로 중간 득점에만 소리를 낸다. 실패는 충돌·오답 소리를 한 번 낸 뒤 기존 `Finish`를 호출한다.
+- 게임마다 소재·상황에 맞춘 **전용 소리**를 쓰고 다른 게임과 공유하지 않는다(`RetroSound`에 게임별로 묶여 있음, 공통 기본 소리 Blip·Score·Wrong 제외 68종). 일부는 `PlaySfx`의 반음 인자로 진행에 따라 음이 오른다.
+
+| 게임 | 상황 → 소리 |
+| --- | --- |
+| 01 스네이크 | 방향 전환 부드러운 틱 · 사과 아삭 두 번 깨물기(먹을수록 한 음씩 높게) · 벽 쿵 · 제 몸 물기 쉭 |
+| 02 물고기 | 헤엄 물방울 두 개 · 해초 통과 방울 터짐 · 부딪히면 물속 둔탁음 |
+| 03 분류 | 곰 인형 뿌웅 · 로봇 삐빅삐 · 새 짹짹 · 정답 딩 · 오답 부저 |
+| 04 공룡 | 점프 · 모래 착지 · 숙이기 스윽 · 충돌 |
+| 05 길 건너기 | 앞으로 뾰잉 · 옆·뒤 톡 · 달팽이에 철퍽 |
+| 06 우주 방어전 | 레이저 · 적 탄 · 외계인 터짐 · 피격 · 격추 폭발 · 방어선 경보 |
+| 07 폭탄 | 전선 딸깍 · 가위 싹둑 · 남은 3초 째깍(급할수록 높게) · 큰 폭발 |
+| 08 구애의 춤 | 방향별 음(A 도·S 미·W 솔·D 라) · 라운드 팡파르 · 틀리면 판 긁힘 |
+| 09 2048 | 밀기 · 합치기(큰 타일일수록 높게) · 막힘 · 패배 하강음 |
+| 10 중심잡기 | 떨어지는 휘파람 · 판 위 쿵 · 미끄러짐 긁힘 · 떨어져 부서짐 · 판 넘어감 |
+| 11 낚시 | 릴 딸깍 · 영역 진입 찰방 · 25%마다 상승음 · 시간 초과 줄 끊김 |
+| 12 안전지대 | 경고 삐삐 · 광선 지직 · 회피 안도음 · 감전 |
+| 13 야구 | 투구 휙 · 스윙 · 딱! · 실패 두 음 하강 |
+| 14 쌓기 | 블록 안착(높을수록 높게) · 빗나가면 떨어지는 휘파람 후 쿵 |
+| 15 토마토 | 바구니 퐁(받을수록 높게) · 돌 덜컹 · 놓친 토마토 철퍽 |
+| 16 돌풍 | 바람 예고 휘파람 · 역풍 쏴아 · 벽에 철썩 |
+| 17 파리 | 철썩 · 헛스윙 · 파리가 날아오를 때 윙 |
+| 18 불량 화소 | 커서 톡 · 찾음 반짝 · 남은 3초 째깍 · 오답 지직 |
+
+- 새 게임은 기존 게임의 소리를 빌려 쓰지 말고 `RetroSound` 끝에 전용 항목을 추가하고 `RetroSfx.Layers`에 음을 정의한다.
+- 음색 조절은 `RetroSfx.Layers`의 구간 값(주파수·길이·음량·듀티·떨림), 게임별 크기는 각 `PlaySfx`의 배율, 전체 크기는 `MiniGameSfx` AudioSource Volume 또는 MiniGame 그룹 음량에서 한다.
+- EditMode `MiniGameSfxTests`가 기본 소리 선택(삑·득점·실패, Tab 무음), 게임별 연결 게임의 기본 소리 미사용, 모든 소리의 합성·캐시·반음 변형을 검증한다. 테스트는 컨트롤러의 internal `LastSfx`(마지막 요청)만 읽는다.
+- 배치 도구 `Tools > Art > Place MiniGame Sfx Sources`(`Assets/_Art/Editor/MiniGameSfxBuilder.cs`)는 Build Settings의 MiniGame01~ 씬을 차례로 열어 소스를 만들거나 연결만 보충하고 저장한다(MiniGame00 제외). 새 미니게임 씬을 추가하면 다시 실행한다.
 
 ### 방문 열림·닫힘 효과음
 
@@ -424,23 +521,23 @@ Shift를 놓으면 화면이 돌아오고 기존 Tab 상태를 유지한다. 숨
 
 ## 목숨 소진 장면
 
-목숨을 모두 잃어 `TriggerGameOver(EGameOverReason.LivesDepleted)`가 호출되면 `MainGameEvents/LivesDepletedScene`(`MotherLivesDepletedScene`)이 약 5초짜리 장면을 재생한다. 화가 난 주인공이 게임기를 내리친 소리에 엄마가 깨어 오는 흐름이며, 엄마 발각 게임오버에는 재생하지 않는다(발각은 점프스케어).
+목숨을 모두 잃어 `TriggerGameOver(EGameOverReason.LivesDepleted)`가 호출되면 `MainGameEvents/LivesDepletedScene`(`MotherLivesDepletedScene`)이 약 7초짜리 장면을 재생하고 다음 일차로 넘어간다. 화가 난 주인공이 게임기를 내리친 소리에 엄마가 깨어 오는 흐름이며, 엄마 발각 게임오버에는 재생하지 않는다(발각은 점프스케어).
 
 1. **분노**(`Rage Seconds`, 0.75초): 게임기를 쥔 손이 점점 세게 떨린다(`Rage Shake Degrees`). 떨리는 동안 게임기 화면에는 실패한 미니게임이 그대로 보인다.
 2. **숨 고르기**(`Breath Seconds`, 0.14초) → **내리치기**(`Slam Seconds`, 0.09초): 게임기를 평소보다 빠르게 이불로 내리치고, 닿는 순간 쿵 소리·화면 튐(`Slam Jolt Degrees`)·충격 Volume이 들어간다.
-3. **정적**(`Silence Seconds`, 0.45초).
-4. **빠른 발소리**(`Footsteps Seconds`, 1초): 일반 방문의 `Step_Walk`를 `Footsteps Pitch`(1.6배)로 빠르게 재생하고 문틈 불빛이 켜진다. 고개를 문간의 엄마 눈높이(`Look Height`) 쪽으로 돌린다.
+3. **정적**(`Silence Seconds`, 0.6초).
+4. **다가오는 발소리**(`Footsteps Seconds`, 3초): 일반 방문의 `Step_Walk`를 `Footsteps Pitch`(1.4배)로 반복 재생하며 크기를 `Footsteps Start Volume`(0.12)에서 `Footsteps Volume`(1)까지 키운다. 다가오는 동안 문 쪽 불빛은 켜지 않으며, 고개는 발소리 초반(`Turn Portion` 0.35) 동안 문간의 엄마 눈높이(`Look Height`) 쪽으로 돌린다. 정적과 합쳐 내리친 뒤 엄마가 문을 열기까지 약 3.6초다.
 5. **문 벌컥**: 문을 한 번에 열고(쾅), 복도 배경판(`HallwayGlow`)과 문틈 불빛(`Hallway Backlight` 배)을 켜서 문간의 엄마를 역광 실루엣으로 보인다.
-6. **노려봄**(`Stare Seconds`, 1.8초): 문간의 역광 실루엣을 오래 보여 주며 화면각을 `Stare Zoom Degrees`(14도)만큼 서서히 좁힌다.
-7. **불 켜짐**(`Lights On Seconds`, 0.1초): 딸깍 소리와 함께 천장등 아래 `RoomLight`가 켜진 방을 잠깐 보여 준다.
-8. **흰 화면**(`Whiteout Seconds`, 0.55초): 하얗게 날아간 화면이 걷히며 `GAME OVER`·`사망 원인 · 목숨 소진` 화면이 드러난다.
+6. **줌인·이명**(`Stare Seconds`, 2.6초): 화면각을 `Stare Zoom Degrees`(24도)까지 처음엔 천천히, 갈수록 빠르게 좁힌다. 같은 곡선으로 이명(삐이잉)이 `Ringing Start Volume`(0.03)에서 `Ringing Volume`(0.85)까지 커진다.
+7. **다음 일차**: 이명이 가장 클 때 끊고 `MiniGameManager.RestartMainGame()`(Retry와 같은 경로)을 호출한다. 매니저가 일차를 올리고 검은 일차 화면을 먼저 덮은 뒤 MainGame을 다시 로드한다. `Advance To Next Day`를 끄면 예전처럼 GAME OVER 화면에서 멈춘다.
 
 - 게임오버 판정, `Time.timeScale = 0`, 오버레이 표시는 기존 매니저가 그대로 한다. 장면은 `GameOverOverlay/JumpscareView`만 덮으므로 R·`Retry?`로 건너뛸 수 있다. 진행은 실제 시간이며 프레임당 1/30초로 제한한다.
 - 화면·엄마 모델·충격 Volume은 점프스케어와 같은 `JumpscareCamera`·`JumpscareView`·`JumpscareMother`·`JumpscareImpactVolume`을 쓴다. 엄마 모델은 공통 어두운 외형 그대로 실루엣으로 쓰고 눈만 `Eye Brightness`(1.2배)로 밝힌다. 공용 배우는 건드리지 않는다.
 - 문은 `DoorController.SetOpenImmediate`로 열고 끝나거나 취소되면 닫는다. 문틈 불빛은 `HallwayDoorLight.SetOverrideLevel`/`ClearOverride`로 제어한다.
 - 게임기는 `HandheldConsoleView.SetExternalShake`(떨림)와 `ForceLowerOver`(빠른 내림)만 요청하며, 끝나면 `SetForceLowered(false, false)`로 해제한다. 숨김·발각 판정에는 영향이 없다.
-- 발소리 외의 쿵·쾅·딸깍은 `Slam Clip`·`Door Bang Clip`·`Switch Clip`을 비우면 코드로 합성한다.
-- 씬 배치는 `Tools > Art > Place Lives Depleted Scene`(`Assets/_Art/Editor/LivesDepletedSceneBuilder.cs`)이 만든다. 점프스케어·피드백 도구를 먼저 실행해야 한다. 엄마 자리(`DoorwaySpot`)는 일반 방문 경로의 `Doorway`→`OutsideDoor` 75% 지점을 문틀 가운데로 맞춘 곳이고, `HallwayGlow`는 그 0.35m 뒤(더 멀면 복도 벽에 가림), `RoomLight`는 `Map/Light_Ceiling*` 바로 아래다. 다시 실행하면 `LivesDepletedScene`만 새로 만들며 저장하지 않는다.
+- 발소리 외의 쿵·쾅·이명은 공용 목록(`LivesDepletedSlam`·`DoorBang`·`LivesDepletedRinging`)과 `Slam Clip`·`Door Bang Clip`·`Ringing Clip`이 비어 있으면 코드로 합성한다. 현재 쿵·쾅은 공용 목록의 받은 음원, 이명은 3.5kHz 사인파 합성이다.
+- 이 장면은 더 이상 GAME OVER·Retry 화면을 보여 주지 않으므로 게임오버 스팅어(`ScreenTransitionAudio`)도 내지 않는다. 연출 중 R·`Retry?`를 누르면 같은 다음 일차로 바로 넘어간다.
+- 씬 배치는 `Tools > Art > Place Lives Depleted Scene`(`Assets/_Art/Editor/LivesDepletedSceneBuilder.cs`)이 만든다. 점프스케어·피드백 도구를 먼저 실행해야 한다. 엄마 자리(`DoorwaySpot`)는 일반 방문 경로의 `Doorway`→`OutsideDoor` 75% 지점을 문틀 가운데로 맞춘 곳이고, `HallwayGlow`는 그 0.35m 뒤(더 멀면 복도 벽에 가림)다. 예전 마무리(천장 불·흰 화면)에 쓰던 `RoomLight`는 없앴다. 다시 실행하면 `LivesDepletedScene`만 새로 만들며 저장하지 않는다.
 
 ## 게임오버·경고 연출
 
@@ -450,7 +547,7 @@ Shift를 놓으면 화면이 돌아오고 기존 Tab 상태를 유지한다. 숨
 - **결과 요약**(`GameOverOverlay/Game over summary`, `GameOverSummary`): 사망 원인 아래 `N일차 · 클리어 n/18`을 흐리게 표시한다. `Format`으로 문구를 바꾼다. 목표 수는 `MiniGameManager.TotalMiniGamesToClear`를 읽는다. `JumpscareView`는 계속 오버레이의 마지막 자식이다.
 - **일차 시계**(`DayTransitionCanvas/ClockText`, `DayTransitionClock`): 일차 문구 아래에 `PM 11:41`처럼 표시하고 콜론이 깜빡이며, `Tick After Seconds`(0.8초) 뒤 1분이 넘어간다. 일차마다 `Minutes Per Day`(17분)씩 늦어진다. 같은 CanvasGroup 아래라 일차 문구와 함께 페이드된다.
 - **발각 경고 비네트**(`MainGameEvents/DetectionWarningVignette`): 게임기를 숨긴 동안 Director의 발각 구간이면 붉은 Vignette 전역 Volume(우선순위 40, 프로필 `Assets/_Art/Settings/DetectionWarningProfile.asset`)의 가중치를 `Minimum Pulse`~1 사이로 맥동시킨다. 게임기를 든 상태의 발각은 즉시 게임오버이므로 대상이 아니다. 게임오버·목표 달성 시 꺼진다.
-- **문틈 불빛**(`MainGameEvents/HallwayDoorLight`): 연결된 발소리 AudioSource(문 방문·돌진·발소리만·천장 등장의 `footstepsSource`, 같은 소스는 한 번만)가 재생 중이거나 방문이 닫혀 있지 않으면 문 아래 `DoorGapStrip`(Unlit 띠, 머티리얼 `M_DoorGapGlow`)과 `DoorSpillLight`(그림자 없는 Point Light)를 `Fade Seconds`에 걸쳐 켠다. 색은 PropertyBlock으로만 바꾼다. 문 위치를 옮기면 도구를 다시 실행한다.
+- **문틈 불빛**(`MainGameEvents/HallwayDoorLight`): 엄마가 올 때 자동으로 켜는 동작은 기본으로 꺼져 있다(`Glow On Approach` 끔). 현재는 목숨 소진 장면이 문을 연 뒤 역광으로만 켠다. `Glow On Approach`를 켜면 연결된 발소리 AudioSource(문 방문·돌진·발소리만·천장 등장의 `footstepsSource`, 같은 소스는 한 번만)가 재생 중이거나 방문이 닫혀 있지 않을 때 문 아래 `DoorGapStrip`(Unlit 띠, 머티리얼 `M_DoorGapGlow`)과 `DoorSpillLight`(그림자 없는 Point Light)를 `Fade Seconds`에 걸쳐 켠다. 색은 PropertyBlock으로만 바꾼다. 문 위치를 옮기면 도구를 다시 실행한다.
 
 ## 1인칭 게임기와 손
 

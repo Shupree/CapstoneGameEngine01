@@ -10,6 +10,8 @@ namespace GE.MiniGames.DeadPixel
         
         public DeadPixelModel Model { get; private set; }
         public override string GameId => "MiniGame18";
+        // 게임별 PlaySfx를 직접 연결했으므로 공통 기본 소리를 끕니다.
+        protected override bool UseDefaultSfx => false;
         public override int Progress => Model?.Score ?? 0;
         public override int Target => DeadPixelModel.Goal; // 모델의 목표를 공통 진행도 UI에 전달합니다.
         // 실제 모델의 조작·목표·실패 조건을 안내하며, 공통 시작 화면과 씬 전용 View가 이 문구를 사용합니다.
@@ -28,18 +30,28 @@ namespace GE.MiniGames.DeadPixel
             if (Model == null) return;
             
             // 새 눌림만 공격·선택으로 사용합니다. 방향 동시 입력은 기존 게임처럼 W→A→S→D 우선입니다.
-            if ((pressed & GameButtons.W) != 0) Model.Move(0, -1); else if ((pressed & GameButtons.A) != 0) Model.Move(-1, 0); else if ((pressed & GameButtons.S) != 0) Model.Move(0, 1); else if ((pressed & GameButtons.D) != 0) Model.Move(1, 0); if ((pressed & GameButtons.Space) != 0) Model.Select();
+            int x = Model.CursorX, y = Model.CursorY, score = Model.Score;
+            if ((pressed & GameButtons.W) != 0) Model.Move(0, -1); else if ((pressed & GameButtons.A) != 0) Model.Move(-1, 0); else if ((pressed & GameButtons.S) != 0) Model.Move(0, 1); else if ((pressed & GameButtons.D) != 0) Model.Move(1, 0);
+            if (Model.CursorX != x || Model.CursorY != y) PlaySfx(RetroSound.PixelMove, 0.5f);
+            if ((pressed & GameButtons.Space) != 0) Model.Select();
+            // 중간 정답은 정답음(마지막은 공통 클리어음), 오답·시간 초과는 CheckResult에서 냅니다.
+            if (Model.Score > score && Model.Result == DeadPixelStep.Running) PlaySfx(RetroSound.PixelFound, 0.7f);
             CheckResult();
         }
         // Playing에서만 호출되므로 정지 중에는 이동·시간·생성 간격 모두 멈춥니다.
         protected override void OnGameTick(float deltaTime)
         {
             if (Model == null) return;
+            double before = Model.TimeLeft;
             Model.Step(deltaTime);
+            // 남은 3초부터 1초마다 째깍 경고음을 냅니다.
+            if (Model.Result == DeadPixelStep.Running && Model.TimeLeft <= 3.0 && System.Math.Ceiling(Model.TimeLeft) < System.Math.Ceiling(before))
+                PlaySfx(RetroSound.PixelTick);
             CheckResult();
         }
         private void CheckResult()
         {
+            if ((Model.Result == DeadPixelStep.Wrong || Model.Result == DeadPixelStep.Timeout) && State == MiniGameState.Playing) PlaySfx(RetroSound.PixelWrong);
             if (Model.Result == DeadPixelStep.Success) Finish(MiniGameOutcome.Success, $"{Target}개 모두 찾았습니다!"); else if (Model.Result == DeadPixelStep.Wrong) Finish(MiniGameOutcome.Failure, "틀렸습니다!"); else if (Model.Result == DeadPixelStep.Timeout) Finish(MiniGameOutcome.Failure, "시간 초과!");
         }
         // 상태 전환 때 누른 이동 키는 해제 후 다시 눌러야 합니다. 새 눌림 차단은 공통 컨트롤러가 담당합니다.

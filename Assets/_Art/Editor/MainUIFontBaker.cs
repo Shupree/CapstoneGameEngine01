@@ -13,7 +13,9 @@ using UnityEngine.TextCore.LowLevel;
 namespace GE.Art.Editor
 {
     /// <summary>
-    /// 메인 UI 한글 폰트(SpoqaHanSansNeo-BoldBlack SDF)를 Static 아틀라스로 굽는 Editor 전용 도구.
+    /// 한글 UI 폰트를 Static 아틀라스로 굽는 Editor 전용 도구.
+    /// 게임 화면의 모든 텍스트가 쓰는 Galmuri11 SDF(`Bake Galmuri Font (Static)`)와
+    /// 예전 메인 UI 폰트 SpoqaHanSansNeo-BoldBlack SDF(`Bake Main UI Font (Static)`)를 같은 방식으로 굽는다.
     ///
     /// 왜 필요한가: 이 폰트가 Dynamic이면 화면에 새 글자가 나올 때마다 에셋에 글리프가 추가되고,
     /// 빌드·테스트 때는 Clear Dynamic Data on Build로 다시 지워져 커밋마다 의미 없는 변경이 생겼다.
@@ -28,19 +30,37 @@ namespace GE.Art.Editor
     /// </summary>
     public static class MainUIFontBaker
     {
-        private const string FontAssetPath = "Assets/TextMesh Pro/Resources/SpoqaHanSansNeo-BoldBlack SDF.asset";
         private const string CharsetPath = "Assets/_Art/Editor/MainUIFontCharset.txt";
 
-        // 아틀라스 크기와 패딩. 패딩은 기존 머티리얼의 Gradient Scale(9 = 패딩 8 + 1)과 맞춘다.
-        // 포인트 크기는 MaxPointSize부터 낮춰 가며 모든 글자가 아틀라스 한 장에 들어가는 가장 큰 값을 고른다.
-        private const int AtlasWidth = 4096;
-        private const int AtlasHeight = 2048;
-        private const int Padding = 8;
-        private const int MaxPointSize = 64;
-        private const int MinPointSize = 30;
+        /// <summary>굽기 대상 폰트별 설정. 패딩은 해당 머티리얼의 Gradient Scale(패딩 + 1)과 맞춘다.</summary>
+        private sealed class Profile
+        {
+            public string FontAssetPath;
+            public int AtlasWidth, AtlasHeight, Padding;
+            // 포인트 크기는 MaxPointSize부터 낮춰 가며 모든 글자가 아틀라스 한 장에 들어가는 가장 큰 값을 고른다.
+            public int MaxPointSize, MinPointSize;
+            // 미니게임 스크립트의 문자열까지 글자 목록에 넣을지(갈무리는 미니게임 화면에서도 쓰므로 포함).
+            public bool IncludeMiniGameScripts;
+        }
+
+        // 기존 메인 UI 폰트. 현재 게임 화면 텍스트는 갈무리를 쓰며, 이 폰트는 남은 예전 프리팹용으로만 유지한다.
+        private static readonly Profile MainUI = new Profile
+        {
+            FontAssetPath = "Assets/TextMesh Pro/Resources/SpoqaHanSansNeo-BoldBlack SDF.asset",
+            AtlasWidth = 4096, AtlasHeight = 2048, Padding = 8, MaxPointSize = 64, MinPointSize = 30,
+        };
+
+        // 게임 화면 공통 글꼴 Galmuri11. 기존 머티리얼의 Gradient Scale 6(패딩 5 + 1)을 유지한다.
+        private static readonly Profile Galmuri = new Profile
+        {
+            FontAssetPath = "Assets/MiniGames/Fonts/Galmuri/Galmuri11 SDF.asset",
+            AtlasWidth = 4096, AtlasHeight = 2048, Padding = 5, MaxPointSize = 48, MinPointSize = 24,
+            IncludeMiniGameScripts = true,
+        };
+
         private const int PointSizeStep = 2;
 
-        // 메인 UI 문구가 있는 곳. 미니게임은 각자 전용 Static 폰트를 쓰므로 스크립트는 MiniGames를 제외한다.
+        // 화면 문구가 있는 곳(씬·프리팹)과 문자열 리터럴을 읽을 스크립트 위치.
         private static readonly string[] TextAssetRoots = { "Assets/Scenes", "Assets/Resources" };
         private static readonly string[] ScriptRoots = { "Assets/Scripts" };
 
@@ -49,6 +69,15 @@ namespace GE.Art.Editor
         {
             Debug.Log(Bake());
         }
+
+        [MenuItem("Tools/Art/Bake Galmuri Font (Static)")]
+        public static void BakeGalmuriFromMenu()
+        {
+            Debug.Log(BakeGalmuri());
+        }
+
+        /// <summary>갈무리 폰트를 Static으로 굽는다. 실행 중 글리프가 추가되어 에셋이 바뀌는 문제를 막는다.</summary>
+        public static string BakeGalmuri() => Bake(Galmuri);
 
         /// <summary>batch 모드 진입점: Unity.exe -batchmode -executeMethod GE.Art.Editor.MainUIFontBaker.BakeFromCommandLine</summary>
         public static void BakeFromCommandLine()
@@ -65,13 +94,18 @@ namespace GE.Art.Editor
             }
         }
 
-        public static string Bake()
+        public static string Bake() => Bake(MainUI);
+
+        private static string Bake(Profile profile)
         {
+            string FontAssetPath = profile.FontAssetPath;
+            int AtlasWidth = profile.AtlasWidth, AtlasHeight = profile.AtlasHeight, Padding = profile.Padding;
+            int MaxPointSize = profile.MaxPointSize, MinPointSize = profile.MinPointSize;
             var font = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(FontAssetPath);
             if (font == null) throw new FileNotFoundException($"폰트 에셋이 없습니다: {FontAssetPath}");
             Font source = LoadSourceFont(font);
 
-            List<char> wanted = CollectCharacters(out int scannedCount);
+            List<char> wanted = CollectCharacters(profile.IncludeMiniGameScripts, out int scannedCount);
             if (FontEngine.LoadFontFace(source, MaxPointSize) != FontEngineError.Success)
             {
                 throw new InvalidOperationException($"원본 폰트를 읽을 수 없습니다: {AssetDatabase.GetAssetPath(source)}");
@@ -89,9 +123,9 @@ namespace GE.Art.Editor
 
             for (int pointSize = MaxPointSize; pointSize >= MinPointSize; pointSize -= PointSizeStep)
             {
-                if (!TryBakeAt(font, source, pointSize, characters)) continue;
+                if (!TryBakeAt(font, source, profile, pointSize, characters)) continue;
 
-                FinishAsStatic(font, pointSize, characters);
+                FinishAsStatic(font, profile, pointSize, characters);
                 string warning = notInFont.Length > 0 ? $"\n원본 폰트에 없어 제외한 글자: {notInFont}" : string.Empty;
                 return $"[MainUIFontBaker] {FontAssetPath} Static 굽기 완료: 글자 {font.characterTable.Count}개 " +
                        $"(목록 {wanted.Count}개, 프로젝트 문자열에서 추가 {scannedCount}개), 포인트 크기 {pointSize}, " +
@@ -118,8 +152,9 @@ namespace GE.Art.Editor
         /// 지정한 포인트 크기로 아틀라스를 비우고 다시 채운다. 모든 글자가 한 장에 들어가면 true.
         /// 글리프 추가 API(TryAddCharacters)가 Dynamic에서만 동작하므로 굽는 동안만 Dynamic으로 둔다.
         /// </summary>
-        private static bool TryBakeAt(TMP_FontAsset font, Font source, int pointSize, string characters)
+        private static bool TryBakeAt(TMP_FontAsset font, Font source, Profile profile, int pointSize, string characters)
         {
+            int AtlasWidth = profile.AtlasWidth, AtlasHeight = profile.AtlasHeight, Padding = profile.Padding;
             // 빈 영역(free rect)을 새 아틀라스 크기로 잡도록 Clear 전에 크기와 패딩을 먼저 바꾼다.
             var serialized = new SerializedObject(font);
             serialized.FindProperty("m_AtlasWidth").intValue = AtlasWidth;
@@ -141,8 +176,9 @@ namespace GE.Art.Editor
         }
 
         /// <summary>Static으로 고정하고 머티리얼·생성 설정을 새 아틀라스에 맞춘 뒤 저장한다.</summary>
-        private static void FinishAsStatic(TMP_FontAsset font, int pointSize, string characters)
+        private static void FinishAsStatic(TMP_FontAsset font, Profile profile, int pointSize, string characters)
         {
+            int AtlasWidth = profile.AtlasWidth, AtlasHeight = profile.AtlasHeight, Padding = profile.Padding;
             font.atlasPopulationMode = AtlasPopulationMode.Static;
 
             Material material = font.material;
@@ -176,7 +212,7 @@ namespace GE.Art.Editor
         }
 
         /// <summary>기본 목록 파일과 프로젝트 문자열의 글자를 합친다. scannedCount는 기본 목록에 없던 추가 글자 수.</summary>
-        private static List<char> CollectCharacters(out int scannedCount)
+        private static List<char> CollectCharacters(bool includeMiniGameScripts, out int scannedCount)
         {
             if (!File.Exists(CharsetPath)) throw new FileNotFoundException($"글자 목록 파일이 없습니다: {CharsetPath}");
             var set = new SortedSet<char>();
@@ -204,7 +240,7 @@ namespace GE.Art.Editor
             foreach (string root in ScriptRoots.Where(Directory.Exists))
             {
                 foreach (string path in Directory.EnumerateFiles(root, "*.cs", SearchOption.AllDirectories)
-                             .Where(p => !p.Replace('\\', '/').Contains("/MiniGames/")))
+                             .Where(p => includeMiniGameScripts || !p.Replace('\\', '/').Contains("/MiniGames/")))
                 {
                     foreach (Match match in literal.Matches(File.ReadAllText(path, Encoding.UTF8)))
                     {

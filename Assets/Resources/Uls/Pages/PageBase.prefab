@@ -67,8 +67,8 @@ MonoBehaviour:
       m_Calls: []
   m_text: 'Scene : SceneName'
   m_isRightToLeft: 0
-  m_fontAsset: {fileID: 11400000, guid: f7653783e127b5340b3c9ee8acc25cf1, type: 2}
-  m_sharedMaterial: {fileID: 8739157121600586877, guid: f7653783e127b5340b3c9ee8acc25cf1, type: 2}
+  m_fontAsset: {fileID: 11400000, guid: f8782cba8b704ed49bf435c8253a11cb, type: 2}
+  m_sharedMaterial: {fileID: -2973578631793493199, guid: f8782cba8b704ed49bf435c8253a11cb, type: 2}
   m_fontSharedMaterials: []
   m_fontMaterial: {fileID: 0}
   m_fontMaterials: []
@@ -280,8 +280,8 @@ MonoBehaviour:
       m_Calls: []
   m_text: Touch to Button
   m_isRightToLeft: 0
-  m_fontAsset: {fileID: 11400000, guid: f7653783e127b5340b3c9ee8acc25cf1, type: 2}
-  m_sharedMaterial: {fileID: 8739157121600586877, guid: f7653783e127b5340b3c9ee8acc25cf1, type: 2}
+  m_fontAsset: {fileID: 11400000, guid: f8782cba8b704ed49bf435c8253a11cb, type: 2}
+  m_sharedMaterial: {fileID: -2973578631793493199, guid: f8782cba8b704ed49bf435c8253a11cb, type: 2}
   m_fontSharedMaterials: []
   m_fontMaterial: {fileID: 0}
   m_fontMaterials: []
@@ -553,17 +553,9 @@ PrefabInstance:
       value: 16
       objectReference: {fileID: 0}
     - target: {fileID: 1812786477222341030, guid: dabd753311e9dfd49abc399f8e2ac226, type: 3}
-      propertyPath: m_fontAsset
-      value: 
-      objectReference: {fileID: 11400000, guid: 94517a67b60ec8c4db7ef2e8c8eb8905, type: 2}
-    - target: {fileID: 1812786477222341030, guid: dabd753311e9dfd49abc399f8e2ac226, type: 3}
       propertyPath: m_fontSizeBase
       value: 16
       objectReference: {fileID: 0}
-    - target: {fileID: 1812786477222341030, guid: dabd753311e9dfd49abc399f8e2ac226, type: 3}
-      propertyPath: m_sharedMaterial
-      value: 
-      objectReference: {fileID: 8739157121600586877, guid: 94517a67b60ec8c4db7ef2e8c8eb8905, type: 2}
     - target: {fileID: 1812786477222341030, guid: dabd753311e9dfd49abc399f8e2ac226, type: 3}
       propertyPath: m_hasFontAssetChanged
       value: 0

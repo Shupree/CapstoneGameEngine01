@@ -11,6 +11,8 @@ namespace GE.MiniGames.Invaders
         private GameButtons held, blocked;
         public InvadersModel Model { get; private set; }
         public override string GameId => "MiniGame06";
+        // 게임별 PlaySfx를 직접 연결했으므로 공통 기본 소리를 끕니다.
+        protected override bool UseDefaultSfx => false;
         public override int Progress => Model?.Kills ?? 0;
         public override int Target => InvadersRules.Goal;
         // 실제 모델의 조작·목표·실패 조건을 안내하며, 공통 시작 화면과 씬 전용 View가 이 문구를 사용합니다.
@@ -36,10 +38,16 @@ namespace GE.MiniGames.Invaders
         {
             if (Model == null) return;
             int horizontal = ((held & GameButtons.D) != 0 ? 1 : 0) - ((held & GameButtons.A) != 0 ? 1 : 0);
+            // 모델에는 이벤트가 없으므로 공개 계수의 증감으로 이번 틱에 일어난 일을 알아내 효과음을 냅니다.
+            int shots = Model.PlayerShots, enemyShots = Model.EnemyShots, kills = Model.Kills, lives = Model.Lives;
             var result = Model.Step(deltaTime, horizontal, (held & GameButtons.Space) != 0);
+            if (Model.PlayerShots > shots) PlaySfx(RetroSound.InvLaser, 0.5f);
+            if (Model.EnemyShots > enemyShots) PlaySfx(RetroSound.InvEnemyLaser, 0.5f);
+            if (Model.Kills > kills && result != InvadersStep.Success) PlaySfx(RetroSound.InvAlienPop, 0.6f);
+            if (Model.Lives < lives && result == InvadersStep.Running) PlaySfx(RetroSound.InvShipHit);
             if (result == InvadersStep.Success) Finish(MiniGameOutcome.Success, "적 18기를 모두 처치했습니다!");
-            else if (result == InvadersStep.DefenseBreached) Finish(MiniGameOutcome.Failure, "방어선 돌파");
-            else if (result == InvadersStep.ShotDown) Finish(MiniGameOutcome.Failure, "기체 격추");
+            else if (result == InvadersStep.DefenseBreached) { PlaySfx(RetroSound.InvAlarm); Finish(MiniGameOutcome.Failure, "방어선 돌파"); }
+            else if (result == InvadersStep.ShotDown) { PlaySfx(RetroSound.InvShipExplode); Finish(MiniGameOutcome.Failure, "기체 격추"); }
         }
 
         // 시작·정지·재개 시 누른 키를 해제할 때까지 차단합니다. 공통 Start/Tab/결과 입력과 중복되지 않게 합니다.
