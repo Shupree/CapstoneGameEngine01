@@ -589,4 +589,17 @@ Inspector에서 다음 항목을 조절한다.
 
 PlayMode `MainGameCameraLookTests`는 방향키와 중앙 고정 마우스의 방향·회전 한계, Inspector 감도·데드존의 즉시 반영, 커서 수명, 수평 회전과 FOV, Tab 정지와 메인 시간, 미니게임 교체 및 전체 재시작을 검증한다. `MainGameDeveloperToolsTests`는 패널을 펼쳤을 때 커서가 풀리고 마우스 입력이 UI에 전달되는지도 검증한다.
 
-PlayMode의 `MainGameEventIntegration` 카테고리는 28:7:10:10:10:10:8:7:5:5 가중치 경계(엄마 등장 75%, 안전 연출 25%), 문 방문과 돌진, 창문 개폐, 옷장·컴퓨터·천장 등장과 방문 퇴장, 안전한 빈 옷장·빈 창문·의자 연출, 발각과 취소, 공통 외형, 개발자 버튼을 검증한다. `MainGameCeilingVisitEventTests`는 실제 스킨 메시의 천장 통과 여부와 기는 관절 동작, 보통·어려움 전체 흐름, 성장 시작 발각과 중간 취소 복원을 검사한다. `MiniGamePauseIntegrationTests`는 입력·숨김 조합을 검증한다. 목표 18회 달성 시 이벤트는 중단되지만 엔딩 화면은 별도 구현 영역이다.
+PlayMode의 `MainGameEventIntegration` 카테고리는 28:7:10:10:10:10:8:7:5:5 가중치 경계(엄마 등장 75%, 안전 연출 25%), 문 방문과 돌진, 창문 개폐, 옷장·컴퓨터·천장 등장과 방문 퇴장, 안전한 빈 옷장·빈 창문·의자 연출, 발각과 취소, 공통 외형, 개발자 버튼을 검증한다. `MainGameCeilingVisitEventTests`는 실제 스킨 메시의 천장 통과 여부와 기는 관절 동작, 보통·어려움 전체 흐름, 성장 시작 발각과 중간 취소 복원을 검사한다. `MiniGamePauseIntegrationTests`는 입력·숨김 조합을 검증한다. 목표 18회 달성 시 이벤트는 중단되고 `MainGameAllClear`가 아래 올 클리어 연출을 진행한다.
+
+## 올 클리어 연출과 홈 복귀
+
+`AllClearCanvas → Main Game All Clear`가 `MiniGameManager.GameFinished`를 구독한다. 마지막 미니게임의 기존 PASS·클리어음 대기를 끝낸 뒤, 게임기의 `LoweredAmount`가 1에 도달할 때까지 기다린다. 완전히 내린 뒤 기본 1초 대기하고, 기본 1초 동안 검은 페이드로 게임 화면을 덮은 후 축하 화면을 공개한다. 공개 후 기본 1초 뒤 흰색 Galmuri의 `홈으로` 버튼을 켠다. 세 시간은 해당 컴포넌트의 `After Lowered Seconds`, `Darken Seconds`, `Home Delay Seconds`에서 조절한다.
+
+- 원본 그림: `Assets/_Art/Sprites/clear`의 배경과 A·L·C·E·R PNG. Point 필터·무압축·밉맵 없음으로 100×75 구성과 4:3 비율을 유지한다.
+- `AllClearCanvas/Celebration/PixelArtwork`: 원본 좌표의 글자 8개, 색종이·폭죽용 `AllClearCelebrationGraphic`, `HomeButton`. 모든 UI는 하이어라키에 미리 저장하며 실행 중 Image 오브젝트를 만들지 않는다.
+- 글자 등장·물결, 초기 양쪽 색종이, 반복 폭죽은 참고 HTML의 수식을 사용한다. 연출용 난수는 별도 `System.Random`으로 게임 추첨을 소비하지 않는다.
+- `AllClearCanvas/EndingAudio → Audio Source → Volume`: 엔딩 전체 음량. UI 믹서 그룹으로 재생하며 `GameAudio`의 `AllClearCelebration`과 `AllClearFirework`를 사용한다. 축하음은 참고 HTML의 523·659·784·1047Hz 사각파, 두 번의 폭죽과 지수 감쇠를 PCM으로 옮긴 것이다. 반복 폭죽만의 배율은 `Firework Volume`이다.
+- `홈으로`는 `MenuManager.ReturnToLobby()`를 호출한다. `MiniGameManager.PrepareToLeaveMainGame()`가 이전 싱글턴을 MainGame에 돌려놓아 함께 정리하고, Lobby는 Single 모드로 로드한다. 이후 새 게임은 기존 `NextScene()` 경로에서 1일차·목숨 3개·클리어 0회로 시작한다.
+- 평소에는 Canvas와 GraphicRaycaster를 모두 꺼 투명한 엔딩 배경이 클릭을 가로채지 않게 한다. 엔딩 중 게임·엄마 이벤트를 다시 시작하지 않는다.
+
+배치 도구는 `Tools → Art → Configure All Clear Ending`이다. 기존 오브젝트를 재사용하며 등록된 공용 음원 교체는 보존한다. PlayMode의 `AllClear_LowersConsole_DelaysHome_AndStartsFreshSessionAfterLobby`는 18번째 실제 성공부터 내림·대기·홈 클릭·Lobby 복귀·새 세션까지 검증한다.

@@ -35,5 +35,7 @@ public enum SoundId
     // 목숨 소진 장면에서 문이 열린 뒤 커지는 이명입니다. 비어 있으면 MotherLivesDepletedScene의 합성을 사용합니다.
     LivesDepletedRinging,
     // 다른 팀원이 추가한 환경음·동작음·전환음 번호도 유지하면서 승인된 BGM을 뒤에 추가합니다.
-    MiniGameBgmDanceDrive, MiniGameBgmBubbleCircuit, MiniGameBgmNeonSwitch
+    MiniGameBgmDanceDrive, MiniGameBgmBubbleCircuit, MiniGameBgmNeonSwitch,
+    // HTML의 사각파 축하음과 반복 폭죽입니다. 엔딩 UI가 UI 그룹의 전용 소스로 재생합니다.
+    AllClearCelebration, AllClearFirework
 }

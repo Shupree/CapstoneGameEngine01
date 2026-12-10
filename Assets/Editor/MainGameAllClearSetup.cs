@@ -1,0 +1,115 @@
+using System;
+using TMPro;
+using UnityEditor;
+using UnityEditor.Events;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+
+// 연출용 UI는 편집 모드에서 미리 배치합니다. 플레이 중에는 오브젝트를 만들지 않습니다.
+public static class MainGameAllClearSetup
+{
+    [MenuItem("Tools/Art/Configure All Clear Ending")]
+    public static void Install()
+    {
+        if (Application.isPlaying) throw new InvalidOperationException("편집 모드에서만 엔딩을 배치합니다.");
+        var manager = UnityEngine.Object.FindFirstObjectByType<MiniGameManager>();
+        var scene = UnityEngine.SceneManagement.SceneManager.GetSceneByName("MainGame");
+        if (manager == null || !scene.IsValid()) throw new InvalidOperationException("MainGame을 먼저 열어 주세요.");
+        var existing = GameObject.Find("AllClearCanvas");
+        var root = existing != null ? existing : new GameObject("AllClearCanvas", typeof(RectTransform));
+        UnityEngine.SceneManagement.SceneManager.MoveGameObjectToScene(root, scene);
+        var canvas = Component<Canvas>(root); canvas.renderMode = RenderMode.ScreenSpaceOverlay; canvas.sortingOrder = 30000;
+        var scaler = Component<UnityEngine.UI.CanvasScaler>(root); scaler.uiScaleMode = UnityEngine.UI.CanvasScaler.ScaleMode.ScaleWithScreenSize;
+        scaler.referenceResolution = new Vector2(1000,750); scaler.screenMatchMode = UnityEngine.UI.CanvasScaler.ScreenMatchMode.MatchWidthOrHeight; scaler.matchWidthOrHeight = 1;
+        Component<UnityEngine.UI.GraphicRaycaster>(root);
+        var controller = Component<MainGameAllClear>(root);
+        var fadeRect = Rect(root.transform,"BlackFade"); Stretch(fadeRect);
+        var fade = Component<UnityEngine.UI.Image>(fadeRect.gameObject); fade.color = new Color(0,0,0,0); fade.raycastTarget = true;
+        var celebration = Rect(root.transform,"Celebration"); Stretch(celebration);
+        var surround = Component<UnityEngine.UI.Image>(celebration.gameObject); surround.color = new Color32(38,61,101,255); surround.raycastTarget = false;
+        var pixels = Rect(celebration,"PixelArtwork"); pixels.anchorMin=pixels.anchorMax=pixels.pivot=new Vector2(0.5f,0.5f);
+        pixels.sizeDelta = new Vector2(100,75); pixels.anchoredPosition=Vector2.zero; pixels.localScale=Vector3.one*10;
+        Component<UnityEngine.UI.RectMask2D>(pixels.gameObject);
+        var background = Rect(pixels,"Background"); Stretch(background);
+        var backgroundImage = Component<UnityEngine.UI.RawImage>(background.gameObject); backgroundImage.texture=Texture("clear_background"); backgroundImage.raycastTarget=false;
+        var effects = Rect(pixels,"ConfettiAndFireworks"); Stretch(effects);
+        // 기존 배치에도 필수 렌더러를 보충합니다. 커스텀 Graphic의 메시가 이 컴포넌트로 출력됩니다.
+        Component<CanvasRenderer>(effects.gameObject);
+        var particles = Component<AllClearCelebrationGraphic>(effects.gameObject); particles.raycastTarget=false;
+        string[] glyphs = { "A","L","L","C","L","E","A","R" };
+        int[] xs = { 8,28,48,1,21,41,61,81 };
+        var letters = new RectTransform[8];
+        for (int i=0;i<8;i++)
+        {
+            var rect=Rect(pixels,$"Letter{i+1}_{glyphs[i]}"); rect.anchorMin=rect.anchorMax=new Vector2(0,1); rect.pivot=new Vector2(0,1);
+            rect.sizeDelta=new Vector2(17,20); rect.anchoredPosition=new Vector2(xs[i],i<3?-13:-37);
+            var image=Component<UnityEngine.UI.RawImage>(rect.gameObject); image.texture=Texture("clear_"+glyphs[i]); image.raycastTarget=false;
+            letters[i]=rect;
+        }
+        var home=Rect(pixels,"HomeButton"); home.anchorMin=home.anchorMax=new Vector2(0,1); home.pivot=new Vector2(0.5f,0.5f);
+        home.sizeDelta=new Vector2(70,10); home.anchoredPosition=new Vector2(50,-66);
+        var text=Component<TextMeshProUGUI>(home.gameObject); text.text="홈으로"; text.font=AssetDatabase.LoadAssetAtPath<TMP_FontAsset>("Assets/MiniGames/Fonts/Galmuri/Galmuri11 SDF.asset");
+        text.fontSize=7; text.color=Color.white; text.alignment=TextAlignmentOptions.Center; text.raycastTarget=true;
+        var button=Component<UnityEngine.UI.Button>(home.gameObject); button.targetGraphic=text;
+        var navigation=button.navigation; navigation.mode=UnityEngine.UI.Navigation.Mode.None; button.navigation=navigation;
+        while(button.onClick.GetPersistentEventCount()>0) UnityEventTools.RemovePersistentListener(button.onClick,0);
+        UnityEventTools.AddPersistentListener(button.onClick,controller.ReturnHome);
+        var audioRect=Rect(root.transform,"EndingAudio"); var audio=Component<AudioSource>(audioRect.gameObject);
+        audio.playOnAwake=false; audio.loop=false; audio.spatialBlend=0; audio.volume=1;
+        GameAudioSetup.ConfigureSource(audio,SoundBus.UI);
+        var so=new SerializedObject(controller);
+        Set(so,"miniGameManager",manager); Set(so,"handheld",UnityEngine.Object.FindFirstObjectByType<HandheldConsoleView>());
+        Set(so,"overlayCanvas",canvas); Set(so,"blackFade",fade); Set(so,"celebrationRoot",celebration.gameObject); Set(so,"pixelRoot",pixels);
+        Set(so,"particles",particles); Set(so,"homeButton",button); Set(so,"celebrationAudio",audio);
+        var list=so.FindProperty("letters"); list.arraySize=letters.Length;
+        for(int i=0;i<letters.Length;i++) list.GetArrayElementAtIndex(i).objectReferenceValue=letters[i];
+        so.ApplyModifiedPropertiesWithoutUndo();
+        RegisterAudio(SoundId.AllClearCelebration,"ALL CLEAR 축하음","AllClear_Celebration.wav");
+        RegisterAudio(SoundId.AllClearFirework,"ALL CLEAR 폭죽","AllClear_Firework.wav");
+        canvas.enabled=false; root.GetComponent<UnityEngine.UI.GraphicRaycaster>().enabled=false;
+        celebration.gameObject.SetActive(false); home.gameObject.SetActive(false); button.interactable=false;
+        EditorSceneManager.MarkSceneDirty(scene); EditorSceneManager.SaveScene(scene);
+        Debug.Log("ALL CLEAR 연출·HTML 효과음·Galmuri 홈 버튼 배치 완료");
+    }
+
+    // 기본 텍스처를 픽셀 그대로 사용합니다. 소스 PNG의 픽셀이나 기존 GUID는 바꾸지 않습니다.
+    private static Texture2D Texture(string name)
+    {
+        string path="Assets/_Art/Sprites/Clear/"+name+".png";
+        var importer=(TextureImporter)AssetImporter.GetAtPath(path);
+        importer.filterMode=FilterMode.Point; importer.mipmapEnabled=false; importer.wrapMode=TextureWrapMode.Clamp;
+        importer.textureCompression=TextureImporterCompression.Uncompressed; importer.npotScale=TextureImporterNPOTScale.None;
+        importer.alphaIsTransparency=true; importer.SaveAndReimport();
+        return AssetDatabase.LoadAssetAtPath<Texture2D>(path);
+    }
+
+    private static void RegisterAudio(SoundId id,string name,string file)
+    {
+        var library=AssetDatabase.LoadAssetAtPath<SoundLibrary>("Assets/Resources/Audio/GameAudio.asset");
+        if(library.sounds.Exists(item=>item!=null && item.id==id)) return;
+        string path="Assets/Audio/SoundEffect/"+file;
+        var importer=(AudioImporter)AssetImporter.GetAtPath(path);
+        var settings=importer.defaultSampleSettings; settings.compressionFormat=AudioCompressionFormat.PCM;
+        settings.loadType=AudioClipLoadType.DecompressOnLoad; importer.defaultSampleSettings=settings; importer.SaveAndReimport();
+        var clip=AssetDatabase.LoadAssetAtPath<AudioClip>(path);
+        library.sounds.Add(new SoundLibrary.SoundEntry { id=id,name=name,clip=clip,legacyDefaultClip=clip,defaultCategory=SoundBus.UI,usage="preview.html의 축하 연출. AllClearCanvas/EndingAudio에서 재생합니다." });
+        EditorUtility.SetDirty(library);
+        AssetDatabase.SaveAssetIfDirty(library);
+    }
+
+    // Unity의 누락 컴포넌트는 관리 참조가 남을 수 있으므로 ?? 대신 Unity null 비교로 생성 여부를 결정합니다.
+    private static T Component<T>(GameObject go) where T:UnityEngine.Component
+    {
+        var component=go.GetComponent<T>();
+        if(component==null) component=go.AddComponent<T>();
+        return component;
+    }
+    private static RectTransform Rect(Transform parent,string name)
+    {
+        var child=parent.Find(name) as RectTransform;
+        if(child==null) { child=new GameObject(name,typeof(RectTransform)).GetComponent<RectTransform>(); child.SetParent(parent,false); }
+        return child;
+    }
+    private static void Stretch(RectTransform rect) { rect.anchorMin=Vector2.zero; rect.anchorMax=Vector2.one; rect.offsetMin=rect.offsetMax=Vector2.zero; }
+    private static void Set(SerializedObject obj,string name,UnityEngine.Object value) => obj.FindProperty(name).objectReferenceValue=value;
+}

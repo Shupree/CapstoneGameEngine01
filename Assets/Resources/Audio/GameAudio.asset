@@ -286,3 +286,17 @@ MonoBehaviour:
       \uBC18\uBCF5\uD569\uB2C8\uB2E4. \uACE1 \uBC30\uC815\uACFC \uC74C\uB7C9\uC740
       MiniGameBgmController\uC5D0\uC11C \uC870\uC808\uD569\uB2C8\uB2E4."
     legacyDefaultClip: {fileID: 8300000, guid: 25e2c8c79139f2d4ea7e96d39c5132ae, type: 3}
+  - name: "ALL CLEAR \uCD95\uD558\uC74C"
+    id: 34
+    defaultCategory: 3
+    clip: {fileID: 8300000, guid: 0145b243216281044bfbe4612cf35d62, type: 3}
+    usage: "preview.html\uC758 \uCD95\uD558 \uC5F0\uCD9C. AllClearCanvas/EndingAudio\uC5D0\uC11C
+      \uC7AC\uC0DD\uD569\uB2C8\uB2E4."
+    legacyDefaultClip: {fileID: 8300000, guid: 0145b243216281044bfbe4612cf35d62, type: 3}
+  - name: "ALL CLEAR \uD3ED\uC8FD"
+    id: 35
+    defaultCategory: 3
+    clip: {fileID: 8300000, guid: 5e51799e74ea04d4a88f53d5cebf3fc3, type: 3}
+    usage: "preview.html\uC758 \uCD95\uD558 \uC5F0\uCD9C. AllClearCanvas/EndingAudio\uC5D0\uC11C
+      \uC7AC\uC0DD\uD569\uB2C8\uB2E4."
+    legacyDefaultClip: {fileID: 8300000, guid: 5e51799e74ea04d4a88f53d5cebf3fc3, type: 3}

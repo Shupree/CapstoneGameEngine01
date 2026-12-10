@@ -634,6 +634,67 @@ namespace GE.MiniGames.PlayModeTests
         }
 
         // 실제 입력 액션 → InputSystemUIInputModule → EventSystem → Button 경로를 밟습니다. onClick/ExecuteEvents를 직접 호출하지 않습니다.
+        [UnityTest]
+        public IEnumerator AllClear_LowersConsole_DelaysHome_AndStartsFreshSessionAfterLobby()
+        {
+            // 18번째 실제 성공 콜백부터 검증합니다. 마지막 미니게임의 PASS·클리어음 대기도 생략하지 않습니다.
+            Call(director, "StopEvents");
+            Assert.That((bool)Call(manager, "TryLoadMiniGameForDevelopment", "MiniGame01"), Is.True);
+            yield return WaitFor(() => !Property<bool>(manager, "IsTransitioning"));
+            Set(manager, "currentClearedCount", 17);
+            var ending = Find("MainGameAllClear");
+            Assert.That(ending, Is.Not.Null);
+            var endingCanvas = ending.GetComponent<Canvas>();
+            Assert.That(endingCanvas.enabled, Is.False);
+            Assert.That(ending.GetComponent<UnityEngine.UI.GraphicRaycaster>().enabled, Is.False);
+            var game = Field<MiniGameController>(manager, "currentMiniGameController");
+            game.StartGame();
+            typeof(MiniGameController).GetMethod("Finish", BindingFlags.NonPublic | BindingFlags.Instance)
+                .Invoke(game, new object[] { MiniGameOutcome.Success, "18번째 성공 연출 검증" });
+            yield return WaitFor(() => Property<bool>(manager, "IsGameFinished"));
+            Assert.That(Property<int>(manager, "CurrentClearedCount"), Is.EqualTo(18));
+            var handheld = Find("HandheldConsoleView");
+            // 완전히 내려가기 전에는 검은 페이드조차 보이지 않아야 합니다.
+            while (Property<float>(handheld, "LoweredAmount") < 0.99999f)
+            {
+                Assert.That(endingCanvas.enabled, Is.False);
+                yield return null;
+            }
+            float loweredAt = Time.unscaledTime;
+            yield return WaitFor(() => Property<object>(ending, "CurrentPhase").ToString() == "Fading");
+            Assert.That(Time.unscaledTime - loweredAt, Is.GreaterThanOrEqualTo(0.94f));
+            yield return WaitFor(() => Property<object>(ending, "CurrentPhase").ToString() == "Celebrating");
+            float visibleAt = Time.unscaledTime;
+            var home = Field<UnityEngine.UI.Button>(ending, "homeButton");
+            Assert.That(home.gameObject.activeSelf, Is.False);
+            Assert.That(Field<AudioSource>(ending, "celebrationAudio").isPlaying, Is.True);
+            var glyphs = Field<RectTransform[]>(ending, "letters");
+            Assert.That(glyphs.Length, Is.EqualTo(8));
+            Assert.That(glyphs[0].GetComponent<UnityEngine.UI.RawImage>().texture.name, Is.EqualTo("clear_A"));
+            Assert.That(home.GetComponent<TMPro.TMP_Text>().font.name, Does.Contain("Galmuri"));
+            yield return WaitFor(() => home.gameObject.activeInHierarchy && home.interactable);
+            Assert.That(Time.unscaledTime - visibleAt, Is.GreaterThanOrEqualTo(0.94f));
+            Assert.That(home.GetComponent<TMPro.TMP_Text>().text, Is.EqualTo("홈으로"));
+            var oldManager = manager;
+            yield return PointerClick(home);
+            yield return WaitFor(() => SceneManager.GetActiveScene().name == "Lobby");
+            Assert.That(oldManager == null, Is.True, "완료한 매니저가 Lobby까지 살아남으면 다음 MainGame 진입이 막힙니다.");
+            Assert.That(SceneManager.GetSceneByName("MainGame").isLoaded, Is.False);
+            Assert.That(SceneManager.GetSceneByName("MiniGame01").isLoaded, Is.False);
+            // 로비의 공통 시작 API로 재진입해 새로운 목숨·클리어 수·일차가 준비되는지 확인합니다.
+            Call(Find("MenuManager"), "NextScene");
+            yield return WaitFor(() => Find("MiniGameManager") != null);
+            manager = Find("MiniGameManager"); director = Find("MainGameEventDirector");
+            visit = Find("MotherDoorVisitEvent"); tools = Find("MainGameDeveloperTools");
+            yield return WaitFor(() => !Property<bool>(manager, "IsTransitioning"));
+            Assert.That(Property<int>(manager, "CurrentClearedCount"), Is.Zero);
+            Assert.That(Property<int>(manager, "CurrentLives"), Is.EqualTo(3));
+            Assert.That(Field<MiniGameController>(manager, "currentMiniGameController").GameId, Is.EqualTo("MiniGame00"));
+            var transition = Find("MainGameDayTransition");
+            Assert.That(Property<int>(transition, "DisplayedDay"), Is.EqualTo(1));
+            Assert.That(Find("MainGameAllClear").GetComponent<Canvas>().enabled, Is.False);
+        }
+
         private IEnumerator PointerClick(UnityEngine.UI.Button button)
         {
             Assert.That(button.isActiveAndEnabled && button.interactable, Is.True,

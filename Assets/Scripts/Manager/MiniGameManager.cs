@@ -682,12 +682,26 @@ public class MiniGameManager : SingletonMono<MiniGameManager>
         }
     }
 
-    // 목표 달성은 한 번만 알립니다. 엄마 이벤트를 중단하며, 별도의 엔딩 화면을 여기서 만들지는 않습니다.
+    // 목표 달성은 한 번만 알립니다. 엄마 이벤트 중단과 별도 MainGameAllClear의 엔딩 연출이 이 알림을 구독합니다.
     private void OnGameEnding()
     {
         if (IsGameFinished) return;
         IsGameFinished = true;
         GameFinished?.Invoke();
         Debug.Log("게임 승리! 엄마 몰래 18개의 미니게임을 모두 클리어했습니다.");
+    }
+
+    // MenuManager의 Lobby 전환 전에만 호출합니다. 살아남은 싱글턴이 다음 MainGame의 새 매니저를 파괴하지 않게 합니다.
+    public bool PrepareToLeaveMainGame()
+    {
+        if (IsTransitioning) return false;
+        var mainScene = SceneManager.GetSceneByName("MainGame");
+        if (!mainScene.IsValid() || !mainScene.isLoaded) return false;
+        isRestarting = true;
+        UnbindMiniGameResult(true);
+        RestorePresentation();
+        transform.SetParent(null);
+        if (gameObject.scene != mainScene) SceneManager.MoveGameObjectToScene(gameObject, mainScene);
+        return true;
     }
 }

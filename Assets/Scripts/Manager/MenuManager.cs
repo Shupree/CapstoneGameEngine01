@@ -32,4 +32,21 @@ public class MenuManager : SingletonMono<MenuManager>
         if (nextScene == ESceneType.MainGame) MainGameDayTransition.BeginNewSession();
         SceneManager.LoadScene(nextScene.ToString());
     }
+
+    private bool returningToLobby;
+
+    // 엔딩의 홈 버튼이 호출합니다. MiniGameManager를 이전 MainGame에 돌려놓아 재진입 시 새 진행 상태로 시작합니다.
+    public bool ReturnToLobby()
+    {
+        if (returningToLobby) return false;
+        if (MiniGameManager.IsCreated() && !MiniGameManager.Singleton.PrepareToLeaveMainGame()) return false;
+        returningToLobby = true;
+        currentScene = ESceneType.Lobby;
+        Time.timeScale = 1f;
+        Cursor.lockState = CursorLockMode.None;
+        Cursor.visible = true;
+        var operation = SceneManager.LoadSceneAsync("Lobby", LoadSceneMode.Single);
+        operation.completed += _ => returningToLobby = false;
+        return true;
+    }
 }
