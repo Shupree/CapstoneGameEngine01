@@ -7,6 +7,9 @@ namespace GE.MiniGames.Gust
     {
         public const int Duration = 18;
         public const double MoveSpeed = 340;
+        public const double UnitsPerPixel = 4;
+        public const double LeftWallContact = (12 + 5.5) * UnitsPerPixel;
+        public const double RightWallContact = 100 * UnitsPerPixel - LeftWallContact;
         // 이동 조작력은 유지하고 맞바람·예고·역풍의 힘만 기존 80%로 줄입니다.
         private const double WindScale = .8;
         private readonly Random random;
@@ -20,8 +23,11 @@ namespace GE.MiniGames.Gust
         public double TimeLeft => Math.Max(0, Duration - ticks / 120.0);
         public GustStep Result { get; private set; }
         public GustModel(int? seed = null) { random = seed.HasValue ? new Random(seed.Value) : new Random(); }
-        // 벽 폭 35와 캐릭터 반폭 14를 더한 실제 외곽 접촉을 판정합니다.
-        private void CheckWall() { if (PlayerX <= 49 || PlayerX >= 351) Result = GustStep.WallHit; }
+        // 벽 안쪽의 12번째 픽셀과 11픽셀 너비 종이비행기의 바깥쪽이 맞닿으면 실패합니다.
+        private void CheckWall()
+        {
+            if (PlayerX <= LeftWallContact || PlayerX >= RightWallContact) Result = GustStep.WallHit;
+        }
         // 축 입력은 -1/0/1로 정규화합니다. 공통 Playing 틱에서만 호출되어 정지 중에는 바람과 이동도 멈춥니다.
         public void Step(double dt, int direction = 0)
         {

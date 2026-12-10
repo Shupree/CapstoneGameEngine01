@@ -11,7 +11,7 @@ namespace GE.MiniGames.Stack
         public StackModel Model { get; private set; }
         public override string GameId => "MiniGame14";
         public override int Progress => Model?.Count ?? 0;
-        public override int Target => 7;
+        public override int Target => StackModel.Goal;
         // 실제 모델의 조작·목표·실패 조건을 안내하며, 공통 시작 화면과 씬 전용 View가 이 문구를 사용합니다.
         public override string StartInstructions =>
             $"W A S D 또는 SPACE를 눌러 블록을 쌓으세요.\n움직이는 블록이 아래 블록과 겹칠 때 누르세요.\n겹친 부분을 이어 {Target}개 쌓으면 성공!\n전혀 겹치지 않으면 실패합니다.";

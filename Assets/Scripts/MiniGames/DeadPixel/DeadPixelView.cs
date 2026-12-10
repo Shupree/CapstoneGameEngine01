@@ -29,24 +29,24 @@ namespace GE.MiniGames.DeadPixel
                 }
             }
             int size = game.Model.BoardSize;
-            float spacing = 210f / size;
+            // 60픽셀은 3~6칸 모두로 나누어져 판이 확장되어도 모든 경계가 정수 픽셀에 놓입니다.
+            int spacing = 60 / size;
             for (int i = 0; i < cells.Length; i++)
             {
                 cells[i].gameObject.SetActive(i < size * size);
                 if(i >= size * size) continue;
-                cells[i].rectTransform.sizeDelta = Vector2.one * (spacing - 10);
+                cells[i].rectTransform.sizeDelta = Vector2.one * (spacing - 2);
                 cells[i].rectTransform.anchoredPosition = CellPosition(i % size, i / size, size, spacing);
                 cells[i].color = i == game.Model.TargetIndex ? game.Model.TargetColor : game.Model.BaseColor;
             }
-            // 테두리의 네 자식 막대는 원래 64px 배치이므로 전체를 축소하여 셀과 함께 줄입니다.
-            cursor.sizeDelta = Vector2.one * 64;
-            cursor.localScale = Vector3.one * ((spacing - 4) / 64f);
+            // 네 변은 부모 가장자리에 고정되어 모든 단계에서 선택선 두께가 한 픽셀입니다.
+            cursor.sizeDelta = Vector2.one * spacing;
             cursor.anchoredPosition = CellPosition(game.Model.CursorX, game.Model.CursorY, size, spacing);
             // 진행도 표시는 모델 목표와 공유하고 기존 남은 시간 표시는 유지합니다.
             score.text = $"찾음 {game.Model.Score} / {game.Target}    남은 시간 {game.Model.TimeLeft:F1}초";
         }
-        // 기존 중심 (0,-10)을 유지하며 셀과 선택 테두리에 같은 좌표 계산을 적용합니다.
+        // 화면 위 12픽셀은 진행 표시용으로 비우고, 셀과 선택 테두리는 같은 중심에 놓습니다.
         private static Vector2 CellPosition(int x,int y,int size,float spacing)
-            => new Vector2((x-(size-1)*.5f)*spacing, -10+((size-1)*.5f-y)*spacing);
+            => new Vector2((x-(size-1)*.5f)*spacing, -4.5f+((size-1)*.5f-y)*spacing);
     }
 }

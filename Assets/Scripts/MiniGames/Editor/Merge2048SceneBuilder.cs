@@ -43,44 +43,49 @@ namespace GE.MiniGames.Editor
             var scaler = canvasRoot.gameObject.AddComponent<CanvasScaler>();
             scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize; scaler.referenceResolution = new Vector2(680, 780);
             scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.Expand;
-            var content = Rect("Content", canvasRoot, Vector2.zero, new Vector2(680, 780));
-            Label("Index", content, font, "MINI GAME / 09", new Vector2(-90, 350), new Vector2(300, 26), 15, Gold, TextAlignmentOptions.Left);
-            // 숫자 전용 제목도 한글 폰트의 행 높이를 확보해 작은 뷰포트에서 넘침 판정이 생기지 않게 합니다.
-            Label("Title", content, font, "2048", new Vector2(-130, 299), new Vector2(220, 80), 52, Ink, TextAlignmentOptions.Left);
-            var maximum = Label("Highest tile", content, font, "최대 2 / 128", new Vector2(120, 313), new Vector2(240, 32), 24, Ink, TextAlignmentOptions.Right);
-            var moves = Label("Move count", content, font, "이동 0회", new Vector2(120, 278), new Vector2(240, 28), 18, Ink, TextAlignmentOptions.Right);
-            var track = Panel("Progress track", content, new Vector2(0, 252), new Vector2(480, 4), new Color32(220, 211, 197, 255));
-            var fill = Panel("Progress fill", track.transform, Vector2.zero, Vector2.zero, Gold).rectTransform;
-            fill.anchorMin = Vector2.zero; fill.anchorMax = new Vector2(0, 1); fill.offsetMin = fill.offsetMax = Vector2.zero;
-
-            // 정사각형 보드와 좌상단부터 행 우선인 모델 인덱스를 맞춥니다. 화면 배율은 CanvasScaler만 조절합니다.
-            var field = Panel("Playfield 480 x 480", content, new Vector2(0, -10), new Vector2(480, 480), new Color32(187, 173, 160, 255)).rectTransform;
+            var safe = Rect("Safe frame", canvasRoot, Vector2.zero, new Vector2(960,720));
+            var area = Rect("Game area", safe, Vector2.zero, safe.sizeDelta);
+            var field = Panel("Playfield 100 x 75", area, Vector2.zero, new Vector2(100,75), Color.white).rectTransform;
             field.gameObject.AddComponent<RectMask2D>();
-            var tiles = new Image[16]; var numbers = new TMP_Text[16];
-            for (int row = 0; row < 4; row++) for (int column = 0; column < 4; column++)
-            {
-                int i = row * 4 + column;
-                tiles[i] = Panel("Tile " + i + " - replaceable sprite", field, new Vector2(-175.5f + column * 117, 175.5f - row * 117), new Vector2(105, 105), Paper);
-                numbers[i] = Label("Value " + i, tiles[i].transform, font, "", Vector2.zero, new Vector2(101, 101), 44, Ink);
-            }
-            Label("Controls", content, font, "W A S D  이동     TAB  일시정지", new Vector2(0, -292), new Vector2(640, 36), 23, Ink);
-            Label("Mission", content, font, "같은 숫자를 합쳐 128 만들기", new Vector2(0, -331), new Vector2(640, 30), 21, Gold);
-
-            // 시작·결과·Space 재시도는 기존 공통 UI를 그대로 사용합니다.
-            var overlay = Panel("Common state overlay", field, Vector2.zero, new Vector2(480, 480), new Color(.98f, .973f, .937f, .97f));
+            var screen = owner.AddComponent<MiniGameScreenUI>();
+            screen.game=game; screen.surface=canvasRoot; screen.playArea=area; screen.field=field; screen.usePixelField=true;
+            var overlay = Panel("Common state overlay", safe, Vector2.zero, new Vector2(480, 480), new Color(.98f, .973f, .937f, .97f));
             var title = Label("State title", overlay.transform, font, "128 만들기", new Vector2(0, 130), new Vector2(450, 60), 34, Ink);
             var body = Label("State instructions", overlay.transform, font, game.StartInstructions, new Vector2(0, 0), new Vector2(456, 160), 19, Ink);
-            var prompt = Label("State prompt", overlay.transform, font, "Spacebar로 시작", new Vector2(0, -135), new Vector2(450, 48), 23, Gold);
+            var prompt = Label("State prompt", overlay.transform, font, "R로 시작", new Vector2(0, -135), new Vector2(450, 48), 23, Gold);
             var commonUI = owner.AddComponent<MiniGameTestUI>();
             commonUI.Configure(game, overlay.gameObject, title, body, prompt, game.StartInstructions);
             var fields = new SerializedObject(commonUI);
             fields.FindProperty("gameTitle").stringValue = "128 만들기"; fields.FindProperty("progressLabel").stringValue = "최대 타일";
             fields.ApplyModifiedPropertiesWithoutUndo();
-            owner.AddComponent<Merge2048View>().Configure(game, tiles, numbers, maximum, moves, fill);
+            BuildPixelField(game, field);
             game.ResetGame(); owner.GetComponent<Merge2048View>().Refresh();
             Directory.CreateDirectory("Assets/Scenes"); EditorSceneManager.SaveScene(scene, ScenePath);
             Debug.Log("MERGE2048_SCENE_BUILT " + ScenePath);
         }
+        // 100×75 픽셀 화면의 (15,3)에 보드 원화를 두고 1픽셀 테두리 안에 숫자 타일을 맞춥니다.
+        public static void BuildPixelField(Merge2048Game game, RectTransform field)
+        {
+            Sprite Load(string name) => AssetDatabase.LoadAssetAtPath<Sprite>("Assets/_Art/Sprites/09_2048/09_" + name + ".png");
+            field.name = "Playfield 100 x 75"; field.sizeDelta = new Vector2(100,75); field.anchoredPosition = Vector2.zero;
+            var background = field.GetComponent<Image>();
+            background.sprite = Load("background"); background.color = Color.white;
+            var boardArt = Load("base");
+            var board = Panel("Board", field, new Vector2(-.5f,0), boardArt.rect.size, Color.white);
+            board.sprite = boardArt;
+            var values = Enumerable.Range(1,7).Select(power => Load("box_" + (1 << power))).ToArray();
+            var tiles = new Image[Merge2048Model.Size * Merge2048Model.Size];
+            for (int i=0; i<tiles.Length; i++)
+            {
+                var center = new Vector2(-25.5f + 17*(i%4), 25.5f - 17*(i/4));
+                tiles[i] = Panel("Tile " + i, board.transform, center, values[0].rect.size, Color.white);
+                tiles[i].sprite = values[0];
+            }
+            var view = game.GetComponent<Merge2048View>();
+            if (view == null) view = game.gameObject.AddComponent<Merge2048View>();
+            view.Configure(game, tiles, values);
+        }
+
         // 전용 정적 한글 폰트만 생성해 공용 폰트와 다른 미니게임 에셋에 영향을 주지 않습니다.
         private static TMP_FontAsset CreateFont(string instructions)
         {

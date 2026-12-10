@@ -61,32 +61,19 @@ namespace GE.MiniGames.Editor
             field.localScale = Vector3.one * 1.6f;
             field.gameObject.AddComponent<RectMask2D>();
             var label = Label("Status", field, font, "", new Vector2(0, 128), new Vector2(380, 32), 16, Ink);
-            var disc = CreateDisc(artPath);
-            if (rope)
-            {
-                Panel("Rope", field, new Vector2(0, -100), new Vector2(400, 4), new Color32(127, 140, 141, 255));
-                Panel("Support", field, new Vector2(0, -55), new Vector2(30, 30), Ink);
-                var pivot = Rect("Board pivot", field, new Vector2(0, -70), Vector2.zero);
-                Panel("Board - replaceable sprite", pivot, new Vector2(0, 15), new Vector2(200, 10), new Color32(149, 165, 166, 255));
-                var ball = Panel("Ball - replaceable sprite", pivot, new Vector2(0, 32), new Vector2(24, 24), new Color32(231, 76, 60, 255));
-                ball.sprite = disc;
-                owner.AddComponent<RopeView>().Configure((RopeGame)game, pivot, ball.rectTransform, label, border);
-            }
-            else
-            {
-                var fly = Panel("Fly - replaceable sprite", field, Vector2.zero, new Vector2(8, 8), Ink); fly.sprite = disc;
-                var swatter = Panel("Swatter - replaceable sprite", field, Vector2.zero, new Vector2(40, 40), new Color(1, 1, 1, .3f));
-                // 단순 사각 파리채는 교체 가능한 Image로 구성하고 타격 애니메이션은 생략합니다.
-                for (int i = 0; i < 4; i++) Panel("Edge " + i, swatter.transform,
-                    i < 2 ? new Vector2(i == 0 ? -18.5f : 18.5f, 0) : new Vector2(0, i == 2 ? -18.5f : 18.5f),
-                    i < 2 ? new Vector2(3, 40) : new Vector2(40, 3), Ink);
-                Panel("Handle", swatter.transform, new Vector2(0, -35), new Vector2(6, 30), Ink);
-                owner.AddComponent<FlyView>().Configure((FlyGame)game, fly.rectTransform, swatter.rectTransform, label);
-            }
+            label.gameObject.SetActive(false);
+            var safe = Rect("Safe frame",canvasRoot,Vector2.zero,new Vector2(960,720));
+            var area = Rect("Game area",safe,Vector2.zero,safe.sizeDelta);
+            field.SetParent(area,false);
+            var screen = owner.AddComponent<MiniGameScreenUI>();
+            screen.game=game; screen.surface=canvasRoot; screen.field=field; screen.playArea=area; screen.usePixelField=true;
+            content.gameObject.SetActive(false);
+            if (rope) BuildPixelField((RopeGame)game,field,font);
+            else BuildFlyField((FlyGame)game,field,font);
             Label("Controls", content, font, rope ? "A / D  균형잡기     TAB  일시정지" : "W A S D  이동     SPACE  휘두르기", new Vector2(0, -275), new Vector2(680, 40), 22, Color.white);
             Label("Hint", content, font, rope ? "관성이 큽니다. 반대 키로 중심을 잡으세요." : "정지한 파리에 접근해 휘두르세요.", new Vector2(0, -313), new Vector2(680, 30), 19, new Color32(230, 126, 34, 255));
             // 공통 UI가 R 시작·재시도, Tab 정지, 결과 표시를 담당합니다.
-            var overlay = Panel("Common state overlay", field, Vector2.zero, new Vector2(400, 300), new Color(.17f, .24f, .31f, .97f));
+            var overlay = Panel("Common state overlay", field.parent, Vector2.zero, new Vector2(400, 300), new Color(.17f, .24f, .31f, .97f));
             var title = Label("State title", overlay.transform, font, titleText, new Vector2(0, 103), new Vector2(380, 50), 26, Color.white);
             var body = Label("State instructions", overlay.transform, font, game.StartInstructions, new Vector2(0, 0), new Vector2(380, 140), 16, Color.white);
             var prompt = Label("State prompt", overlay.transform, font, "R로 시작", new Vector2(0, -108), new Vector2(380, 38), 20, new Color32(230, 126, 34, 255));
@@ -97,22 +84,58 @@ namespace GE.MiniGames.Editor
             if (rope) owner.GetComponent<RopeView>().Refresh(); else owner.GetComponent<FlyView>().Refresh();
             EditorSceneManager.SaveScene(scene, path); Debug.Log("ROPE_FLY_SCENE_BUILT " + path);
         }
-        // 원본 HTML의 원형 도형을 정적 스프라이트로 보관합니다. 공유 에셋에는 쓰지 않습니다.
-        private static Sprite CreateDisc(string artPath)
+        // 85×5 판 아래에 25×13 받침을 놓고 회전축과 모델의 중심을 일치시킵니다.
+        public static void BuildPixelField(RopeGame game, RectTransform field, TMP_FontAsset font)
         {
-            string path = artPath + "/Disc.png";
-            if (!File.Exists(path))
-            {
-                var texture = new Texture2D(64, 64, TextureFormat.RGBA32, false);
-                for (int y = 0; y < 64; y++) for (int x = 0; x < 64; x++)
-                    texture.SetPixel(x, y, new Color(1, 1, 1, Mathf.Clamp01(31.5f - Vector2.Distance(new Vector2(x, y), new Vector2(31.5f, 31.5f)))));
-                texture.Apply(); File.WriteAllBytes(path, texture.EncodeToPNG()); UnityEngine.Object.DestroyImmediate(texture);
-                AssetDatabase.ImportAsset(path);
-                var importer = (TextureImporter)AssetImporter.GetAtPath(path); importer.textureType = TextureImporterType.Sprite;
-                importer.spritePixelsPerUnit = 64; importer.alphaIsTransparency = true; importer.SaveAndReimport();
-            }
-            return AssetDatabase.LoadAssetAtPath<Sprite>(path);
+            Sprite Load(string name) => AssetDatabase.LoadAssetAtPath<Sprite>("Assets/_Art/Sprites/10_balance/10_"+name+".png");
+            field.name="Playfield 100 x 75"; field.sizeDelta=new Vector2(100,75); field.anchoredPosition=Vector2.zero;
+            var bg=field.GetComponent<Image>(); bg.sprite=Load("background"); bg.color=Color.white;
+            var supportArt=Load("bar_center");
+            Panel("Support",field,new Vector2(.5f,-31),supportArt.rect.size,Color.white).sprite=supportArt;
+            var pivot=Rect("Board pivot",field,new Vector2(.5f,-22.5f),Vector2.zero);
+            var plank=Load("bar");
+            Panel("Board",pivot,Vector2.zero,plank.rect.size,Color.white).sprite=plank;
+            var sprites=Enumerable.Range(1,8).Select(i=>Load("bar_box_"+i)).ToArray();
+            var clock=Label("Balance time",field,font,"18.0",new Vector2(40,33),new Vector2(18,8),5,Ink);
+            var view=game.GetComponent<RopeView>();
+            if(view==null) view=game.gameObject.AddComponent<RopeView>();
+            view.Configure(game,field,pivot,sprites,clock);
         }
+
+        // 그림자·바닥의 파리·파리채 위에 유령을 그려 파리채와 겹쳐도 상승 연출이 보입니다.
+        public static void BuildFlyField(FlyGame game, RectTransform field, TMP_FontAsset font)
+        {
+            Sprite Load(string name) => AssetDatabase.LoadAssetAtPath<Sprite>("Assets/_Art/Sprites/17_fly/17_"+name+".png");
+            Image Layer(string name, Sprite sprite)
+            {
+                var image=Panel(name,field,Vector2.zero,sprite.rect.size*FlyModel.ArtScale,Color.white);
+                image.sprite=sprite;
+                return image;
+            }
+
+            field.name="Playfield 100 x 75"; field.sizeDelta=new Vector2(100,75); field.anchoredPosition=Vector2.zero;
+            var background=field.GetComponent<Image>();
+            background.sprite=Load("background"); background.color=Color.white;
+            // 단색 배경도 같은 배율로 타일링해 100×75 화면을 채웁니다.
+            background.type=Image.Type.Tiled; background.pixelsPerUnitMultiplier=1f/FlyModel.ArtScale;
+            var shadow=Layer("Swatter shadow",Load("player_shadow"));
+            var death=Load("fly_death");
+            var ghost=Load("fly_ghost");
+            var bodies=new Image[FlyModel.Goal];
+            var spirits=new Image[FlyModel.Goal];
+            for(int i=0;i<bodies.Length;i++) bodies[i]=Layer("Caught fly "+i,death);
+            var wingUp=Load("fly_animation_01");
+            var wingDown=Load("fly_animation_02");
+            var fly=Layer("Flying insect",wingUp);
+            // 파리채 머리가 살아 있는 파리 위를 덮고 유령은 그 위로 떠오릅니다.
+            var tool=Layer("Swatter",Load("player"));
+            for(int i=0;i<spirits.Length;i++) spirits[i]=Layer("Ghost "+i,ghost);
+            var counter=Label("Fly count",field,font,"0/5",new Vector2(39,32.5f),new Vector2(18,8),5,Ink);
+            var view=game.GetComponent<FlyView>();
+            if(view==null) view=game.gameObject.AddComponent<FlyView>();
+            view.Configure(game,fly,tool,shadow,wingUp,wingDown,bodies,spirits,counter);
+        }
+
         // 전용 정적 한글 폰트만 생성해 공용 폰트와 다른 미니게임 에셋에 영향을 주지 않습니다.
         private static TMP_FontAsset CreateFont(string instructions, string artPath)
         {

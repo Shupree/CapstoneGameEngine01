@@ -32,7 +32,7 @@ namespace GE.MiniGames.Editor
             var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
             var owner = new GameObject("MiniGame08 - Dance");
             var game = owner.AddComponent<DanceGame>();
-            var font = CreateFont(game.StartInstructions); var disc = CreateDisc();
+            var font = CreateFont(game.StartInstructions);
             var cameraRoot = new GameObject("Dance Camera", typeof(Camera)); cameraRoot.transform.SetParent(owner.transform, false);
             var camera = cameraRoot.GetComponent<Camera>(); camera.transform.position = new Vector3(0, 0, -10);
             camera.orthographic = true; camera.orthographicSize = 8; camera.clearFlags = CameraClearFlags.SolidColor;
@@ -44,79 +44,60 @@ namespace GE.MiniGames.Editor
             var scaler = canvasRoot.gameObject.AddComponent<CanvasScaler>();
             scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize; scaler.referenceResolution = new Vector2(880, 680);
             scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.Expand;
-            var content = Rect("Content", canvasRoot, Vector2.zero, new Vector2(880, 680));
-            Label("Index", content, font, "MINI GAME / 08", new Vector2(-250, 303), new Vector2(300, 26), 15, Teal, TextAlignmentOptions.Left);
-            Label("Title", content, font, "D A N C E", new Vector2(-200, 262), new Vector2(400, 48), 36, Ink, TextAlignmentOptions.Left);
-            Label("Subtitle", content, font, "RHYTHM MATCH", new Vector2(260, 262), new Vector2(280, 34), 20, Teal, TextAlignmentOptions.Right);
-            var track = Panel("Progress track", content, new Vector2(0, 228), new Vector2(800, 4), new Color32(203, 213, 225, 255));
-            var fill = Panel("Progress fill", track.transform, Vector2.zero, Vector2.zero, Teal).rectTransform;
-            fill.anchorMin = Vector2.zero; fill.anchorMax = new Vector2(0, 1); fill.offsetMin = fill.offsetMax = Vector2.zero;
-
-            // HTML의 800×450 비율과 바닥·캐릭터 배치를 유지합니다. 화면 배율은 공통 방식의 CanvasScaler가 처리합니다.
-            var field = Panel("Playfield 800 x 450", content, new Vector2(0, -5), new Vector2(800, 450), new Color32(226, 232, 240, 255)).rectTransform;
+            var safe = Rect("Safe frame", canvasRoot, Vector2.zero, new Vector2(960,720));
+            var area = Rect("Game area", safe, Vector2.zero, safe.sizeDelta);
+            var field = Panel("Playfield 100 x 75", area, Vector2.zero, new Vector2(100,75), Color.white).rectTransform;
             field.gameObject.AddComponent<RectMask2D>();
-            Panel("Ground - replaceable", field, new Vector2(0, -165), new Vector2(800, 120), new Color32(203, 213, 225, 255));
-            var round = Label("Round", field, font, "ROUND 1 / 10", new Vector2(-240, 190), new Vector2(260, 35), 22, Ink, TextAlignmentOptions.Left);
-            var clock = Label("Timer", field, font, "4.8 s", new Vector2(300, 190), new Vector2(140, 35), 22, Ink, TextAlignmentOptions.Right);
-            var timeTrack = Panel("Time track", field, new Vector2(0, 158), new Vector2(740, 8), new Color32(203, 213, 225, 255));
-            var timeFill = Panel("Time fill", timeTrack.transform, Vector2.zero, Vector2.zero, Ink);
-            timeFill.rectTransform.anchorMin = Vector2.zero; timeFill.rectTransform.anchorMax = Vector2.one;
-            timeFill.rectTransform.offsetMin = timeFill.rectTransform.offsetMax = Vector2.zero;
-            var cards = new Image[10]; var arrows = new RectTransform[10]; var letters = new TMP_Text[10];
-            for (int i = 0; i < 10; i++)
-            {
-                cards[i] = Panel("Direction card " + (i + 1), field, new Vector2(0, 55), new Vector2(56, 64), Paper);
-                cards[i].sprite = disc;
-                arrows[i] = Rect("Arrow", cards[i].transform, new Vector2(0, 7), new Vector2(24, 24));
-                Panel("Shaft", arrows[i], Vector2.zero, new Vector2(4, 24), Ink);
-                Panel("Left tip", arrows[i], new Vector2(-5, 6), new Vector2(4, 16), Ink).rectTransform.localEulerAngles = new Vector3(0, 0, -45);
-                Panel("Right tip", arrows[i], new Vector2(5, 6), new Vector2(4, 16), Ink).rectTransform.localEulerAngles = new Vector3(0, 0, 45);
-                letters[i] = Label("Key", cards[i].transform, font, "W", new Vector2(0, -19), new Vector2(30, 20), 12, Ink);
-            }
-            var status = Label("Input progress", field, font, "입력 0 / 4", new Vector2(0, -5), new Vector2(400, 32), 18, Teal);
-            // 캐릭터는 원본과 같은 교체용 정적 도형입니다. 점프·흔들림 애니메이션 없이 성공/실패 색만 바꿉니다.
-            var character = Panel("Character - replaceable sprite", field, new Vector2(0, -65), new Vector2(80, 80), new Color32(100, 116, 139, 255));
-            character.sprite = disc;
-            Panel("Eye left", character.transform, new Vector2(-15, 10), new Vector2(12, 12), Paper).sprite = disc;
-            Panel("Eye right", character.transform, new Vector2(15, 10), new Vector2(12, 12), Paper).sprite = disc;
-            Label("Mission", field, font, "표시된 방향을 왼쪽부터 차례대로", new Vector2(0, -165), new Vector2(740, 40), 20, Ink);
-            Label("Controls", content, font, "W A S D  방향 입력     TAB  일시정지", new Vector2(0, -273), new Vector2(840, 35), 22, Ink);
-            Label("Timing", content, font, "4 → 6 → 8 → 10개   /   입력당 1.2초", new Vector2(0, -310), new Vector2(840, 30), 18, Teal);
-
-            // 상태와 Space 재시도는 기존 MiniGameTestUI가 담당하며 로컬 화면만 참조합니다.
-            var overlay = Panel("Common state overlay", field, Vector2.zero, new Vector2(800, 450), new Color(.886f, .91f, .94f, .97f));
+            var screen = owner.AddComponent<MiniGameScreenUI>();
+            screen.game=game; screen.surface=canvasRoot; screen.playArea=area; screen.field=field; screen.usePixelField=true;
+            var overlay = Panel("Common state overlay", safe, Vector2.zero, new Vector2(800, 450), new Color(.886f, .91f, .94f, .97f));
             var title = Label("State title", overlay.transform, font, "DANCE", new Vector2(0, 125), new Vector2(740, 60), 38, Ink);
             var body = Label("State instructions", overlay.transform, font, game.StartInstructions, new Vector2(0, 0), new Vector2(750, 150), 23, Ink);
-            var prompt = Label("State prompt", overlay.transform, font, "Spacebar로 시작", new Vector2(0, -130), new Vector2(750, 48), 24, Teal);
+            var prompt = Label("State prompt", overlay.transform, font, "R로 시작", new Vector2(0, -130), new Vector2(750, 48), 24, Teal);
             var commonUI = owner.AddComponent<MiniGameTestUI>();
             commonUI.Configure(game, overlay.gameObject, title, body, prompt, game.StartInstructions);
             var fields = new SerializedObject(commonUI);
             fields.FindProperty("gameTitle").stringValue = "DANCE"; fields.FindProperty("progressLabel").stringValue = "완료 라운드";
             fields.ApplyModifiedPropertiesWithoutUndo();
-            owner.AddComponent<DanceView>().Configure(game, cards, arrows, letters, round, clock, status, timeFill, character, fill);
+            BuildPixelField(game, field);
             game.ResetGame(); owner.GetComponent<DanceView>().Refresh();
             Directory.CreateDirectory("Assets/Scenes"); EditorSceneManager.SaveScene(scene, ScenePath);
             Debug.Log("DANCE_SCENE_BUILT " + ScenePath);
         }
 
-        // 교체용 원형 도형만 전용 에셋에 저장합니다. 캐릭터와 카드의 실제 게임 규칙은 스프라이트와 분리되어 있습니다.
-        private static Sprite CreateDisc()
+        // 방향 배열은 DanceDirection의 W/A/S/D 순서에 맞춰 연결하고 모든 이미지는 원본 픽셀 크기로 놓습니다.
+        public static void BuildPixelField(DanceGame game, RectTransform field)
         {
-            string path = ArtPath + "/Disc.png";
-            if (!File.Exists(path))
+            Sprite Load(string name) => AssetDatabase.LoadAssetAtPath<Sprite>("Assets/_Art/Sprites/08_dance/" + name + ".png");
+            Image At(string name, Sprite sprite, int left, int top)
             {
-                var texture = new Texture2D(64, 64, TextureFormat.RGBA32, false);
-                for (int y = 0; y < 64; y++) for (int x = 0; x < 64; x++)
-                    texture.SetPixel(x, y, new Color(1, 1, 1, Mathf.Clamp01(32 - Vector2.Distance(new Vector2(x + .5f, y + .5f), new Vector2(32, 32)))));
-                texture.Apply(); File.WriteAllBytes(path, texture.EncodeToPNG()); UnityEngine.Object.DestroyImmediate(texture);
-                AssetDatabase.ImportAsset(path); var importer = (TextureImporter)AssetImporter.GetAtPath(path);
-                importer.textureType = TextureImporterType.Sprite; importer.spriteImportMode = SpriteImportMode.Single;
-                importer.mipmapEnabled = false; importer.alphaIsTransparency = true;
-                importer.textureCompression = TextureImporterCompression.Uncompressed; importer.SaveAndReimport();
+                var size = sprite.rect.size;
+                var item = Panel(name, field, new Vector2(left + size.x/2 - 50, 37.5f - top - size.y/2), size, Color.white);
+                item.sprite = sprite;
+                return item;
             }
-            return AssetDatabase.LoadAssetAtPath<Sprite>(path);
+            field.name="Playfield 100 x 75"; field.anchoredPosition=Vector2.zero; field.sizeDelta=new Vector2(100,75);
+            var background=field.GetComponent<Image>();
+            background.sprite=Load("08_background"); background.color=Color.white;
+            var names=new[]{"up","left","down","right"};
+            var directions=names.Select(n=>Load("08_"+n)).ToArray();
+            var completed=names.Select(n=>Load("08_"+n+"_success")).ToArray();
+            var poses=names.Select(n=>Load("08_dance_"+n)).ToArray();
+            // 하트와 목표 숫자가 놓인 줄 아래에 라운드 시간 바를 둡니다.
+            At("Time track", Load("timer_track"), 12, 10);
+            var fill=At("Time fill", Load("timer_fill"), 12, 10);
+            // 왼쪽 끝은 고정하고 원본 타일을 남은 시간만큼 잘라 표시합니다.
+            fill.type=Image.Type.Tiled; fill.rectTransform.pivot=new Vector2(0,.5f);
+            fill.rectTransform.anchoredPosition=new Vector2(-38,26.5f);
+            var cards=new Image[DanceModel.SequenceLength(DanceModel.Goal)];
+            for(int i=0;i<cards.Length;i++) cards[i]=At("Direction card "+(i+1),directions[0],0,13);
+            var actor=At("Dancer",poses[0],39,43);
+            var nice=At("Nice",Load("08_successful"),52,33);
+            var view=game.GetComponent<DanceView>();
+            if(view==null) view=game.gameObject.AddComponent<DanceView>();
+            view.Configure(game,cards,directions,completed,poses,fill,actor,nice);
         }
-        // 전용 정적 한글 폰트만 생성해 공용 폰트와 다른 미니게임 에셋에 영향을 주지 않습니다.
+
         private static TMP_FontAsset CreateFont(string instructions)
         {
             string path = ArtPath + "/DanceUI SDF.asset";

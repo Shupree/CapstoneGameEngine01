@@ -43,53 +43,15 @@ namespace GE.MiniGames.Editor
             var canvas = canvasRoot.gameObject.AddComponent<Canvas>();
             canvas.renderMode = RenderMode.ScreenSpaceCamera; canvas.worldCamera = camera; canvas.planeDistance = 10; canvas.sortingOrder = 1;
             var scaler = canvasRoot.gameObject.AddComponent<CanvasScaler>();
-            scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize; scaler.referenceResolution = new Vector2(720, 700);
-            scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.Expand;
-            var content = Rect("Content", canvasRoot, Vector2.zero, new Vector2(720, 700));
-            Label("Index", content, font, "MINI GAME / 07", new Vector2(-170, 310), new Vector2(300, 26), 15, Orange, TextAlignmentOptions.Left);
-            Label("Title", content, font, "B O M B", new Vector2(-180, 267), new Vector2(280, 50), 36, Paper, TextAlignmentOptions.Left);
-            var counter = Label("Cut progress", content, font, "절단 0 / 4", new Vector2(215, 267), new Vector2(210, 40), 24, Paper, TextAlignmentOptions.Right);
-            var track = Panel("Progress track", content, new Vector2(0, 234), new Vector2(640, 4), new Color32(80, 98, 112, 255));
-            var fill = Panel("Progress fill", track.transform, Vector2.zero, Vector2.zero, Orange).rectTransform;
-            fill.anchorMin = Vector2.zero; fill.anchorMax = new Vector2(0, 1); fill.offsetMin = fill.offsetMax = Vector2.zero;
-
-            // HTML의 400×300 논리 화면을 유지하고 UI 계층만 1.6배 확대합니다. Additive 뷰포트는 CanvasScaler가 맞춥니다.
-            var field = Panel("Playfield 400 x 300", content, new Vector2(0, -20), new Vector2(400, 300), new Color32(189, 195, 199, 255)).rectTransform;
-            field.localScale = Vector3.one * 1.6f; field.gameObject.AddComponent<RectMask2D>();
-            Label("Sequence title", field, font, "TARGET SEQUENCE", new Vector2(0, 117), new Vector2(360, 22), 13, Ink);
-            var markers = new Image[4]; var markerLetters = new TMP_Text[4];
-            for (int i = 0; i < 4; i++)
-            {
-                float x = -60 + i * 40;
-                Panel("Target border " + i, field, new Vector2(x, 85), new Vector2(28, 28), Ink);
-                markers[i] = Panel("Target " + i, field, new Vector2(x, 85), new Vector2(24, 24), Paper);
-                markerLetters[i] = Label("Target letter " + i, markers[i].transform, font, "R", Vector2.zero, new Vector2(24, 24), 14, Ink);
-                if (i < 3) Panel("Target connector " + i, field, new Vector2(x + 20, 85), new Vector2(8, 2), Ink);
-            }
-            Panel("Bomb housing - replaceable", field, new Vector2(0, -25), new Vector2(300, 150), new Color32(127, 140, 141, 255));
-            Panel("Clock background", field, new Vector2(0, 20), new Vector2(140, 40), Ink);
-            var clock = Label("Timer", field, font, "04:70", new Vector2(0, 20), new Vector2(130, 38), 25, new Color32(231, 76, 60, 255));
-            var tops = new Image[4]; var middles = new Image[4]; var bottoms = new Image[4]; var wireLetters = new TMP_Text[4];
-            for (int i = 0; i < 4; i++)
-            {
-                float x = -100 + i * 70;
-                Panel("Wire socket " + i, field, new Vector2(x, -50), new Vector2(14, 64), Ink);
-                tops[i] = Panel("Wire top " + i, field, new Vector2(x, -30), new Vector2(10, 20), Paper);
-                middles[i] = Panel("Wire middle " + i, field, new Vector2(x, -50), new Vector2(10, 20), Paper);
-                bottoms[i] = Panel("Wire bottom " + i, field, new Vector2(x, -70), new Vector2(10, 20), Paper);
-                wireLetters[i] = Label("Wire letter " + i, field, font, "R", new Vector2(x, -130), new Vector2(32, 22), 14, Ink);
-            }
-            // 선택 표시는 위·아래 고정 표식만 이동하며 절단 애니메이션은 사용하지 않습니다.
-            var cursor = Rect("Selection cursor", field, new Vector2(-100, -50), new Vector2(30, 100));
-            Label("Selection above", cursor, font, "v", new Vector2(0, 47), new Vector2(30, 24), 18, Paper);
-            Label("Selection below", cursor, font, "^", new Vector2(0, -47), new Vector2(30, 24), 18, Paper);
-            var tint = Panel("Failure tint", field, Vector2.zero, new Vector2(400, 300), new Color(0.91f, .3f, .24f, .4f));
-            tint.enabled = false;
-            Label("Controls", content, font, "A / D  선택    SPACE  절단    TAB  일시정지", new Vector2(0, -291), new Vector2(680, 30), 20, Paper);
-            Label("Hint", content, font, "상단 색상 순서대로!  전선 배치와 순서는 매번 바뀝니다.", new Vector2(0, -325), new Vector2(680, 28), 17, Orange);
-
-            // 시작·결과·재시도는 기존 공통 UI를 사용하고, 게임별 이름과 진행 표시만 지정합니다.
-            var overlay = Panel("Common state overlay", field, Vector2.zero, new Vector2(400, 300), new Color(.17f, .24f, .31f, .97f));
+            scaler.uiScaleMode=CanvasScaler.ScaleMode.ScaleWithScreenSize; scaler.referenceResolution=new Vector2(960,720);
+            scaler.screenMatchMode=CanvasScaler.ScreenMatchMode.Expand;
+            var safe=Rect("Safe frame",canvasRoot,Vector2.zero,new Vector2(960,720));
+            var area=Rect("Game area",safe,Vector2.zero,safe.sizeDelta);
+            var field=Panel("Playfield 100 x 75",area,Vector2.zero,new Vector2(100,75),Color.white).rectTransform;
+            field.gameObject.AddComponent<RectMask2D>();
+            var screen=owner.AddComponent<MiniGameScreenUI>();
+            screen.game=game; screen.surface=canvasRoot; screen.field=field; screen.playArea=area; screen.usePixelField=true;
+            var overlay = Panel("Common state overlay", safe, Vector2.zero, new Vector2(400, 300), new Color(.17f, .24f, .31f, .97f));
             var title = Label("State title", overlay.transform, font, "폭탄 해체", new Vector2(0, 85), new Vector2(370, 45), 26, Paper);
             var body = Label("State instructions", overlay.transform, font, game.StartInstructions, new Vector2(0, 0), new Vector2(380, 112), 13, Paper);
             var prompt = Label("State prompt", overlay.transform, font, "Spacebar로 시작", new Vector2(0, -90), new Vector2(380, 38), 16, Orange);
@@ -98,11 +60,56 @@ namespace GE.MiniGames.Editor
             var fields = new SerializedObject(commonUI);
             fields.FindProperty("gameTitle").stringValue = "폭탄 해체"; fields.FindProperty("progressLabel").stringValue = "절단";
             fields.ApplyModifiedPropertiesWithoutUndo();
-            owner.AddComponent<BombView>().Configure(game, markers, markerLetters, tops, middles, bottoms, wireLetters, cursor, clock, counter, fill, tint);
+            BuildPixelField(game, field);
             game.ResetGame(); owner.GetComponent<BombView>().Refresh();
             Directory.CreateDirectory("Assets/Scenes"); EditorSceneManager.SaveScene(scene, ScenePath);
             Debug.Log("BOMB_SCENE_BUILT " + ScenePath);
         }
+        // 미리보기의 좌상단 픽셀 좌표를 Canvas 중심 기준으로 옮기고 모든 스프라이트에 원본 크기를 적용합니다.
+        public static void BuildPixelField(BombGame game, RectTransform field)
+        {
+            Sprite Load(string name) => AssetDatabase.LoadAssetAtPath<Sprite>("Assets/_Art/Sprites/07_bomb/07_"+name+".png");
+            Image At(string name, Sprite sprite, int x, int y)
+            {
+                var size=sprite.rect.size;
+                var image=Panel(name,field,new Vector2(x+size.x/2-50,37.5f-y-size.y/2),size,Color.white);
+                image.sprite=sprite;
+                return image;
+            }
+            field.name="Playfield 100 x 75"; field.anchoredPosition=Vector2.zero; field.sizeDelta=new Vector2(100,75);
+            var bg=field.GetComponent<Image>(); bg.sprite=Load("background"); bg.color=Color.white;
+            var timer=At("Countdown",Load("timer"),37,2);
+            var segments=new Image[28];
+            // 원화의 꺼진 숫자 위에 해당 획만 켜서 실제 모델의 초·백분초를 표시합니다.
+            var strokes=new[]{new Rect(0,0,3,1),new Rect(2,0,1,3),new Rect(2,2,1,3),new Rect(0,4,3,1),
+                new Rect(0,2,1,3),new Rect(0,0,1,3),new Rect(0,2,3,1)};
+            int[] starts={4,8,16,20};
+            for(int digit=0;digit<4;digit++)
+                for(int i=0;i<7;i++)
+                {
+                    var r=strokes[i];
+                    segments[digit*7+i]=Panel("Digit "+digit+" segment "+i,timer.transform,
+                        new Vector2(starts[digit]+r.center.x-13.5f,5.5f-3-r.center.y),r.size,Color.white);
+                }
+            var targets=new Image[4]; var wires=new Image[4];
+            var colors=new[]{"R","B","Y","G"};
+            var letters=colors.Select(c=>Load("target_"+(c=="Y"?"y":c))).ToArray();
+            var intact=colors.Select(c=>Load("defuse wire_"+(c=="R"?"r":c))).ToArray();
+            var cut=colors.Select(c=>Load("defuse wire_"+c+"_cut")).ToArray();
+            At("Upper rail",Load("defuse wire_base"),19,26); At("Lower rail",Load("defuse wire_base"),19,65);
+            for(int i=0;i<4;i++)
+            {
+                At("Target socket "+i,Load("target_base"),24+14*i,14);
+                targets[i]=At("Target "+i,letters[i],26+14*i,16);
+                wires[i]=At("Wire "+i,intact[i],24+15*i,28);
+            }
+            var idle=Load("player_select");
+            var cutter=At("Cutters",idle,18,48);
+            var view=game.GetComponent<BombView>();
+            if(view==null) view=game.gameObject.AddComponent<BombView>();
+            view.Configure(game,targets,wires,segments,letters,intact,cut,cutter,idle,Load("player_select_confirm"));
+        }
+
         // 전용 정적 한글 폰트만 생성해 공용 폰트와 다른 미니게임 에셋에 영향을 주지 않습니다.
         private static TMP_FontAsset CreateFont(string instructions)
         {

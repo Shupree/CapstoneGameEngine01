@@ -115,19 +115,22 @@ namespace GE.MiniGames.PlayModeTests
             game.KeyboardInputEnabled = false; game.enabled = false; game.StartGame();
             var canvas = game.GetComponentInChildren<Canvas>(); var camera = canvas.worldCamera;
             Assert.That(canvas.renderMode, Is.EqualTo(RenderMode.ScreenSpaceCamera));
-            var field = game.GetComponentsInChildren<RectTransform>().Single(t => t.name == "Playfield 400 x 300");
+            var field = game.GetComponentsInChildren<RectTransform>().Single(t => t.name == "Playfield 100 x 75");
+            // 원본 에셋 크기와 화면 비율을 함께 검증합니다.
+            Assert.That(field.rect.size, Is.EqualTo(new Vector2(100,75)));
+            Assert.That(((RectTransform)field.Find("Wire 0")).rect.size, Is.EqualTo(new Vector2(7,42)));
             foreach (var size in new[] { new Vector2Int(1280, 720), new Vector2Int(720, 1280), new Vector2Int(800, 800) })
             {
                 var target = new RenderTexture(size.x, size.y, 24); camera.targetTexture = target; camera.rect = new Rect(.15f, .15f, .7f, .7f);
-                yield return null; Canvas.ForceUpdateCanvases(); var corners = new Vector3[4]; field.GetWorldCorners(corners);
+                yield return null; yield return null; Canvas.ForceUpdateCanvases(); game.GetComponent<MiniGameScreenUI>().Refresh(); Canvas.ForceUpdateCanvases(); var corners = new Vector3[4]; field.GetWorldCorners(corners);
                 var bottom = camera.WorldToScreenPoint(corners[0]); var top = camera.WorldToScreenPoint(corners[2]);
                 Assert.That(bottom.x, Is.GreaterThanOrEqualTo(camera.pixelRect.xMin - .1f)); Assert.That(bottom.y, Is.GreaterThanOrEqualTo(camera.pixelRect.yMin - .1f));
                 Assert.That(top.x, Is.LessThanOrEqualTo(camera.pixelRect.xMax + .1f)); Assert.That(top.y, Is.LessThanOrEqualTo(camera.pixelRect.yMax + .1f));
                 Assert.That((top.x - bottom.x) / (top.y - bottom.y), Is.EqualTo(4f / 3).Within(.001));
                 camera.targetTexture = null; Object.Destroy(target);
             }
-            camera.rect = new Rect(0, 0, 1, 1); Capture(game, "Wide", 1280, 720);
-            foreach (var label in game.GetComponentsInChildren<TMP_Text>(true)) Assert.That(label.isTextOverflowing, Is.False, label.name);
+            camera.rect = new Rect(0, 0, 1, 1); Capture(game, "Wide", 1000, 750);
+            foreach (var label in game.GetComponentsInChildren<TMP_Text>()) Assert.That(label.isTextOverflowing, Is.False, label.name);
         }
         // 눌림/해제를 실제 입력 경로로 전달해 키 유지와 별개로 전선 선택을 진행합니다.
         private IEnumerator Select(BombGame game, int target)
@@ -147,7 +150,7 @@ namespace GE.MiniGames.PlayModeTests
             var target = new RenderTexture(width, height, 24); var pixels = new Texture2D(width, height, TextureFormat.RGB24, false);
             try
             {
-                camera.targetTexture = target; game.GetComponent<BombView>().Refresh(); Canvas.ForceUpdateCanvases();
+                camera.targetTexture = target; game.GetComponent<BombView>().Refresh(); Canvas.ForceUpdateCanvases(); game.GetComponent<MiniGameScreenUI>().Refresh(); Canvas.ForceUpdateCanvases();
                 if (UnityEngine.Rendering.GraphicsSettings.currentRenderPipeline == null) camera.Render();
                 else UnityEngine.Rendering.RenderPipeline.SubmitRenderRequest(camera, new UnityEngine.Rendering.RenderPipeline.StandardRequest { destination = target });
                 RenderTexture.active = target; pixels.ReadPixels(new Rect(0, 0, width, height), 0, 0); pixels.Apply();

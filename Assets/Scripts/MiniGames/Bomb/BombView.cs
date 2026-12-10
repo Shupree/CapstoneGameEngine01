@@ -1,54 +1,59 @@
 using System;
-using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 
 namespace GE.MiniGames.Bomb
 {
-    // 저장된 그림만 갱신합니다. 절단은 중앙 조각 숨김으로 표시하며 별도 애니메이션이나 타이머를 사용하지 않습니다.
+    // 모델의 셔플 결과와 남은 시간으로만 화면을 갱신해 재시도와 정지 상태를 함께 반영합니다.
     [DefaultExecutionOrder(100)]
     public sealed class BombView : MonoBehaviour
     {
         [SerializeField] private BombGame game;
-        [SerializeField] private Image[] markers, wireTops, wireMiddles, wireBottoms;
-        [SerializeField] private TMP_Text[] markerLetters, wireLetters;
-        [SerializeField] private RectTransform cursor, progressFill;
-        [SerializeField] private TMP_Text timer, progress;
-        [SerializeField] private Image failureTint;
-        private static readonly Color[] Colors = {
-            new Color32(231, 76, 60, 255), new Color32(52, 152, 219, 255),
-            new Color32(241, 196, 15, 255), new Color32(46, 204, 113, 255) };
-        private static readonly string[] Letters = { "R", "B", "Y", "G" };
+        [SerializeField] private Image[] targets, wires, segments;
+        [SerializeField] private Sprite[] letters, intact, cut;
+        [SerializeField] private Image cutter;
+        [SerializeField] private Sprite open, closed;
+        private BombModel lastModel;
+        private int previousCuts, confirmedIndex;
+        private double confirmUntil;
+        // 위, 오른쪽 위·아래, 아래, 왼쪽 아래·위, 가운데 순서의 7세그먼트 숫자입니다.
+        private static readonly int[] DigitMasks = {63,6,91,79,102,109,125,7,127,111};
 
-        // 교체 가능한 Image/TMP 참조를 씬 빌더에서 연결합니다. 색상 이외에도 문자를 함께 제공해 순서를 구분합니다.
-        public void Configure(BombGame controller, Image[] targets, TMP_Text[] targetLetters, Image[] tops, Image[] middles,
-            Image[] bottoms, TMP_Text[] letters, RectTransform selection, TMP_Text clock, TMP_Text counter, RectTransform fill, Image tint)
+        public void Configure(BombGame owner, Image[] markers, Image[] cables, Image[] display, Sprite[] symbols,
+            Sprite[] whole, Sprite[] clipped, Image tool, Sprite idle, Sprite snip)
         {
-            game = controller; markers = targets; markerLetters = targetLetters; wireTops = tops; wireMiddles = middles;
-            wireBottoms = bottoms; wireLetters = letters; cursor = selection; timer = clock; progress = counter; progressFill = fill; failureTint = tint;
+            game=owner; targets=markers; wires=cables; segments=display; letters=symbols;
+            intact=whole; cut=clipped; cutter=tool; open=idle; closed=snip;
         }
-        private void LateUpdate() { Refresh(); }
+        private void LateUpdate() => Refresh();
+
         public void Refresh()
         {
-            if (game == null || game.Model == null) return;
             var model = game.Model;
-            for (int i = 0; i < BombModel.WireCount; i++)
+            if (model == null) return;
+            if (lastModel != model) { lastModel=model; previousCuts=0; confirmUntil=double.PositiveInfinity; }
+            if (previousCuts != model.CutCount)
             {
-                int target = (int)model.Sequence[i], wire = (int)model.Wires[i];
-                markers[i].color = i < model.CutCount ? new Color32(149, 165, 166, 255) : Colors[target];
-                markerLetters[i].text = i < model.CutCount ? "-" : Letters[target];
-                wireTops[i].color = wireMiddles[i].color = wireBottoms[i].color = Colors[wire];
-                wireMiddles[i].enabled = !model.CutWires[i];
-                wireLetters[i].text = Letters[wire];
+                previousCuts=model.CutCount; confirmedIndex=model.SelectedIndex;
+                confirmUntil=model.TimeLeft-.14;
             }
-            cursor.anchoredPosition = new Vector2(-100 + model.SelectedIndex * 70, -50);
-            cursor.gameObject.SetActive(game.State == MiniGameState.Playing);
-            // 표시할 때만 소수를 올려 남은 시간이 있는데 00:00으로 보이는 것을 막습니다.
-            int centiseconds = (int)Math.Ceiling(model.TimeLeft * 100);
-            timer.text = $"{centiseconds / 100:00}:{centiseconds % 100:00}";
-            progress.text = $"절단 {game.Progress} / {game.Target}";
-            progressFill.anchorMax = new Vector2((float)game.Progress / game.Target, 1);
-            failureTint.enabled = game.State == MiniGameState.Failed;
+            for (int i=0;i<BombModel.WireCount;i++)
+            {
+                targets[i].sprite=letters[(int)model.Sequence[i]];
+                targets[i].enabled=i>=model.CutCount;
+                wires[i].sprite=(model.CutWires[i] ? cut : intact)[(int)model.Wires[i]];
+            }
+            // 선택 이동은 즉시 반영하고, 실제 절단 직후에만 닫힌 니퍼를 잠시 표시합니다.
+            bool snipping=model.SelectedIndex==confirmedIndex && model.TimeLeft>confirmUntil;
+            cutter.sprite=snipping ? closed : open;
+            cutter.rectTransform.sizeDelta=cutter.sprite.rect.size;
+            cutter.rectTransform.anchoredPosition=new Vector2(-22.5f+15*model.SelectedIndex,-24);
+            int value=(int)Math.Ceiling(model.TimeLeft*100);
+            for(int digit=3;digit>=0;digit--)
+            {
+                int mask=DigitMasks[value%10]; value/=10;
+                for(int i=0;i<7;i++) segments[digit*7+i].enabled=(mask & (1<<i))!=0;
+            }
         }
     }
 }

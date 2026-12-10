@@ -11,11 +11,18 @@ namespace GE.MiniGames.Baseball
         public BaseballModel Model { get; private set; }
         public override string GameId => "MiniGame13";
         public override int Progress => Model?.Hits ?? 0;
-        public override int Target => 7;
+        public override int Target => BaseballModel.Goal;
         // 실제 모델의 조작·목표·실패 조건을 안내하며, 공통 시작 화면과 씬 전용 View가 이 문구를 사용합니다.
         public override string StartInstructions =>
-            $"공 중심이 초록 타격존 안에 오면 SPACE!\n{Target}번 연속 타격하면 성공입니다.\n공이 오기 전이나 타격존 밖에서 치면 실패합니다.\n공을 놓쳐도 실패합니다.";
+            $"공 중심이 타격존 안에 오면 SPACE!\n{Target}번 연속 타격하면 성공입니다.\n공이 오기 전이나 타격존 밖에서 치면 실패합니다.\n공을 놓쳐도 실패합니다.";
         protected override void OnResetGame() { Model = new BaseballModel(); }
+
+        protected override void Update()
+        {
+            // 결과 화면 뒤에서도 스윙 후속 자세는 끝까지 재생합니다.
+            if (State == MiniGameState.Succeeded || State == MiniGameState.Failed) Model?.AdvanceSwing(Time.deltaTime);
+            base.Update();
+        }
         internal override void OnGameInput(GameButtons pressed)
         {
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
@@ -27,7 +34,7 @@ namespace GE.MiniGames.Baseball
 #endif
             if (Model == null) return;
             
-            // 새 눌림만 공격·선택으로 사용합니다. 방향 동시 입력은 기존 게임처럼 W→A→S→D 우선입니다.
+            // 공통 컨트롤러가 전달한 새 Space 입력에만 스윙과 판정을 시작합니다.
             if ((pressed & GameButtons.Space) != 0) Model.Swing();
             CheckResult();
         }

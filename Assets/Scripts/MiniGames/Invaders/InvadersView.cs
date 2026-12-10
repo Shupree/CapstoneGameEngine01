@@ -14,6 +14,13 @@ namespace GE.MiniGames.Invaders
         [SerializeField] private Image[] enemies, shields;
         [SerializeField] private RectTransform bulletLayer, progressFill;
         [SerializeField] private TMP_Text progress, lives;
+        [SerializeField] private Image[] shadows;
+        [SerializeField] private Sprite playerShot, enemyShot;
+
+        // 씬 빌더가 원본 그림자와 탄환을 연결합니다. 그림자는 적과 함께 움직이지만 피격 대상에서 제외합니다.
+        public void ConfigureArt(Image[] fleetShadows, Sprite friendly, Sprite hostile)
+        { shadows = fleetShadows; playerShot = friendly; enemyShot = hostile; }
+
         private readonly List<Image> bulletImages = new List<Image>();
 
         public void Configure(InvadersGame controller, Image ship, Image[] fleet, Image[] bunkers,
@@ -34,6 +41,9 @@ namespace GE.MiniGames.Invaders
             for (int i = 0; i < enemies.Length; i++)
             {
                 enemies[i].enabled = model.Enemies[i].Alive;
+                shadows[i].enabled = enemies[i].enabled;
+                Place(shadows[i], model.Enemies[i].Position + Vector2.up * (2 * InvadersRules.UnitsPerArtPixel),
+                    new Vector2(InvadersRules.EnemyWidth, InvadersRules.EnemyHeight));
                 Place(enemies[i], model.Enemies[i].Position, new Vector2(InvadersRules.EnemyWidth, InvadersRules.EnemyHeight));
             }
             for (int i = 0; i < shields.Length; i++)
@@ -42,7 +52,7 @@ namespace GE.MiniGames.Invaders
                 if (i >= model.Shields.Count) { shields[i].enabled = false; continue; }
                 shields[i].enabled = model.Shields[i].Alive;
                 // 원래 크기로 복구한 충돌 조각과 표시 크기를 같은 상수로 맞춥니다.
-                Place(shields[i], model.Shields[i].Position, Vector2.one * InvadersRules.ShieldPieceSize);
+                Place(shields[i], model.Shields[i].Position, InvadersRules.ShieldPieceSize);
             }
             // 표시 탄환만 재사용하며 충돌·발사 주기는 모델에서 처리합니다. 공통 상태 패널 아래 전용 계층에 둡니다.
             for (int i = 0; i < model.Bullets.Count; i++)
@@ -53,8 +63,8 @@ namespace GE.MiniGames.Invaders
                     image.name = "Bullet " + i; image.gameObject.SetActive(true); bulletImages.Add(image);
                 }
                 var bullet = model.Bullets[i]; var visual = bulletImages[i]; visual.enabled = true;
-                visual.color = bullet.FromPlayer ? new Color32(153, 246, 228, 255) : new Color32(251, 113, 133, 255);
-                Place(visual, bullet.Position, new Vector2(InvadersRules.BulletWidth, InvadersRules.BulletHeight));
+                visual.sprite = bullet.FromPlayer ? playerShot : enemyShot;
+                Place(visual, bullet.Position, visual.sprite.rect.size * InvadersRules.UnitsPerArtPixel);
             }
             for (int i = model.Bullets.Count; i < bulletImages.Count; i++) bulletImages[i].enabled = false;
             progress.text = $"처치 {game.Progress} / {game.Target}"; lives.text = $"목숨 {model.Lives}";
@@ -63,8 +73,11 @@ namespace GE.MiniGames.Invaders
 
         private static void Place(Image image, Vector2 center, Vector2 size)
         {
-            image.rectTransform.anchoredPosition = new Vector2(center.x - InvadersRules.Width / 2, InvadersRules.Height / 2 - center.y);
-            image.rectTransform.sizeDelta = size;
+            // 원본 타일의 반복 횟수를 보존하고 판정 중심에서 모든 게임 오브젝트를 같은 비율로 축소합니다.
+            var rect = image.rectTransform;
+            rect.anchoredPosition = new Vector2(center.x / InvadersRules.UnitsPerPixel - 50, 37.5f - center.y / InvadersRules.UnitsPerPixel);
+            rect.sizeDelta = size / InvadersRules.UnitsPerArtPixel;
+            rect.localScale = Vector3.one * InvadersRules.ArtScale;
         }
     }
 }

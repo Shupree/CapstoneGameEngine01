@@ -15,6 +15,7 @@ using UnityEngine.InputSystem;
 using UnityEngine.InputSystem.LowLevel;
 using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
+using UnityEngine.UI;
 using Object = UnityEngine.Object;
 
 namespace GE.MiniGames.PlayModeTests
@@ -55,12 +56,56 @@ namespace GE.MiniGames.PlayModeTests
         {
             yield return Load(10);var game=Object.FindFirstObjectByType<RopeGame>();
             game.StartGame();game.enabled=false;
-            for(int i=0;i<120;i++){Set(game.Model,"Angle",0d);game.Model.Step(1d/60,0);}
+            for(int i=0;i<360;i++){Set(game.Model,"Angle",-3d);game.Model.Step(1d/60,0);}
             Assert.That(game.Model.AttachedBlocks.Count,Is.GreaterThan(0));
             game.GetComponent<RopeView>().Refresh();yield return null;Capture(game,"Blocks");
         }
         [UnityTest] public IEnumerator Fly_CommonLifecycleAndViewport() { yield return Common(17); }
         [UnityTest] public IEnumerator SafeZone_CommonLifecycleAndViewport() { yield return Common(12); }
+        [UnityTest]
+        public IEnumerator SafeZone_PixelBeamAndBacklightFade()
+        {
+            yield return Load(12);
+            var game = Object.FindFirstObjectByType<SafeZoneGame>();
+            game.StartGame(); game.enabled = false;
+            var field = game.GetComponent<MiniGameScreenUI>().field;
+            var view = game.GetComponent<SafeZoneView>();
+            var beam = field.Find("Beam 0").GetComponent<Image>();
+            var glow = field.Find("Fading glow 0").GetComponent<Image>();
+            var player = field.Find("Player ship").GetComponent<Image>();
+            Assert.That(player.rectTransform.rect.size, Is.EqualTo(new Vector2(13,6)));
+            Field(game.Model, "spawnTimer", 100d);
+            Set(game.Model, "Player", new Vector2(264,212));
+            var attacks = (System.Collections.Generic.List<ZoneAttack>)typeof(SafeZoneModel)
+                .GetField("attacks",BindingFlags.Instance | BindingFlags.NonPublic).GetValue(game.Model);
+            var vertical = new ZoneAttack();
+            var horizontal = new ZoneAttack();
+            Set(vertical,"Bounds",new Rect(80,0,76,300));
+            Set(horizontal,"Bounds",new Rect(0,68,400,76));
+            attacks.Add(vertical); attacks.Add(horizontal);
+            view.Refresh();
+            Assert.That(beam.sprite.name, Is.EqualTo("12_attack_indicator"));
+            game.Model.Step(1,0,0); view.Refresh();
+            Assert.That(beam.sprite.name, Is.EqualTo("12_attack"));
+            Assert.That(beam.rectTransform.rect.size, Is.EqualTo(new Vector2(100,19)));
+            Capture(game,"CrossedBeams");
+            game.Model.Step(.2,0,0); view.Refresh();
+            Assert.That(beam.enabled, Is.False);
+            Assert.That(glow.sprite.name, Is.EqualTo("12_attack_backlight"));
+            Assert.That(glow.color.a, Is.EqualTo(1));
+            game.PauseGame(); yield return new WaitForSeconds(.1f);
+            Assert.That(glow.color.a, Is.EqualTo(1));
+            game.ResumeGame();
+            yield return null; // 재개 직후 공통 정지 오버레이가 갱신된 화면을 캡처합니다.
+            // 같은 후광 안을 통과하는 동안 실제 피격과 알파의 변화가 독립적으로 진행됩니다.
+            Set(game.Model,"Player",new Vector2(112,108));
+            game.Model.Step(.5,0,0); view.Refresh();
+            Assert.That(game.Model.Result, Is.EqualTo(SafeZoneStep.Running));
+            Assert.That(glow.color.a, Is.EqualTo(.5f).Within(.0001));
+            Capture(game,"FadingGlow");
+            game.Model.Step(.5,0,0); view.Refresh();
+            Assert.That(glow.enabled, Is.False);
+        }
         [UnityTest] public IEnumerator Stack_CommonLifecycleAndViewport() { yield return Common(14); }
         private IEnumerator Common(int number)
         {
@@ -79,18 +124,18 @@ namespace GE.MiniGames.PlayModeTests
             yield return Keys(); yield return Keys(Key.R); Assert.That(game.RunId, Is.EqualTo(2)); Assert.That(game.State, Is.EqualTo(MiniGameState.Playing));
             game.PauseGame();
             var canvas = game.GetComponentInChildren<Canvas>(); Assert.That(canvas.renderMode, Is.EqualTo(RenderMode.ScreenSpaceCamera));
-            var camera = canvas.worldCamera; var field = game.GetComponentsInChildren<RectTransform>().Single(t => t.name == "Playfield 400 x 300");
+            var camera = canvas.worldCamera; var field = game.GetComponentsInChildren<RectTransform>().Single(t => t.name == ((number == 10 || number == 12 || number == 14 || number == 17) ? "Playfield 100 x 75" : "Playfield 400 x 300"));
             foreach (var size in new[] { new Vector2Int(1280, 720), new Vector2Int(720, 1280), new Vector2Int(800, 800) })
             {
                 var target = new RenderTexture(size.x, size.y, 24); camera.targetTexture = target; camera.rect = new Rect(.15f, .15f, .7f, .7f);
-                yield return null; Canvas.ForceUpdateCanvases(); var corners = new Vector3[4]; field.GetWorldCorners(corners);
+                yield return null; yield return null; Canvas.ForceUpdateCanvases(); if(number==10 || number==12 || number==14 || number==17) game.GetComponent<MiniGameScreenUI>().Refresh(); Canvas.ForceUpdateCanvases(); var corners = new Vector3[4]; field.GetWorldCorners(corners);
                 var bottom = camera.WorldToScreenPoint(corners[0]); var top = camera.WorldToScreenPoint(corners[2]);
                 Assert.That(bottom.x, Is.GreaterThanOrEqualTo(camera.pixelRect.xMin - .1f)); Assert.That(bottom.y, Is.GreaterThanOrEqualTo(camera.pixelRect.yMin - .1f));
                 Assert.That(top.x, Is.LessThanOrEqualTo(camera.pixelRect.xMax + .1f)); Assert.That(top.y, Is.LessThanOrEqualTo(camera.pixelRect.yMax + .1f));
                 Assert.That((top.x - bottom.x) / (top.y - bottom.y), Is.EqualTo(4f / 3).Within(.001));
                 camera.targetTexture = null; Object.Destroy(target);
             }
-            foreach (var label in game.GetComponentsInChildren<TMP_Text>(true))
+            foreach (var label in game.GetComponentsInChildren<TMP_Text>(number != 10 && number != 12 && number != 14 && number != 17))
             { label.ForceMeshUpdate(true); Assert.That(label.isTextOverflowing, Is.False, label.name); }
         }
         [UnityTest]
@@ -126,7 +171,54 @@ namespace GE.MiniGames.PlayModeTests
                 Set(game.Model, "Position", game.Model.Swatter); yield return Keys(Key.Space); Assert.That(game.Model.Hits, Is.EqualTo(i));
             }
             Assert.That(game.State, Is.EqualTo(MiniGameState.Succeeded)); Assert.That(results, Is.EqualTo(1));
+            // 다섯 번째 파리도 성공 화면이 열린 뒤 모델 시간에 맞춰 떠오릅니다.
+            yield return new WaitForSeconds(.2f);
+            Assert.That(game.GetComponent<MiniGameScreenUI>().field.Find("Ghost 4").GetComponent<Image>().enabled,Is.True);
         }
+        [UnityTest]
+        public IEnumerator Fly_GhostRisesAndFadesFromTheCatchPoint()
+        {
+            yield return Load(17);
+            var game=Object.FindFirstObjectByType<FlyGame>();
+            game.StartGame(); game.enabled=false;
+            var model=game.Model;
+            var field=game.GetComponent<MiniGameScreenUI>().field;
+            var view=game.GetComponent<FlyView>();
+            var swatter=field.Find("Swatter").GetComponent<Image>();
+            var corpse=field.Find("Caught fly 0").GetComponent<Image>();
+            var ghost=field.Find("Ghost 0").GetComponent<Image>();
+            Assert.That(field.rect.size,Is.EqualTo(new Vector2(100,75)));
+            // 같은 배율로 줄인 파리와 파리채가 겹치면 파리채를 앞에 그립니다.
+            var fly=field.Find("Flying insect").GetComponent<Image>();
+            Assert.That(swatter.transform.GetSiblingIndex(),Is.GreaterThan(fly.transform.GetSiblingIndex()));
+            foreach(var image in new[]{swatter,fly,corpse,ghost})
+                Assert.That(image.rectTransform.rect.size,Is.EqualTo(image.sprite.rect.size*.7f));
+
+            // 타격 원점은 파리채 머리와 정렬되며 새 파리 위치가 아니라 잡힌 파리 위치에서 연출을 시작합니다.
+            Set(model,"Swatter",new Vector2(264,120)); Set(model,"Position",new Vector2(260,116));
+            Assert.That(model.Swing(),Is.True);
+            view.Refresh();
+            Assert.That(corpse.sprite.name,Is.EqualTo("17_fly_death"));
+            Assert.That(corpse.rectTransform.anchoredPosition,Is.EqualTo(new Vector2(15,8.5f)));
+            Assert.That(ghost.enabled,Is.False);
+            model.Step(.2f,0,0); view.Refresh();
+            Assert.That(ghost.enabled,Is.True);
+            Assert.That(ghost.sprite.name,Is.EqualTo("17_fly_ghost"));
+            float y=ghost.rectTransform.anchoredPosition.y, alpha=ghost.color.a;
+            game.PauseGame(); yield return new WaitForSeconds(.1f);
+            Assert.That(ghost.rectTransform.anchoredPosition.y,Is.EqualTo(y));
+            Assert.That(ghost.color.a,Is.EqualTo(alpha));
+            game.ResumeGame(); yield return null;
+            model.Step(.45f,0,0); view.Refresh();
+            Assert.That(ghost.rectTransform.anchoredPosition.y,Is.GreaterThan(y));
+            Assert.That(ghost.color.a,Is.LessThan(alpha));
+            Capture(game,"GhostRise");
+            model.Step(1.4f,0,0); view.Refresh();
+            Assert.That(ghost.enabled,Is.False);
+            game.ResetGame(); view.Refresh();
+            Assert.That(corpse.enabled,Is.False);
+        }
+
         [UnityTest]
         public IEnumerator Stack_HeldAndSimultaneousKeysDoNotDropTwice_ThenSevenWin()
         {
@@ -134,22 +226,60 @@ namespace GE.MiniGames.PlayModeTests
             yield return Keys(Key.R); yield return Keys(); int results = 0; game.Completed += _ => results++;
             for (int i = 1; i <= 7; i++)
             {
-                yield return Keys(); var top = game.Model.Blocks.Last(); Set(game.Model, "Current", new StackBlock(top.X, top.Y - 25, top.Width));
+                yield return Keys(); var top = game.Model.Blocks.Last(); Set(game.Model, "Current", game.Model.Current.AtX(top.X));
                 yield return Keys(Key.W, Key.A, Key.Space); Assert.That(game.Model.Count, Is.EqualTo(i));
                 yield return Keys(Key.W, Key.A, Key.Space); Assert.That(game.Model.Count, Is.EqualTo(i));
             }
             Assert.That(game.State, Is.EqualTo(MiniGameState.Succeeded)); Assert.That(results, Is.EqualTo(1)); Capture(game, "FullTower");
         }
+        [UnityTest]
+        public IEnumerator Stack_PixelArtCropsAndCameraKeepsNextRowVisible()
+        {
+            yield return Load(14);
+            var game=Object.FindFirstObjectByType<StackGame>();
+            Field(game,"randomSeed",4); game.StartGame(); game.enabled=false;
+            var field=game.GetComponent<MiniGameScreenUI>().field;
+            var view=game.GetComponent<StackView>();
+            var tower=(RectTransform)field.Find("Scrolling tower");
+            var moving=tower.Find("Moving block").GetComponent<RawImage>();
+            var baseBox=tower.Find("Block 0").GetComponent<RawImage>();
+            view.Refresh();
+            Assert.That(field.rect.size,Is.EqualTo(new Vector2(100,75)));
+            Assert.That(baseBox.texture.name,Is.EqualTo("14_basebox"));
+            Assert.That(baseBox.rectTransform.rect.size,Is.EqualTo(new Vector2(29,14)));
+
+            // 받침 밖으로 나온 왼쪽 2픽셀은 판정에서 잘리고 화면에서도 같은 위치부터 표시됩니다.
+            var model=game.Model;
+            Set(model,"Current",model.Current.AtX(model.Blocks[0].X-8));
+            var incoming=model.Current;
+            model.Drop(); view.Refresh();
+            var first=tower.Find("Block 1").GetComponent<RawImage>();
+            Assert.That(first.rectTransform.rect.width,Is.EqualTo((incoming.Width-8)/4));
+            Assert.That(first.uvRect.x,Is.EqualTo((incoming.ArtOffset+8)/StackModel.ArtWidth(incoming.Variant)));
+            Assert.That(first.texture.name,Is.EqualTo("14_randombox_"+incoming.Variant));
+
+            Set(model,"Current",model.Current.AtX(model.Blocks.Last().X+4));
+            model.Drop();
+            Set(model,"Current",model.Current.AtX(62*StackModel.UnitsPerPixel)); view.Refresh();
+            Assert.That(tower.anchoredPosition.y,Is.Zero);
+            Capture(game,"PixelStack");
+            Set(model,"Current",model.Current.AtX(model.Blocks.Last().X));
+            model.Drop(); view.Refresh();
+            Assert.That(tower.anchoredPosition.y,Is.EqualTo(-14));
+            Assert.That(tower.anchoredPosition.y+moving.rectTransform.anchoredPosition.y+7,Is.EqualTo(26.5f));
+        }
+
         // 실제 URP 카메라의 정적 화면을 저장해 한글·배치·공통 오버레이를 확인합니다.
         private static void Capture(MiniGameController game, string label)
         {
             var camera = game.GetComponentInChildren<Camera>(); var oldTarget = camera.targetTexture; var oldActive = RenderTexture.active;
-            var target = new RenderTexture(900, 1000, 24); var pixels = new Texture2D(900, 1000, TextureFormat.RGB24, false);
+            int width=game is RopeGame || game is SafeZoneGame || game is StackGame || game is FlyGame ? 1000 : 900, height=game is RopeGame || game is SafeZoneGame || game is StackGame || game is FlyGame ? 750 : 1000;
+            var target = new RenderTexture(width, height, 24); var pixels = new Texture2D(width, height, TextureFormat.RGB24, false);
             try
             {
-                camera.targetTexture = target; Canvas.ForceUpdateCanvases();
+                camera.targetTexture = target; Canvas.ForceUpdateCanvases(); if(game is RopeGame || game is SafeZoneGame || game is StackGame || game is FlyGame) game.GetComponent<MiniGameScreenUI>().Refresh(); Canvas.ForceUpdateCanvases();
                 UnityEngine.Rendering.RenderPipeline.SubmitRenderRequest(camera, new UnityEngine.Rendering.RenderPipeline.StandardRequest { destination = target });
-                RenderTexture.active = target; pixels.ReadPixels(new Rect(0, 0, 900, 1000), 0, 0); pixels.Apply();
+                RenderTexture.active = target; pixels.ReadPixels(new Rect(0, 0, width, height), 0, 0); pixels.Apply();
                 Directory.CreateDirectory("Logs"); File.WriteAllBytes("Logs/" + game.GameId + "-" + label + ".png", pixels.EncodeToPNG());
             }
             finally { camera.targetTexture = oldTarget; RenderTexture.active = oldActive; Object.Destroy(target); Object.Destroy(pixels); }

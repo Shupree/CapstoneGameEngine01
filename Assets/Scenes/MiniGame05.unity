@@ -1706,7 +1706,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 0
+  m_IsActive: 1
 --- !u!114 &425717917
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -1758,8 +1758,8 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 1, y: 1}
   m_AnchorMax: {x: 1, y: 1}
-  m_AnchoredPosition: {x: -356, y: -22}
-  m_SizeDelta: {x: 48, y: 48}
+  m_AnchoredPosition: {x: -201.6, y: -38.4}
+  m_SizeDelta: {x: 28.800001, y: 48}
   m_Pivot: {x: 1, y: 1}
 --- !u!1 &465755649
 GameObject:
@@ -2044,7 +2044,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 0
+  m_IsActive: 1
 --- !u!114 &518177011
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -2065,7 +2065,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Texture: {fileID: 2800000, guid: a4fce300bab6c4744b4e0db3f0a87789, type: 3}
+  m_Texture: {fileID: 2800000, guid: 05652faa11d4dff42b41b8e423a14ee0, type: 3}
   m_UVRect:
     serializedVersion: 2
     x: 0
@@ -2096,8 +2096,8 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 1, y: 1}
   m_AnchorMax: {x: 1, y: 1}
-  m_AnchoredPosition: {x: -272, y: -22}
-  m_SizeDelta: {x: 48, y: 48}
+  m_AnchoredPosition: {x: -115.200005, y: -28.800001}
+  m_SizeDelta: {x: 28.800001, y: 57.600002}
   m_Pivot: {x: 1, y: 1}
 --- !u!1 &528212981
 GameObject:
@@ -4733,6 +4733,8 @@ MonoBehaviour:
   startPanel: {fileID: 109479014}
   externalLives: 0
   usePixelField: 1
+  pixelCounter: 1
+  pixelBarFill: {fileID: 0}
 --- !u!1 &999448679
 GameObject:
   m_ObjectHideFlags: 0
@@ -7309,7 +7311,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 0
+  m_IsActive: 1
 --- !u!114 &1503108217
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -7330,7 +7332,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Texture: {fileID: 2800000, guid: 60860d3c79ecdc241918b980d0e64077, type: 3}
+  m_Texture: {fileID: 2800000, guid: 0c8534cd7b9148c4a9fd68ebb7fcad6e, type: 3}
   m_UVRect:
     serializedVersion: 2
     x: 0
@@ -7361,8 +7363,8 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 1, y: 1}
   m_AnchorMax: {x: 1, y: 1}
-  m_AnchoredPosition: {x: -118, y: -18}
-  m_SizeDelta: {x: 28, y: 28}
+  m_AnchoredPosition: {x: -28.800001, y: -38.4}
+  m_SizeDelta: {x: 28.800001, y: 48}
   m_Pivot: {x: 1, y: 1}
 --- !u!1 &1513078874
 GameObject:
@@ -7701,7 +7703,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 0
+  m_IsActive: 1
 --- !u!224 &1543296656
 RectTransform:
   m_ObjectHideFlags: 0
@@ -7718,8 +7720,8 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 1, y: 1}
   m_AnchorMax: {x: 1, y: 1}
-  m_AnchoredPosition: {x: -210, y: -10}
-  m_SizeDelta: {x: 208, y: 72}
+  m_AnchoredPosition: {x: -9.6, y: -19.2}
+  m_SizeDelta: {x: 230.40001, y: 76.8}
   m_Pivot: {x: 1, y: 1}
 --- !u!114 &1543296657
 MonoBehaviour:
@@ -7734,8 +7736,8 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.Image
   m_Material: {fileID: 0}
-  m_Color: {r: 0, g: 0, b: 0, a: 0.65}
-  m_RaycastTarget: 1
+  m_Color: {r: 0, g: 0, b: 0, a: 0.55}
+  m_RaycastTarget: 0
   m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
   m_Maskable: 1
   m_OnCullStateChanged:
@@ -8964,7 +8966,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 0
+  m_IsActive: 1
 --- !u!114 &2001122541
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -8985,7 +8987,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Texture: {fileID: 2800000, guid: 0c8534cd7b9148c4a9fd68ebb7fcad6e, type: 3}
+  m_Texture: {fileID: 2800000, guid: a4fce300bab6c4744b4e0db3f0a87789, type: 3}
   m_UVRect:
     serializedVersion: 2
     x: 0
@@ -9016,8 +9018,8 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 1, y: 1}
   m_AnchorMax: {x: 1, y: 1}
-  m_AnchoredPosition: {x: -218, y: -22}
-  m_SizeDelta: {x: 48, y: 48}
+  m_AnchoredPosition: {x: -67.200005, y: -38.4}
+  m_SizeDelta: {x: 28.800001, y: 48}
   m_Pivot: {x: 1, y: 1}
 --- !u!1 &2008246672
 GameObject:
@@ -9295,7 +9297,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 0
+  m_IsActive: 1
 --- !u!114 &2093930274
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -9316,7 +9318,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Texture: {fileID: 2800000, guid: 05652faa11d4dff42b41b8e423a14ee0, type: 3}
+  m_Texture: {fileID: 2800000, guid: 60860d3c79ecdc241918b980d0e64077, type: 3}
   m_UVRect:
     serializedVersion: 2
     x: 0
@@ -9347,8 +9349,8 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 1, y: 1}
   m_AnchorMax: {x: 1, y: 1}
-  m_AnchoredPosition: {x: -326, y: -22}
-  m_SizeDelta: {x: 24, y: 48}
+  m_AnchoredPosition: {x: -163.20001, y: -38.4}
+  m_SizeDelta: {x: 28.800001, y: 48}
   m_Pivot: {x: 1, y: 1}
 --- !u!1 &2098210264
 GameObject:

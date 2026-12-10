@@ -1,22 +1,56 @@
 using TMPro;
 using UnityEngine;
+using UnityEngine.UI;
 
 namespace GE.MiniGames.Baseball
 {
-    // 초록 타격존은 x=80, 반지름 21로 모델 판정과 동일합니다. 별도 타격 애니메이션은 사용하지 않습니다.
+    // 타격 순간의 자세와 타구를 모델 시간에 맞춰 그립니다. 투구와 타구는 동시에 화면에 있을 수 있습니다.
     public sealed class BaseballView : MonoBehaviour
     {
         [SerializeField] private BaseballGame game;
-        [SerializeField] private RectTransform ball;
+        [SerializeField] private Image batter, pitch, hitBall;
+        [SerializeField] private Sprite ready, swing, followThrough;
         [SerializeField] private TMP_Text score;
-        public void Configure(BaseballGame owner, RectTransform ballImage, TMP_Text label) { game = owner; ball = ballImage; score = label; }
-        private void LateUpdate() { Refresh(); }
+        private const float FieldHalfWidth = 50, FieldHalfHeight = 37.5f;
+        public const float StrikeCenterY = 52;
+        private const double SwingTime = .07, FollowThroughTime = .30, HitFlightTime = .32;
+
+        public void Configure(BaseballGame owner, Image player, Image ball, Image battedBall,
+            Sprite stance, Sprite contact, Sprite follow, TMP_Text progress)
+        {
+            game=owner; batter=player; pitch=ball; hitBall=battedBall;
+            ready=stance; swing=contact; followThrough=follow; score=progress;
+        }
+
+        private void LateUpdate() => Refresh();
+
         public void Refresh()
         {
-            if (game == null || game.Model == null) return;
-            ball.gameObject.SetActive(game.Model.Active);
-            ball.anchoredPosition = new Vector2((float)game.Model.BallX - 200, 0);
-            score.text = $"타격 {game.Model.Hits} / 7";
+            var model=game.Model;
+            if(model==null) return;
+            double elapsed=model.SwingElapsed;
+            batter.sprite=elapsed < SwingTime ? swing : elapsed < FollowThroughTime ? followThrough : ready;
+
+            pitch.enabled=model.Active;
+            if (pitch.enabled)
+            {
+                float x=(float)(model.BallX/BaseballModel.UnitsPerPixel);
+                // 투구는 타격존 중심 높이를 따라 수평으로 들어옵니다.
+                PlaceBall(pitch,x,StrikeCenterY);
+            }
+
+            hitBall.enabled=model.ContactX.HasValue && elapsed < HitFlightTime;
+            if (hitBall.enabled)
+            {
+                // 타격 위치에서 위쪽 오른편으로 타구를 보내고, 스윙 입력과 공의 반응을 같은 프레임에 표시합니다.
+                float t=(float)elapsed;
+                float contactX=(float)(model.ContactX.Value/BaseballModel.UnitsPerPixel);
+                PlaceBall(hitBall,contactX+260*t,StrikeCenterY-165*t);
+            }
+            score.text=$"{model.Hits}/{game.Target}";
         }
+
+        private static void PlaceBall(Image image,float x,float y) =>
+            image.rectTransform.anchoredPosition=new Vector2(x-FieldHalfWidth,FieldHalfHeight-y);
     }
 }
