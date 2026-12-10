@@ -7,7 +7,7 @@ namespace GE.MiniGames.DeadPixel
     // 정답 수에 따라 판을 확장하며 명도가 다른 한 칸을 찾습니다. Score는 이미 맞힌 문제 수입니다.
     public sealed class DeadPixelModel
     {
-        // 18문제를 맞히면 성공하며 15번째부터 마지막까지 6×6 판을 유지합니다.
+        // 18문제를 맞히면 성공하며 마지막 문제에서만 6×6 판을 사용합니다.
         public const int Goal = 18;
         // 하늘·풀·나무·토마토 등 앞선 미니게임의 원화 색 중 한 가지를 문제마다 선택합니다.
         private static readonly Color32[] Palette = {
@@ -19,9 +19,10 @@ namespace GE.MiniGames.DeadPixel
         public int CursorY { get; private set; } = 1;
         public int TargetIndex { get; private set; }
         public int Score { get; private set; }
-        public double TimeLeft { get; private set; } = 18;
-        // 6번째/10번째/15번째 문제부터 각각 4×4/5×5/6×6을 사용합니다.
-        public int BoardSize => Score >= 14 ? 6 : Score >= 9 ? 5 : Score >= 5 ? 4 : 3;
+        public const int Duration = 18;
+        public double TimeLeft { get; private set; } = Duration;
+        // 8번째/12번째/18번째 문제부터 각각 4×4/5×5/6×6을 사용합니다.
+        public int BoardSize => Score >= 17 ? 6 : Score >= 11 ? 5 : Score >= 7 ? 4 : 3;
         public Color BaseColor { get; private set; }
         public Color TargetColor { get; private set; }
         public DeadPixelStep Result { get; private set; }

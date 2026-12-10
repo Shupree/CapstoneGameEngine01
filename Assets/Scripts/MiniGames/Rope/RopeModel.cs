@@ -38,7 +38,9 @@ namespace GE.MiniGames.Rope
         public const double UnitsPerArtPixel = RopeModel.UnitsPerPixel * ArtScale;
         public double Width => Shape.Width * UnitsPerArtPixel;
         public double Height => Shape.Height * UnitsPerArtPixel;
-        public double Weight => Shape.Weight;
+        // 무게와 다음 생성까지의 시간을 함께 늘려 단위 시간당 평균 하중을 유지합니다.
+        public const double LoadScale = 1.2;
+        public double Weight => Shape.Weight * LoadScale;
         public RopeBlock(int variant) { Variant = variant; }
     }
     // GE_JSH의 물건·충격·돌풍·적재 토크를 60Hz로 계산합니다. 상태 전환은 기존 컨트롤러가 담당합니다.
@@ -74,7 +76,7 @@ namespace GE.MiniGames.Rope
             else if(Math.Abs(torque)>95)x=-Math.Sign(torque)*(45+random.NextDouble()*58);
             int variant = random.Next(BlockShape.All.Length);
             var block = new RopeBlock(variant) { X=x, Y=30 };
-            block.Speed = 170 + (block.Weight-1.1)*25 + random.NextDouble()*30;
+            block.Speed = 170 + (block.Shape.Weight-1.1)*25 + random.NextDouble()*30;
             falling.Add(block);
         }
 
@@ -106,7 +108,7 @@ namespace GE.MiniGames.Rope
             while(accumulator+1e-10>=step && Result==RopeStep.Running)
             {
                 accumulator-=step;ticks++;spawnTimer-=step;
-                if(spawnTimer<=1e-10 && ticks<Duration*60){Spawn();spawnTimer=.85+random.NextDouble()*.35;}
+                if(spawnTimer<=1e-10 && ticks<Duration*60){Spawn();spawnTimer=(.85+random.NextDouble()*.35)*RopeBlock.LoadScale;}
                 // 빈 판에는 자동 기울기와 돌풍을 적용하지 않습니다. A/D 조작과 기존 관성은 계속 반영합니다.
                 if (attached.Count > 0) gustTimer-=step;
                 if(attached.Count > 0 && gustTimer<=1e-10){velocity+=(random.NextDouble()>.5?1:-1)*(35+random.NextDouble()*30);gustTimer=1.1+random.NextDouble()*.8;}

@@ -46,11 +46,11 @@ namespace GE.MiniGames.PlayModeTests
             }
         }
         private MonoBehaviour manager;
-        // 후반 6000은 약 493을 유지하고 실제 거리 적분도 같은 속도로 18000에서 종료해야 합니다.
+        // 후반 600은 약 493을 유지하고 실제 거리 적분도 같은 속도로 12600에서 종료해야 합니다.
         [UnityTest]
-        public IEnumerator LateRun_HoldsReducedSpeedThroughFinal6000AndStopsAtGoal()
+        public IEnumerator LateRun_HoldsReducedSpeedThroughFinal600AndStopsAtGoal()
         {
-            foreach(float distance in new[]{12000f,15000f,17900f})
+            foreach(float distance in new[]{12000f,12300f,12500f})
             {
                 using(var model=new DinoModel(new DinoRules(),Art,new DinoObstacle[0]))
                 {
@@ -59,7 +59,7 @@ namespace GE.MiniGames.PlayModeTests
                     float moved=model.Distance-distance;
                     Assert.That(moved,Is.EqualTo(49.3051f).Within(.08f));
                     Assert.That(model.CurrentSpeed,Is.EqualTo(493.051f).Within(.001f));
-                    model.Step(30);Assert.That(model.Result,Is.EqualTo(DinoStep.Success));Assert.That(model.Distance,Is.EqualTo(18000));
+                    model.Step(30);Assert.That(model.Result,Is.EqualTo(DinoStep.Success));Assert.That(model.Distance,Is.EqualTo(12600));
                 }
                 yield return null;
             }
@@ -76,7 +76,7 @@ namespace GE.MiniGames.PlayModeTests
             {
                 var sequence=third<0?new[]{first,second}:new[]{first,second,variants[third]};
                 var rules=new DinoRules {goalDistance=50000};var course=new DinoObstacle[sequence.Length];
-                float x=18000+rules.DinosaurFront+speed*.9f;
+                float x=12600+rules.DinosaurFront+speed*.9f;
                 for(int i=0;i<course.Length;i++)
                 {
                     if(i>0)
@@ -88,7 +88,7 @@ namespace GE.MiniGames.PlayModeTests
                 }
                 using(var model=new DinoModel(rules,Art,course))
                 {
-                    typeof(DinoModel).GetProperty("Distance").SetValue(model,18000f);var jumped=new HashSet<int>();
+                    typeof(DinoModel).GetProperty("Distance").SetValue(model,12600f);var jumped=new HashSet<int>();
                     for(int tick=0;tick<480 && model.Result==DinoStep.Running;tick++)
                     {
                         bool duck=false;
@@ -336,7 +336,7 @@ namespace GE.MiniGames.PlayModeTests
             Assert.That(game.Model.Distance, Is.Zero); Assert.That(game.Model.Height, Is.Zero); Assert.That(game.Model.Velocity, Is.Zero);
         }
 
-        [UnityTest] public IEnumerator SavedCourse_Reaches18000AndFlag_AtDifferentFrameRates()
+        [UnityTest] public IEnumerator SavedCourse_Reaches12600AndFlag_AtDifferentFrameRates()
         {
             yield return Load(); var game = Object.FindFirstObjectByType<DinoGame>(); game.KeyboardInputEnabled = false; game.enabled = false;
             foreach (float dt in new[] { 1f/30, 1f/60, 1f/144 })
@@ -350,8 +350,8 @@ namespace GE.MiniGames.PlayModeTests
                     AutoJump(model,jumped); Frame(game,dt);
                     if (!capturedFlag && model.FlagX < model.Rules.viewport.x) { Capture(game,"Finish-Approach"); capturedFlag = true; }
                 }
-                Assert.That(game.State, Is.EqualTo(MiniGameState.Succeeded)); Assert.That(model.Distance, Is.EqualTo(18000));
-                Assert.That(model.Progress01, Is.EqualTo(1)); Assert.That(model.Elapsed, Is.InRange(18000d/model.Rules.MaximumSpeed,18000d/model.Rules.SpeedAtDistance(0)));
+                Assert.That(game.State, Is.EqualTo(MiniGameState.Succeeded)); Assert.That(model.Distance, Is.EqualTo(12600));
+                Assert.That(model.Progress01, Is.EqualTo(1)); Assert.That(model.Elapsed, Is.InRange(12600d/model.Rules.MaximumSpeed,12600d/model.Rules.SpeedAtDistance(0)));
                 int simulations = model.Physics.SimulationCount; Frame(game,1,16);
                 Assert.That(model.Physics.SimulationCount, Is.EqualTo(simulations)); Assert.That(resultCount, Is.EqualTo(1));
                 Capture(game,"Success"); game.Completed -= handler; game.ResetGame(); yield return null;

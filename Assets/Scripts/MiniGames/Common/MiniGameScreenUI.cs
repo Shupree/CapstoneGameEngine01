@@ -77,6 +77,13 @@ namespace GE.MiniGames
             RefreshStartPanel();
         }
 
+        // 결과 캔버스의 PASS와 실제 플레이 필드에서 동일한 픽셀 배율을 선택합니다.
+        internal static float PixelZoom(Rect viewport, Vector2 source)
+        {
+            float fit = Mathf.Min(viewport.width / source.x, viewport.height / source.y);
+            return fit >= 1f ? Mathf.Floor(fit) : fit;
+        }
+
         // 카메라의 실제 표시 영역에 들어가는 가장 큰 정수 배율로 화면 전체를 확대합니다.
         // 메인 게임기가 원본보다 작게 표시되는 경우에도 동일 배율로 축소해 네 변을 보존합니다.
         private void FitPixelField(RectTransform safe)
@@ -85,8 +92,7 @@ namespace GE.MiniGames
             Rect viewport = screenCanvas.pixelRect;
             if (viewport.width <= 0 || viewport.height <= 0) return;
             Vector2 source = field.rect.size;
-            float fit = Mathf.Min(viewport.width / source.x, viewport.height / source.y);
-            float zoom = fit >= 1f ? Mathf.Floor(fit) : fit;
+            float zoom = PixelZoom(viewport, source);
             float unitsPerPixel = surface.rect.width / viewport.width;
             float frameScale = source.x * zoom * unitsPerPixel / safe.rect.width;
             safe.localScale = new Vector3(frameScale, frameScale, 1);

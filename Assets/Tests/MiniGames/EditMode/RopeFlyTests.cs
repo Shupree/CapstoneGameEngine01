@@ -33,7 +33,7 @@ namespace GE.MiniGames.Tests
                         { area++; bottom=System.Math.Min(bottom,y); top=System.Math.Min(top,texture.height-1-y); }
                         Assert.That(shape.Top[x],Is.EqualTo(top)); Assert.That(shape.Bottom[x],Is.EqualTo(bottom));
                     }
-                    Assert.That(shape.Weight,Is.EqualTo(1.1+(area-66)*1.6/182).Within(.00001));
+                    Assert.That(block.Weight,Is.EqualTo((1.1+(area-66)*1.6/182)*1.2).Within(.00001));
                 }
             }
             finally { Object.DestroyImmediate(texture); }
@@ -85,12 +85,14 @@ namespace GE.MiniGames.Tests
                     int next=model.FallingBlocks.Count+model.AttachedBlocks.Count;
                     if(next>count)
                     {
-                        Assert.That(next-count,Is.EqualTo(1));Assert.That(tick-lastTick,Is.GreaterThanOrEqualTo(51));
+                        // 0.85~1.2초의 1.2배를 60Hz 틱으로 올림합니다.
+                        Assert.That(next-count,Is.EqualTo(1));
+                        if(count>0) Assert.That(tick-lastTick,Is.InRange(62,87));
                         foreach(var block in model.FallingBlocks)Assert.That(block.Speed,Is.InRange(170,240));
                         lastTick=tick;count=next;
                     }
                 }
-                Assert.That(count,Is.InRange(15,21));Assert.That(model.Result,Is.EqualTo(RopeStep.Success));
+                Assert.That(count,Is.InRange(13,17));Assert.That(model.Result,Is.EqualTo(RopeStep.Success));
             }
         }
         // 상태를 강제로 고정하지 않고 판의 각도·관성을 보고 A/D를 바꿔 여러 적재 순서를 끝까지 버팁니다.

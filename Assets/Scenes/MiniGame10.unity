@@ -1310,6 +1310,7 @@ MonoBehaviour:
   game: {fileID: 961013720}
   field: {fileID: 1944956654}
   pivot: {fileID: 223736157}
+  indicatorArt: {fileID: 21300000, guid: 1de4ca90e6b7f9644b7f4e1f49cf6db7, type: 3}
   blockArt:
   - {fileID: 21300000, guid: c8a1dd20eeda4584086206ce8910aa74, type: 3}
   - {fileID: 21300000, guid: 0340d9a5856d08343bf8cc4631bceede, type: 3}

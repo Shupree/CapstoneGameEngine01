@@ -113,16 +113,16 @@ namespace GE.MiniGames.Tests
             }
             Assert.That(unchanged/1200d,Is.InRange(.30,.36));
         }
-        // 입력 속도는 그대로이며 모든 바람에 80%가 적용되고 실제 역풍만 1.04초로 늘어납니다.
+        // 입력 속도는 그대로이며 모든 바람에 88%가 적용되고 실제 역풍만 1.04초로 늘어납니다.
         [Test]
-        public void Gust_WindIsTwentyPercentWeaker_AndReverseLastsOnePointZeroFour()
+        public void Gust_WindUsesSharedScale_AndReverseLastsOnePointZeroFour()
         {
-            var normal=new GustModel(0);Assert.That(normal.WindForce,Is.EqualTo(-132));normal.Step(.1);
-            Assert.That(normal.WindForce,Is.EqualTo(-(165+.1*5.5+Math.Sin(.5)*20)*.8).Within(1e-8));
+            var normal=new GustModel(0);Assert.That(normal.WindForce,Is.EqualTo(-145.2).Within(1e-8));normal.Step(.1);
+            Assert.That(normal.WindForce,Is.EqualTo(-(165+.1*5.5+Math.Sin(.5)*20)*.88).Within(1e-8));
             var warning=new GustModel(0);Set(warning,"Warning",true);Field(warning,"phaseTimer",10d);warning.Step(.1);
-            Assert.That(warning.WindForce,Is.EqualTo(-44));
+            Assert.That(warning.WindForce,Is.EqualTo(-48.4).Within(1e-8));
             var reverse=new GustModel(0);Set(reverse,"Warning",true);Field(reverse,"phaseTimer",0d);reverse.Step(1d/120);
-            Assert.That(reverse.WindDirection,Is.EqualTo(1));Assert.That(reverse.WindForce,Is.EqualTo(44));
+            Assert.That(reverse.WindDirection,Is.EqualTo(1));Assert.That(reverse.WindForce,Is.EqualTo(48.4).Within(1e-8));
             reverse.Step(124d/120);Assert.That(reverse.StopActive,Is.True);
             reverse.Step(1d/120);Assert.That(reverse.StopActive,Is.False);
             var unchanged=new GustModel(1);Set(unchanged,"Warning",true);Field(unchanged,"phaseTimer",0d);unchanged.Step(1d/120);
@@ -241,14 +241,14 @@ namespace GE.MiniGames.Tests
             for(int i=0;i<18;i++)
             {
                 // 문제 번호의 경계와 확장된 판의 끝 칸까지 이동/선택이 같은 크기를 사용하는지 검사합니다.
-                int size=i>=14?6:i>=9?5:i>=5?4:3;
+                int size=i>=17?6:i>=11?5:i>=7?4:3;
                 Assert.That(model.BoardSize,Is.EqualTo(size));
                 Assert.That(model.TargetIndex,Is.InRange(0,size*size-1));
                 while(model.CursorX!=model.TargetIndex%size) model.Move(model.TargetIndex%size-model.CursorX,0);
                 while(model.CursorY!=model.TargetIndex/size) model.Move(0,model.TargetIndex/size-model.CursorY);
                 int previousX=model.CursorX, previousY=model.CursorY;
                 model.Select();
-                // 6/10/15번째 판 확장 시점도 커서를 중앙으로 되돌리지 않습니다.
+                // 8/12/18번째 판 확장 시점도 커서를 중앙으로 되돌리지 않습니다.
                 Assert.That(model.CursorX,Is.EqualTo(previousX)); Assert.That(model.CursorY,Is.EqualTo(previousY));
             }
             Assert.That(model.Result,Is.EqualTo(DeadPixelStep.Success)); Assert.That(model.TimeLeft,Is.EqualTo(17));

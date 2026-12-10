@@ -16,8 +16,8 @@ namespace GE.MiniGames.Dino
         public float dinosaurLeft = 60, groundFromTop = 216;
         [Min(1)] public float speed = 299;
         [Min(1)] public float jumpSpeed = 600, gravity = 1800;
-        [Min(1)] public float goalDistance = 18000;
-        // 목표 지점 18000을 그대로 사용합니다. 진행도·가속·코스 종료가 같은 거리를 참조합니다.
+        [Min(1)] public float goalDistance = 12600;
+        // 목표 지점 12600을 그대로 사용합니다. 진행도와 코스 종료가 같은 거리를 참조합니다.
         public float GoalDistance => goalDistance;
         // 장애물 간격은 기존 속도 곡선으로 설계하고, 실제 가로 이동에만 감속을 적용합니다.
         private const float ObstacleSpeedScale = .85f;

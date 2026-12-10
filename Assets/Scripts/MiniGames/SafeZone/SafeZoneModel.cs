@@ -28,7 +28,9 @@ namespace GE.MiniGames.SafeZone
     public sealed class ZoneBacklight
     {
         public Rect Bounds { get; }
-        public double TimeLeft { get; internal set; } = 1;
+        public const double Duration = .5;
+        // 후광은 광선이 꺼진 순간부터 0.5초 동안 유지됩니다.
+        public double TimeLeft { get; internal set; } = Duration;
         internal ZoneBacklight(Rect bounds) => Bounds = bounds;
     }
 

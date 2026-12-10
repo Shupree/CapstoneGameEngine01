@@ -48,7 +48,7 @@ namespace GE.MiniGames.Editor
             {
                 case 13: kind = "Baseball"; titleText = "야구"; controls = "SPACE  타격     TAB  일시정지"; hint = "공 중심이 타격존 안에 있을 때 누르세요."; progressLabel = "타격"; break;
                 case 11: kind = "Fishing"; titleText = "낚시"; controls = "SPACE  연타     TAB  일시정지"; hint = "영역 안에 물고기를 유지하세요."; progressLabel = "포획"; break;
-                case 16: kind = "Gust"; titleText = "강풍 버티기"; controls = "A / D  이동     TAB  일시정지"; hint = "바람 방향을 보고 양쪽 벽을 피하세요."; progressLabel = "버틴 시간"; break;
+                case 16: kind = "Gust"; titleText = "강풍 버티기"; controls = "A / D  연타     TAB  일시정지"; hint = "바람 방향을 보고 양쪽 벽을 피하세요."; progressLabel = "버틴 시간"; break;
                 case 15: kind = "Tomato"; titleText = "토마토 받기"; controls = "A / D  이동     TAB  일시정지"; hint = "빨간 토마토는 받고 회색 돌은 피하세요."; progressLabel = "받은 토마토"; break;
                 default: kind = "DeadPixel"; titleText = "틀린그림 찾기"; controls = "W A S D  선택     SPACE  확인"; hint = "색이 밝은 한 칸을 찾아 확인하세요."; progressLabel = "찾음"; break;
             }
@@ -125,10 +125,25 @@ namespace GE.MiniGames.Editor
                 edge.pivot=vertical ? new Vector2(side,.5f) : new Vector2(.5f,side);
                 edge.sizeDelta=vertical ? Vector2.right : Vector2.up;
             }
-            var status=Label("Puzzle status",field,font,"",new Vector2(0,32),new Vector2(98,9),4.5f,Color.white);
             var view=game.GetComponent<DeadPixelView>();
             if(view==null) view=game.gameObject.AddComponent<DeadPixelView>();
-            view.Configure(game,cells,cursor,status);
+            view.Configure(game,cells,cursor);
+            BuildPuzzleTimer(game.GetComponent<MiniGameScreenUI>());
+        }
+
+        // 세 하트와 두 자리 목표 수 사이에 남은 시간을 표시합니다.
+        public static void BuildPuzzleTimer(MiniGameScreenUI screen)
+        {
+            Sprite Load(string name) => AssetDatabase.LoadAssetAtPath<Sprite>("Assets/_Art/Sprites/08_dance/timer_"+name+".png");
+            var track=Panel("Time track",screen.field,new Vector2(0,31.5f),new Vector2(40,2),Color.white);
+            track.sprite=Load("track"); track.type=Image.Type.Tiled;
+            var fill=Panel("Time fill",track.transform,Vector2.zero,track.rectTransform.sizeDelta,Color.white);
+            fill.sprite=Load("fill"); fill.type=Image.Type.Tiled;
+            var rect=fill.rectTransform;
+            rect.anchorMin=rect.anchorMax=rect.pivot=new Vector2(0,.5f);
+            rect.anchoredPosition=Vector2.zero;
+            screen.pixelBarFill=rect;
+            if(screen.progressDigits?.Length>0) screen.pixelCounter=MiniGameScreenUI.PixelCounter.Objective;
         }
 
         // 원본 타자의 세 자세는 같은 60×57 틀을 공유해 홈 플레이트에 발을 고정한 채 교체합니다.
@@ -177,11 +192,10 @@ namespace GE.MiniGames.Editor
             var waterFish=At("Underwater fish",underwater,25,41);
             var waveSmall=Load("float_wave_animation_01");
             var wave=At("Ripple",waveSmall,18,27);
-            var shadow=At("Float shadow",Load("float_shadow"),31,30);
-            shadow.rectTransform.SetParent(wave.transform,false);
-            shadow.rectTransform.anchoredPosition=new Vector2(0,-.5f);
             var release=Load("float_release");
             var line=At("Fishing line",release,23,1);
+            // 찌의 불투명 영역 중심에 맞추고 낚싯줄보다 앞에 그립니다.
+            var shadow=At("Float shadow",Load("float_shadow"),29,31);
             At("Capture track",Load("fishing_bar_track"),66,11);
             At("Progress track",Load("success_bar_track"),77,11);
             var capture=At("Capture zone",Load("fishing_player"),68,32);
@@ -194,7 +208,7 @@ namespace GE.MiniGames.Editor
             var timer=Label("Fishing time",field,font,"10.0",new Vector2(38,33),new Vector2(22,7),5,Color.white);
             var view=game.GetComponent<FishingView>();
             if(view==null) view=game.gameObject.AddComponent<FishingView>();
-            view.Configure(game,capture,marker,fill,waterFish,line,wave,release,Load("float_stress"),waveSmall,
+            view.Configure(game,capture,marker,fill,waterFish,line,wave,shadow,release,Load("float_stress"),waveSmall,
                 Load("float_wave_animation_02"),underwater,Load("fish_caught"),timer);
         }
 

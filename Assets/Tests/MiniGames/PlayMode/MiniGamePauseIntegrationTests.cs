@@ -94,7 +94,12 @@ namespace GE.MiniGames.PlayModeTests
             Assert.That(snake.State, Is.EqualTo(MiniGameState.Paused));
             Assert.That(overlay.gameObject.activeInHierarchy, Is.True);
             Assert.That(overlay.GetComponent<UnityEngine.UI.Image>().color, Is.EqualTo(new Color(0, 0, 0, 0.5f)));
-            Assert.That(overlay.GetComponentInChildren<TMP_Text>().text, Is.EqualTo("-PAUSED-"));
+            // 실제 정지 그림의 하단보다 TAB 안내 전체가 아래에 있어야 합니다.
+            var icon = (RectTransform)overlay.Find("PAUSE artwork");
+            var key = icon.GetComponentInChildren<TMP_Text>();
+            Assert.That(key.text, Is.EqualTo("TAB"));
+            Assert.That(RectTransformUtility.CalculateRelativeRectTransformBounds(icon,key.rectTransform).max.y,
+                Is.LessThan(icon.rect.yMin));
             Assert.That(overlay.GetComponentInParent<Canvas>().sortingOrder, Is.EqualTo(32767));
             var localOverlay = SceneManager.GetSceneByName("MiniGame01").GetRootGameObjects();
             Assert.That(Array.Exists(localOverlay, r => Array.Exists(r.GetComponentsInChildren<Transform>(true),

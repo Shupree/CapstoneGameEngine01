@@ -344,6 +344,7 @@ RectTransform:
   - {fileID: 194229953}
   - {fileID: 2023124747}
   - {fileID: 1461982627}
+  - {fileID: 1405735354}
   - {fileID: 2096226553}
   - {fileID: 267685899}
   - {fileID: 1004005337}
@@ -2189,6 +2190,7 @@ MonoBehaviour:
   waterFish: {fileID: 194229954}
   line: {fileID: 1461982628}
   wave: {fileID: 2023124748}
+  floatShadow: {fileID: 1405735355}
   lineRelease: {fileID: 21300000, guid: d621af46d13bc8146bb2ffb3882893bd, type: 3}
   lineStress: {fileID: 21300000, guid: 844d7e1d6210ae849a1a81f3939c3b94, type: 3}
   waveSmall: {fileID: 21300000, guid: a89fdc7391fb5504a8ce2fb02879d9c3, type: 3}
@@ -4054,11 +4056,11 @@ RectTransform:
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
-  m_Father: {fileID: 2023124747}
+  m_Father: {fileID: 190765375}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
-  m_AnchoredPosition: {x: 0, y: -0.5}
+  m_AnchoredPosition: {x: -13, y: 3}
   m_SizeDelta: {x: 16, y: 7}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &1405735355
@@ -5907,8 +5909,7 @@ RectTransform:
   m_LocalPosition: {x: 0, y: 0, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
-  m_Children:
-  - {fileID: 1405735354}
+  m_Children: []
   m_Father: {fileID: 190765375}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0.5, y: 0.5}

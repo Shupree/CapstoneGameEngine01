@@ -56,7 +56,7 @@ namespace GE.MiniGames.PlayModeTests
         [UnityTest]
         public IEnumerator PixelHud_GoalsAndFishingClockUseCommonNumbers()
         {
-            foreach(int n in new[]{1,3,5,8,10,11,12,13,14,15,17})
+            foreach(int n in new[]{1,3,5,8,10,11,12,13,14,15,17,18})
             {
                 yield return Load(n);
                 var ui=Object.FindFirstObjectByType<MiniGameScreenUI>();
@@ -78,6 +78,13 @@ namespace GE.MiniGames.PlayModeTests
                     Assert.That(digits[i].transform.GetSiblingIndex(),Is.GreaterThan(ui.field.GetSiblingIndex()));
                 }
                 Assert.That(ui.progressBackground.gameObject.activeSelf,Is.EqualTo(new[]{1,3,5,10,12,13,15,17}.Contains(n)));
+                // 색 찾기에서는 남은 시간이 절반이 되면 가운데 막대도 절반이 됩니다.
+                if(ui.game is DeadPixelGame puzzle)
+                {
+                    Assert.That(ui.pixelBarFill.rect.width,Is.EqualTo(40));
+                    puzzle.Model.Step(9); ui.Refresh();
+                    Assert.That(ui.pixelBarFill.rect.width,Is.EqualTo(20));
+                }
                 if(n==11) Assert.That(ui.field.Find("Fishing time").gameObject.activeSelf,Is.False);
                 if(ui.game is TomatoGame tomato)
                 {
@@ -153,12 +160,17 @@ namespace GE.MiniGames.PlayModeTests
         [UnityTest] public IEnumerator Gust_CommonLifecycleAndViewport() { yield return Common(16); }
         // 실제 키보드 유지 입력을 사용해 A/D·동시 입력·Space 무시·정지 후 해제 차단을 확인합니다.
         [UnityTest]
-        public IEnumerator Gust_HeldADMoves_SpaceIgnored_AndPauseBlocksHeldKey()
+        public IEnumerator Gust_TappedADMoves_SpaceIgnored_AndPauseBlocksHeldKey()
         {
             yield return Load(16);var game=Object.FindFirstObjectByType<GustGame>();
             yield return Keys(Key.R);yield return Keys();
             Set(game.Model,"PlayerX",200d);yield return Keys(Key.D);yield return new WaitForSeconds(.1f);
             Assert.That(game.Model.PlayerX,Is.GreaterThan(200));
+            // 첫 이동이 끝나면 계속 눌러도 바람에 밀려야 합니다.
+            yield return new WaitForSeconds(.08f);
+            double drift=game.Model.PlayerX;
+            yield return Keys(Key.D); yield return new WaitForSeconds(.06f);
+            Assert.That(game.Model.PlayerX,Is.LessThan(drift));
             Set(game.Model,"PlayerX",200d);yield return Keys(Key.A);yield return new WaitForSeconds(.1f);
             Assert.That(game.Model.PlayerX,Is.LessThan(200));
             Set(game.Model,"PlayerX",200d);yield return Keys(Key.Space);yield return new WaitForSeconds(.05f);
@@ -297,7 +309,16 @@ namespace GE.MiniGames.PlayModeTests
                     Field(fishing.Model,"target",150d); Field(fishing.Model,"moveTimer",100d);
                 }
                 else { Field(((GustGame)game).Model,"ticks",2159); Set(((GustGame)game).Model,"PlayerX",200d); }
-                yield return new WaitForSeconds(.1f);
+                if(game is FishingGame reel)
+                {
+                    yield return new WaitForSeconds(.3f);
+                    Assert.That(reel.ReelProgress,Is.InRange(.05f,.95f));
+                    var field=game.GetComponent<MiniGameScreenUI>().field;
+                    Assert.That(((RectTransform)field.Find("Underwater fish")).anchoredPosition.y,Is.GreaterThan(-8.5f));
+                    Capture(game,"Reeling");
+                    yield return new WaitForSeconds(.55f);
+                }
+                else yield return new WaitForSeconds(.1f);
                 Assert.That(game.State,Is.EqualTo(MiniGameState.Succeeded)); Assert.That(results,Is.EqualTo(1));
                 if(game is FishingGame) Capture(game,"FishingResult");
             }
@@ -314,6 +335,10 @@ namespace GE.MiniGames.PlayModeTests
             var capture=field.Find("Capture zone").GetComponent<Image>();
             var marker=field.Find("Fish marker").GetComponent<Image>();
             var line=field.Find("Fishing line").GetComponent<Image>();
+            // 수면 그림자는 찌 중심을 감싸며 줄보다 나중에 그려집니다.
+            var shadow=(RectTransform)field.Find("Float shadow");
+            Assert.That(shadow.GetSiblingIndex(),Is.GreaterThan(line.transform.GetSiblingIndex()));
+            Assert.That(shadow.anchoredPosition,Is.EqualTo(new Vector2(-13,3)));
             Assert.That(field.rect.size,Is.EqualTo(new Vector2(100,75)));
             Assert.That(capture.rectTransform.rect.size,Is.EqualTo(new Vector2(7,13)));
             // 물고기 중심이 초록 테두리 위에 도달하는 순간과 모델 판정의 경계를 맞춥니다.
@@ -331,6 +356,7 @@ namespace GE.MiniGames.PlayModeTests
             Set(model,"Progress",99.99d); Set(model,"FishY",150d); model.Step(1d/120);
             view.Refresh();
             Assert.That(model.Result,Is.EqualTo(FishingStep.Success));
+            Assert.That(shadow.gameObject.activeSelf,Is.False);
             // 성공 시 물고기 윗부분이 찌 하단에 닿고, 씬의 UI 그리기 순서에서도 찌보다 앞에 옵니다.
             var fish=field.Find("Underwater fish").GetComponent<Image>();
             Assert.That(fish.sprite.name,Is.EqualTo("11_fish_caught"));
@@ -341,6 +367,7 @@ namespace GE.MiniGames.PlayModeTests
             Capture(game,"Caught");
             game.ResetGame(); view.Refresh();
             Assert.That(fish.transform.GetSiblingIndex(),Is.LessThan(line.transform.GetSiblingIndex()));
+            Assert.That(shadow.gameObject.activeSelf,Is.True);
         }
 
         // 생성은 모델에서 담당하므로 테스트에서는 마지막 충돌 직전의 아이템만 주입합니다.

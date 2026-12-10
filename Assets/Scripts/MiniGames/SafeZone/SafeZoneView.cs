@@ -48,8 +48,8 @@ namespace GE.MiniGames.SafeZone
                 {
                     var backlight = model.Backlights[i];
                     Place(fadingGlows[i], backlight.Bounds);
-                    // 원본 알파에 남은 1초의 비율을 곱해 밝기만 선형으로 낮춥니다.
-                    fadingGlows[i].color = new Color(1, 1, 1, (float)backlight.TimeLeft);
+                    // 원본 알파에 남은 시간의 비율을 곱해 밝기만 선형으로 낮춥니다.
+                    fadingGlows[i].color = new Color(1, 1, 1, (float)(backlight.TimeLeft / ZoneBacklight.Duration));
                 }
             }
         }

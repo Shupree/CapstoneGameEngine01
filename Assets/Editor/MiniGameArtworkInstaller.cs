@@ -140,8 +140,12 @@ public static class MiniGameArtworkInstaller
         var existing=retry.GetComponent<Image>(); if(existing!=null) existing.color=Color.clear;
         var retryArt=Image("Retry artwork",retry.transform,Texture("fail_retry"),Vector2.zero,70); retryArt.raycastTarget=true;
         Text("Retry key",over.transform,font,"R / CLICK",new Vector2(0,-190),new Vector2(500,50),24);
-        Image("PAUSE artwork",paused,Texture("pause"),Vector2.zero,280);
-        Text("Pause key",paused,font,"TAB",new Vector2(0,-90),new Vector2(500,50),24);
+        var icon=Image("PAUSE artwork",paused,Texture("pause"),new Vector2(0,28),280);
+        // 부모 그림의 하단에 안내 상단을 고정해 캔버스 크기가 변해도 간격을 유지합니다.
+        var key=Text("Pause key",icon.transform,font,"TAB",Vector2.zero,new Vector2(500,50),24).rectTransform;
+        key.anchorMin=key.anchorMax=new Vector2(.5f,0);
+        key.pivot=new Vector2(.5f,1);
+        key.anchoredPosition=Vector2.down*12;
         var canvas=NewCanvas(manager.transform,null,100);
         var area=Rect("Minigame HUD viewport",canvas.transform,Vector2.zero,Vector2.zero); Stretch(area);
         var life=Rect("Lives",area,Vector2.zero,new Vector2(180,48)); life.anchorMin=life.anchorMax=new Vector2(0,1); life.pivot=new Vector2(0,1); life.anchoredPosition=new Vector2(14,-12);

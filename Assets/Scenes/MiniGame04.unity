@@ -176,7 +176,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: "SPACE \uC810\uD504 / S \uC219\uC774\uAE30 \xB7 18000 \uAC70\uB9AC \uB2EC\uB9AC\uAE30"
+  m_text: "SPACE \uC810\uD504 / S \uC219\uC774\uAE30 \xB7 12600 \uAC70\uB9AC \uB2EC\uB9AC\uAE30"
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: 6c368e90ed3d69c4e948e9a37b3d5b79, type: 2}
   m_sharedMaterial: {fileID: -2519454883644831193, guid: 6c368e90ed3d69c4e948e9a37b3d5b79, type: 2}
@@ -934,7 +934,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: "\uD06C\uB86C \uACF5\uB8E1\n\uBAA9\uD45C: \uAC70\uB9AC 18000\uAE4C\uC9C0
+  m_text: "\uD06C\uB86C \uACF5\uB8E1\n\uBAA9\uD45C: \uAC70\uB9AC 12600\uAE4C\uC9C0
     \uB2EC\uB9AC\uAE30\n\uC870\uC791: SPACE \uC810\uD504 / S \uC219\uC774\uAE30 \xB7
     R \uC2DC\uC791"
   m_isRightToLeft: 0
@@ -1797,7 +1797,7 @@ MonoBehaviour:
     speed: 299
     jumpSpeed: 600
     gravity: 1800
-    goalDistance: 18000
+    goalDistance: 12600
     firstArrivalSeconds: 2.5
     cactusSizes:
     - {x: 52, y: 36}

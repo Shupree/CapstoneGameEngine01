@@ -16,7 +16,9 @@ namespace GE.MiniGames.Fishing
         // 실제 모델의 조작·목표·실패 조건을 안내하며, 공통 시작 화면과 씬 전용 View가 이 문구를 사용합니다.
         public override string StartInstructions =>
             $"Space를 누를 때마다 위로 힘이 가해집니다.\n연타로 높이를 조절하세요. 길게 눌러도 힘은 한 번만 적용됩니다.\n물고기가 영역 밖에 있을 때만 10초 제한시간이 줄어듭니다.\n시간이 끝나기 전에 포획률 {Target}%를 채우면 성공!";
-        protected override void OnResetGame() { Model = new FishingModel(); }
+        // 포획 직후 물고기와 찌를 끌어올린 다음 결과 패널을 엽니다. 정지하면 연출도 함께 멈춥니다.
+        public float ReelProgress { get; private set; }
+        protected override void OnResetGame() { Model = new FishingModel(); ReelProgress = 0; }
         internal override void OnGameInput(GameButtons pressed)
         {
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
@@ -35,6 +37,12 @@ namespace GE.MiniGames.Fishing
         protected override void OnGameTick(float deltaTime)
         {
             if (Model == null) return;
+            if (Model.Result == FishingStep.Success)
+            {
+                ReelProgress = Mathf.Min(1, ReelProgress + deltaTime / .65f);
+                CheckResult();
+                return;
+            }
             bool captured = Model.Captured;
             int quarter = (int)(Model.Progress / 25);
             Model.Step(deltaTime);
@@ -48,7 +56,7 @@ namespace GE.MiniGames.Fishing
         }
         private void CheckResult()
         {
-            if (Model.Result == FishingStep.Success) Finish(MiniGameOutcome.Success, "포획 성공!");
+            if (Model.Result == FishingStep.Success && ReelProgress >= 1) Finish(MiniGameOutcome.Success, "포획 성공!");
             else if (Model.Result == FishingStep.Timeout && State == MiniGameState.Playing) { PlaySfx(RetroSound.FishLineSnap); Finish(MiniGameOutcome.Failure, "시간 초과!"); }
         }
         // 상태 전환 때 누른 Space는 해제 후 다시 눌러야 합니다. 정지 중 모델의 속도와 위치는 보존합니다.

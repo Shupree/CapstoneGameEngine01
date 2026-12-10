@@ -52,6 +52,30 @@ namespace GE.MiniGames.PlayModeTests
         }
         [UnityTest] public IEnumerator Rope_CommonLifecycleAndViewport() { yield return Common(10); }
         // 낙하와 적재가 실제 씬의 교체 View에도 표시되는 시점을 캡처합니다.
+        // 기울어진 판 위에서도 경로 폭과 상자 폭이 같고 낙하 중에는 높이만 변해야 합니다.
+        [UnityTest] public IEnumerator Rope_SlicedIndicatorMatchesVerticalDrop()
+        {
+            yield return Load(10);
+            var game=Object.FindFirstObjectByType<RopeGame>();
+            game.StartGame(); game.enabled=false;
+            var view=game.GetComponent<RopeView>();
+            var field=game.GetComponent<MiniGameScreenUI>().field;
+            game.Model.Step(.8,0); view.Refresh();
+            var box=(RectTransform)field.Find("Balance block");
+            var path=field.Find("Box indicator").GetComponent<Image>();
+            Assert.That(path.type,Is.EqualTo(Image.Type.Sliced));
+            Assert.That(path.sprite.border,Is.EqualTo(new Vector4(1,0,1,0)));
+            Assert.That(path.rectTransform.rect.width,Is.EqualTo(box.rect.width).Within(.001f));
+            var start=box.anchoredPosition;
+            Assert.That(path.rectTransform.anchoredPosition.x,Is.EqualTo(start.x));
+            game.Model.Step(.1,1); view.Refresh();
+            Assert.That(box.anchoredPosition.x,Is.EqualTo(start.x));
+            Assert.That(box.anchoredPosition.y,Is.LessThan(start.y));
+            Assert.That(box.localRotation,Is.EqualTo(Quaternion.identity));
+            Capture(game,"Indicator");
+            game.ResetGame(); view.Refresh();
+            Assert.That(path.gameObject.activeSelf,Is.False);
+        }
         [UnityTest] public IEnumerator Rope_NewBlocksRenderAfterLanding()
         {
             yield return Load(10);var game=Object.FindFirstObjectByType<RopeGame>();
@@ -99,11 +123,11 @@ namespace GE.MiniGames.PlayModeTests
             yield return null; // 재개 직후 공통 정지 오버레이가 갱신된 화면을 캡처합니다.
             // 같은 후광 안을 통과하는 동안 실제 피격과 알파의 변화가 독립적으로 진행됩니다.
             Set(game.Model,"Player",new Vector2(112,108));
-            game.Model.Step(.5,0,0); view.Refresh();
+            game.Model.Step(.25,0,0); view.Refresh();
             Assert.That(game.Model.Result, Is.EqualTo(SafeZoneStep.Running));
             Assert.That(glow.color.a, Is.EqualTo(.5f).Within(.0001));
             Capture(game,"FadingGlow");
-            game.Model.Step(.5,0,0); view.Refresh();
+            game.Model.Step(.25,0,0); view.Refresh();
             Assert.That(glow.enabled, Is.False);
         }
         [UnityTest] public IEnumerator Stack_CommonLifecycleAndViewport() { yield return Common(14); }

@@ -49,9 +49,28 @@ namespace GE.MiniGames
             if(legacy!=null) { legacy.alpha=visible?0:1; legacy.blocksRaycasts=!visible; }
             if(!visible) return;
             artwork.texture=state==MiniGameState.Succeeded?pass:state==MiniGameState.Failed?fail:pause;
-            // 원본 종횡비를 유지하고 고정 표시 영역 안에 맞춥니다.
-            var texture=artwork.texture;
-            if(texture!=null) artwork.rectTransform.sizeDelta=new Vector2(280,280f*texture.height/texture.width);
+            // PASS는 100×75 기준의 원화 배율로 확대하고, 결과 문구와 재시도 버튼을 그 아래로 내립니다.
+            bool success = state == MiniGameState.Succeeded;
+            var texture = artwork.texture;
+            if (texture != null)
+            {
+                float scale = 280f / texture.width;
+                Rect viewport = canvas.pixelRect;
+                if (success && viewport.width > 0 && viewport.height > 0)
+                {
+                    float zoom = MiniGameScreenUI.PixelZoom(viewport, new Vector2(100,75));
+                    scale = zoom * ((RectTransform)canvas.transform).rect.width / viewport.width;
+                }
+                artwork.rectTransform.sizeDelta = new Vector2(texture.width, texture.height) * scale;
+            }
+            reason.rectTransform.anchoredPosition = Vector2.down * (success ? 130 : 45);
+            ((RectTransform)retry.transform).anchoredPosition = Vector2.down * (success ? 210 : 145);
+            // 단독 실행에서도 정지 그림의 하단과 TAB 상단을 12만큼 띄우고 결과 전환 시 원래 위치로 복원합니다.
+            var stamp = artwork.rectTransform;
+            stamp.anchoredPosition = Vector2.up * (localPause ? 28 : 95);
+            hint.rectTransform.anchoredPosition = localPause
+                ? Vector2.up * (stamp.anchoredPosition.y + stamp.rect.yMin - 12 - hint.rectTransform.rect.yMax)
+                : Vector2.down * (success ? 275 : 210);
             reason.text=result?game.ResultReason:"";
             if(state==MiniGameState.Succeeded && !string.IsNullOrEmpty(sessionProgress)) reason.text=sessionProgress;
             if(state!=MiniGameState.Succeeded) sessionProgress=null;

@@ -99,7 +99,8 @@ namespace GE.MiniGames.Editor
             var clock=Label("Balance time",field,font,"18.0",new Vector2(40,33),new Vector2(18,8),5,Ink);
             var view=game.GetComponent<RopeView>();
             if(view==null) view=game.gameObject.AddComponent<RopeView>();
-            view.Configure(game,field,pivot,sprites,clock);
+            // 낙하 경로는 좌우 테두리를 지정한 슬라이스 스프라이트를 공유합니다.
+            view.Configure(game,field,pivot,sprites,Load("box_indicator"),clock);
         }
 
         // 그림자·바닥의 파리·파리채 위에 유령을 그려 파리채와 겹쳐도 상승 연출이 보입니다.

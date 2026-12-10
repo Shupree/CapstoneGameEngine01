@@ -14,11 +14,11 @@ namespace GE.MiniGames.Tests
         public void ObstacleSpeed_IsReducedAcrossTheCourse()
         {
             var rules=new DinoRules();
-            // 가로 이동에만 85%를 적용하고 마지막 6000에서는 같은 속도를 유지합니다.
+            // 가로 이동에만 85%를 적용하고 마지막 600에서는 같은 속도를 유지합니다.
             Assert.That(rules.SpeedAtDistance(12000),Is.EqualTo(493.051f).Within(.001));
             Assert.That(rules.SpeedAtDistance(15000),Is.EqualTo(493.051f).Within(.001));
             Assert.That(rules.SpeedAtDistance(0),Is.EqualTo(254.15f).Within(.001));
-            Assert.That(rules.SpeedAtDistance(rules.GoalDistance/2),Is.EqualTo(254.15f*1.705f).Within(.001));
+            Assert.That(rules.SpeedAtDistance(rules.GoalDistance/2),Is.EqualTo(254.15f*1.4935f).Within(.001));
             Assert.That(rules.SpeedAtDistance(rules.GoalDistance),Is.EqualTo(493.051f).Within(.001));
         }
         [Test]
@@ -27,8 +27,8 @@ namespace GE.MiniGames.Tests
             var rules = new DinoRules();
             Assert.That(rules.jumpSpeed * rules.jumpSpeed / (2 * rules.gravity), Is.EqualTo(100));
             Assert.That(rules.FlightTime, Is.EqualTo(2f / 3).Within(.00001));
-            // 추가 배수 없이 정확히 18000에서 종료해야 합니다.
-            Assert.That(rules.GoalDistance, Is.EqualTo(18000));
+            // 추가 배수 없이 정확히 12600에서 종료해야 합니다.
+            Assert.That(rules.GoalDistance, Is.EqualTo(12600));
             Assert.That(rules.GroundY, Is.EqualTo(84));
         }
 

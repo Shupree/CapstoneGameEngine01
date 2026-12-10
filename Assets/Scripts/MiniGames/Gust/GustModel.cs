@@ -2,7 +2,7 @@ using System;
 namespace GE.MiniGames.Gust
 {
     public enum GustStep { Running, Success, WallHit }
-    // A/D를 누르는 동안 이동하며 맞바람→예고→STOP을 고정 시간으로 진행합니다.
+    // A/D 한 번의 이동 구간을 받아 맞바람→예고→STOP을 고정 시간으로 진행합니다.
     public sealed class GustModel
     {
         public const int Duration = 18;
@@ -10,8 +10,8 @@ namespace GE.MiniGames.Gust
         public const double UnitsPerPixel = 4;
         public const double LeftWallContact = (12 + 5.5) * UnitsPerPixel;
         public const double RightWallContact = 100 * UnitsPerPixel - LeftWallContact;
-        // 이동 조작력은 유지하고 맞바람·예고·역풍의 힘만 기존 80%로 줄입니다.
-        private const double WindScale = .8;
+        // 연타 조작력과 전환 시간은 유지하고 맞바람·예고·역풍만 이전 대비 10% 강화합니다.
+        private const double WindScale = .88;
         private readonly Random random;
         private double accumulator, phaseTimer = 1.9;
         private int ticks;

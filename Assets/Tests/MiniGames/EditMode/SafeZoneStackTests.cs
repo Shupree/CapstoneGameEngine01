@@ -119,12 +119,12 @@ namespace GE.MiniGames.Tests
             model.Step(.2, 0, 0);
             Assert.That(model.Result, Is.EqualTo(SafeZoneStep.Running));
             Assert.That(model.Attacks, Is.Empty);
-            Assert.That(model.Backlights[0].TimeLeft, Is.EqualTo(1d));
+            Assert.That(model.Backlights[0].TimeLeft, Is.EqualTo(.5d));
             Property(model, "Player", new Vector2(198, 150));
-            model.Step(.5, 0, 0);
+            model.Step(.25, 0, 0);
             Assert.That(model.Result, Is.EqualTo(SafeZoneStep.Running));
-            Assert.That(model.Backlights[0].TimeLeft, Is.EqualTo(.5).Within(.00001));
-            model.Step(.5, 0, 0);
+            Assert.That(model.Backlights[0].TimeLeft, Is.EqualTo(.25).Within(.00001));
+            model.Step(.25, 0, 0);
             Assert.That(model.Backlights, Is.Empty);
         }
 

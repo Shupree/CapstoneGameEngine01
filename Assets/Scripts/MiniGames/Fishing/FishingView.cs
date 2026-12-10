@@ -8,17 +8,17 @@ namespace GE.MiniGames.Fishing
     public sealed class FishingView : MonoBehaviour
     {
         [SerializeField] private FishingGame game;
-        [SerializeField] private Image capture, marker, progress, waterFish, line, wave;
+        [SerializeField] private Image capture, marker, progress, waterFish, line, wave, floatShadow;
         [SerializeField] private Sprite lineRelease, lineStress, waveSmall, waveLarge, underwater, caught;
         [SerializeField] private TMP_Text timer;
         private const float TrackCenter = -1;
         private const float IndicatorCenter = 21.5f;
 
         public void Configure(FishingGame owner, Image area, Image fishMarker, Image fill, Image fish,
-            Image floatLine, Image ripple, Sprite release, Sprite stress, Sprite small, Sprite large,
+            Image floatLine, Image ripple, Image shadow, Sprite release, Sprite stress, Sprite small, Sprite large,
             Sprite fishIdle, Sprite fishCaught, TMP_Text clock)
         {
-            game=owner; capture=area; marker=fishMarker; progress=fill; waterFish=fish; line=floatLine; wave=ripple;
+            game=owner; capture=area; marker=fishMarker; progress=fill; waterFish=fish; line=floatLine; wave=ripple; floatShadow=shadow;
             lineRelease=release; lineStress=stress; waveSmall=small; waveLarge=large;
             underwater=fishIdle; caught=fishCaught; timer=clock;
         }
@@ -39,6 +39,8 @@ namespace GE.MiniGames.Fishing
             line.sprite=tension || success ? lineStress : lineRelease;
             wave.sprite=(int)(model.Elapsed*4)%2==0 ? waveSmall : waveLarge;
             wave.gameObject.SetActive(!success);
+            // 찌 앞의 수면 그림자는 낚아 올리는 순간 물결과 함께 숨깁니다.
+            floatShadow.gameObject.SetActive(!success);
             waterFish.sprite=success ? caught : underwater;
             waterFish.rectTransform.sizeDelta=waterFish.sprite.rect.size;
             // 잡힌 물고기의 윗부분을 찌 아래에 걸고, 겹치는 부분은 물고기가 앞에 오도록 그립니다.
@@ -49,7 +51,9 @@ namespace GE.MiniGames.Fishing
                 waterFish.transform.SetSiblingIndex(lineOrder);
             else if(!success && fishOrder>lineOrder)
                 waterFish.transform.SetSiblingIndex(wave.transform.GetSiblingIndex());
-            float fishDepth=success ? 46f : Mathf.Round(52+(float)(model.FishY-150)*.036f)-.5f;
+            // 공통 보간값으로 찌와 물고기를 함께 당겨 입과 찌 끝이 분리되지 않게 합니다.
+            float lift = Mathf.SmoothStep(0, 23, game.ReelProgress);
+            float fishDepth=success ? 46f-lift : Mathf.Round(52+(float)(model.FishY-150)*.036f)-.5f;
             waterFish.rectTransform.anchoredPosition=new Vector2(success ? -12f : -17f,37.5f-fishDepth);
             // 잡힌 원화의 입 위쪽 픽셀(11,0)에 찌 끝 픽셀(13,41)을 걸고, 재시도 때 수면 위치로 복귀시킵니다.
             var mouth = waterFish.rectTransform.anchoredPosition + new Vector2(3.5f,10.5f);

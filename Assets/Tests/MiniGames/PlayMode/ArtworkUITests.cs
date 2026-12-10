@@ -53,6 +53,10 @@ namespace GE.MiniGames.PlayModeTests
                 int count=0; game.Completed+=_=>count++;
                 game.StartGame(); game.PauseGame(); ui.Refresh();
                 Assert.That(Field<RawImage>(ui,"artwork").texture.name,Is.EqualTo("ui_2d_pause"));
+                // 단독 실행 화면도 실제 그림 크기를 기준으로 안내가 아래에 있는지 확인합니다.
+                var icon=Field<RawImage>(ui,"artwork").rectTransform;
+                var key=Field<TMP_Text>(ui,"hint").rectTransform;
+                Assert.That(key.anchoredPosition.y+key.rect.yMax,Is.LessThan(icon.anchoredPosition.y+icon.rect.yMin));
                 Assert.That(Field<CanvasGroup>(ui,"legacy").alpha,Is.Zero);
                 game.ResumeGame(); Finish(game,MiniGameOutcome.Failure); ui.Refresh();
                 Assert.That(Field<RawImage>(ui,"artwork").texture.name,Is.EqualTo("ui_2d_fail"));
@@ -161,7 +165,9 @@ namespace GE.MiniGames.PlayModeTests
             var old=camera.targetTexture; var active=RenderTexture.active;
             try
             {
+                // 캡처 해상도에 맞춘 원화 배율을 반영한 뒤 결과 화면을 읽습니다.
                 camera.targetTexture=target; Canvas.ForceUpdateCanvases();
+                game.GetComponent<MiniGameArtworkUI>().Refresh(); Canvas.ForceUpdateCanvases();
                 UnityEngine.Rendering.RenderPipeline.SubmitRenderRequest(camera,new UnityEngine.Rendering.RenderPipeline.StandardRequest {destination=target});
                 RenderTexture.active=target; pixels.ReadPixels(new Rect(0,0,900,1000),0,0); pixels.Apply();
                 Directory.CreateDirectory("Logs"); File.WriteAllBytes("Logs/Artwork-"+name+".png",pixels.EncodeToPNG());
