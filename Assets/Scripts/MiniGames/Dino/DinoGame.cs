@@ -14,6 +14,8 @@ namespace GE.MiniGames.Dino
         public DinoArt Art => art;
         public override string GameId => "MiniGame04";
         public override int Progress => Mathf.FloorToInt(Model?.Distance ?? 0);
+        // 장애물이 이동한 실제 거리를 진행 바에 반영합니다.
+        public override float ProgressRatio => Model?.Progress01 ?? 0;
         // HUD와 공통 결과 집계도 1.5배로 늘어난 실제 목표 거리를 사용합니다.
         public override int Target => Mathf.CeilToInt(Model?.Rules.GoalDistance ?? rules.GoalDistance);
         // 실제 모델의 조작·목표·실패 조건을 안내하며, 공통 시작 화면과 씬 전용 View가 이 문구를 사용합니다.

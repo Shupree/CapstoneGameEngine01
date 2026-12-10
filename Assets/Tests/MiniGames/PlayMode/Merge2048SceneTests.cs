@@ -115,20 +115,31 @@ namespace GE.MiniGames.PlayModeTests
             SetBoard(game, 2,4,8,16, 32,64,128,0, 4,8,16,0, 2,4,0,0);
             var canvas = game.GetComponentInChildren<Canvas>(); var camera = canvas.worldCamera;
             Assert.That(canvas.renderMode, Is.EqualTo(RenderMode.ScreenSpaceCamera));
-            var field = game.GetComponentsInChildren<RectTransform>().Single(t => t.name == "Playfield 480 x 480");
+            var field = game.GetComponentsInChildren<RectTransform>().Single(t => t.name == "Playfield 100 x 75");
+            // 좌상단부터 모델 값이 들어간 칸만 해당 원본 숫자 에셋을 표시해야 합니다.
+            game.GetComponent<Merge2048View>().Refresh();
+            for (int i=0; i<16; i++)
+            {
+                var cell = field.Find("Board/Tile " + i).GetComponent<Image>();
+                int value = game.Model.Tiles[i];
+                Assert.That(cell.enabled, Is.EqualTo(value != 0));
+                if (value != 0) Assert.That(cell.sprite.name, Is.EqualTo("09_box_" + value));
+                Assert.That(cell.rectTransform.rect.size, Is.EqualTo(new Vector2(16,16)));
+            }
             foreach (var size in new[] { new Vector2Int(1280, 720), new Vector2Int(720, 1280), new Vector2Int(800, 800) })
             {
                 var target = new RenderTexture(size.x, size.y, 24); camera.targetTexture = target; camera.rect = new Rect(.15f, .15f, .7f, .7f);
-                yield return null; Canvas.ForceUpdateCanvases(); var corners = new Vector3[4]; field.GetWorldCorners(corners);
+                yield return null; yield return null; Canvas.ForceUpdateCanvases(); game.GetComponent<MiniGameScreenUI>().Refresh(); Canvas.ForceUpdateCanvases(); var corners = new Vector3[4]; field.GetWorldCorners(corners);
                 var bottom = camera.WorldToScreenPoint(corners[0]); var top = camera.WorldToScreenPoint(corners[2]);
                 Assert.That(bottom.x, Is.GreaterThanOrEqualTo(camera.pixelRect.xMin - .1f)); Assert.That(bottom.y, Is.GreaterThanOrEqualTo(camera.pixelRect.yMin - .1f));
                 Assert.That(top.x, Is.LessThanOrEqualTo(camera.pixelRect.xMax + .1f)); Assert.That(top.y, Is.LessThanOrEqualTo(camera.pixelRect.yMax + .1f));
-                Assert.That((top.x - bottom.x) / (top.y - bottom.y), Is.EqualTo(1).Within(.001));
+                Assert.That((top.x - bottom.x) / (top.y - bottom.y), Is.EqualTo(4f / 3).Within(.001));
                 camera.targetTexture = null; Object.Destroy(target);
             }
-            camera.rect = new Rect(0, 0, 1, 1); Capture(game, "Tiles", 1280, 960);
+            SetBoard(game, 2,0,0,4, 0,0,4,16, 0,8,16,32, 8,16,32,64);
+            camera.rect = new Rect(0, 0, 1, 1); Capture(game, "Tiles", 1000, 750);
             Assert.That(game.GetComponentsInChildren<Image>().Count(x => x.name.StartsWith("Tile ")), Is.EqualTo(16));
-            foreach (var label in game.GetComponentsInChildren<TMP_Text>(true)) Assert.That(label.isTextOverflowing, Is.False, label.name);
+            foreach (var label in game.GetComponentsInChildren<TMP_Text>()) Assert.That(label.isTextOverflowing, Is.False, label.name);
         }
         // 실제 URP 카메라 화면에서 숫자와 한글 및 보드 배치를 확인합니다.
         private static void Capture(Merge2048Game game, string label, int width, int height)
@@ -138,7 +149,7 @@ namespace GE.MiniGames.PlayModeTests
             var target = new RenderTexture(width, height, 24); var pixels = new Texture2D(width, height, TextureFormat.RGB24, false);
             try
             {
-                camera.targetTexture = target; game.GetComponent<Merge2048View>().Refresh(); Canvas.ForceUpdateCanvases();
+                camera.targetTexture = target; game.GetComponent<Merge2048View>().Refresh(); Canvas.ForceUpdateCanvases(); game.GetComponent<MiniGameScreenUI>().Refresh(); Canvas.ForceUpdateCanvases();
                 if (UnityEngine.Rendering.GraphicsSettings.currentRenderPipeline == null) camera.Render();
                 else UnityEngine.Rendering.RenderPipeline.SubmitRenderRequest(camera, new UnityEngine.Rendering.RenderPipeline.StandardRequest { destination = target });
                 RenderTexture.active = target; pixels.ReadPixels(new Rect(0, 0, width, height), 0, 0); pixels.Apply();

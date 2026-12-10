@@ -61,32 +61,19 @@ namespace GE.MiniGames.Editor
             field.localScale = Vector3.one * 1.6f;
             field.gameObject.AddComponent<RectMask2D>();
             var label = Label("Status", field, font, "", new Vector2(0, 128), new Vector2(380, 32), 16, Ink);
-            if (safe)
-            {
-                // 겹치지 않는 80px 띠는 최대 5개이므로 고정 슬롯 5개로 충분합니다.
-                var regions = new Image[5];
-                for (int i = 0; i < regions.Length; i++) regions[i] = Panel("Attack " + i, field, Vector2.zero, Vector2.zero, Color.red);
-                var player = Panel("Player - replaceable sprite", field, Vector2.zero, new Vector2(20, 20), Ink);
-                owner.AddComponent<SafeZoneView>().Configure((SafeZoneGame)game, player.rectTransform, regions, label);
-                label.transform.SetAsLastSibling();
-            }
-            else
-            {
-                Panel("Floor", field, new Vector2(0, -150), new Vector2(400, 10), Ink);
-                var blocks = new Image[8];
-                for (int i = 0; i < blocks.Length; i++)
-                {
-                    blocks[i] = Panel("Block " + i + " - replaceable sprite", field, Vector2.zero, Vector2.zero,
-                        i % 2 == 0 ? new Color32(52, 152, 219, 255) : new Color32(46, 204, 113, 255));
-                    var outline = blocks[i].gameObject.AddComponent<Outline>(); outline.effectColor = Ink; outline.effectDistance = new Vector2(1, -1);
-                }
-                var moving = Panel("Moving block - replaceable sprite", field, Vector2.zero, Vector2.zero, new Color32(241, 196, 15, 255));
-                owner.AddComponent<StackView>().Configure((StackGame)game, blocks, moving, label);
-            }
+            label.gameObject.SetActive(false);
+            var safeFrame = Rect("Safe frame",canvasRoot,Vector2.zero,new Vector2(960,720));
+            var area = Rect("Game area",safeFrame,Vector2.zero,safeFrame.sizeDelta);
+            field.SetParent(area,false);
+            content.gameObject.SetActive(false);
+            var screen = owner.AddComponent<MiniGameScreenUI>();
+            screen.game=game; screen.surface=canvasRoot; screen.field=field; screen.playArea=area; screen.usePixelField=true;
+            if (safe) BuildSafeZoneField((SafeZoneGame)game,field,font);
+            else BuildStackField((StackGame)game,field,font);
             Label("Controls", content, font, safe ? "W A S D  이동     TAB  일시정지" : "W A S D / SPACE  블록 쌓기", new Vector2(0, -275), new Vector2(680, 40), 22, Color.white);
-            Label("Hint", content, font, safe ? "붉은 경고 영역을 피해 7초 동안 생존하세요." : "아래 블록과 겹칠 때 누르세요. 목표는 7개!", new Vector2(0, -313), new Vector2(680, 30), 19, new Color32(230, 126, 34, 255));
+            Label("Hint", content, font, safe ? "경고 영역을 피해 공격 18회를 회피하세요." : "아래 블록과 겹칠 때 누르세요. 목표는 7개!", new Vector2(0, -313), new Vector2(680, 30), 19, new Color32(230, 126, 34, 255));
             // 공통 UI가 R 시작·재시도, Tab 정지, 결과 표시를 담당합니다.
-            var overlay = Panel("Common state overlay", field, Vector2.zero, new Vector2(400, 300), new Color(.17f, .24f, .31f, .97f));
+            var overlay = Panel("Common state overlay", field.parent, Vector2.zero, new Vector2(400, 300), new Color(.17f, .24f, .31f, .97f));
             var title = Label("State title", overlay.transform, font, titleText, new Vector2(0, 103), new Vector2(380, 50), 26, Color.white);
             var body = Label("State instructions", overlay.transform, font, game.StartInstructions, new Vector2(0, 0), new Vector2(380, 140), 16, Color.white);
             var prompt = Label("State prompt", overlay.transform, font, "R로 시작", new Vector2(0, -108), new Vector2(380, 38), 20, new Color32(230, 126, 34, 255));
@@ -97,6 +84,62 @@ namespace GE.MiniGames.Editor
             if (safe) owner.GetComponent<SafeZoneView>().Refresh(); else owner.GetComponent<StackView>().Refresh();
             EditorSceneManager.SaveScene(scene, path); Debug.Log("SAFEZONE_STACK_SCENE_BUILT " + path);
         }
+        // 100×75 필드가 세로 광선의 양 끝을 자르며, 원본 스프라이트는 가로·세로 모두 동일한 배율로 그립니다.
+        public static void BuildSafeZoneField(SafeZoneGame game, RectTransform field, TMP_FontAsset font)
+        {
+            Sprite Load(string name) => AssetDatabase.LoadAssetAtPath<Sprite>("Assets/_Art/Sprites/12_undertale/12_"+name+".png");
+            Image Layer(string name, Sprite sprite)
+            {
+                var image=Panel(name,field,Vector2.zero,sprite.rect.size,Color.white);
+                image.sprite=sprite;
+                return image;
+            }
+
+            field.name="Playfield 100 x 75"; field.sizeDelta=new Vector2(100,75); field.anchoredPosition=Vector2.zero;
+            var background=field.GetComponent<Image>();
+            background.sprite=Load("background"); background.color=Color.white;
+            var glow=Load("attack_backlight");
+            var warning=Load("attack_indicator");
+            var laser=Load("attack");
+            // 이전 공격의 후광, 현재 후광, 광선 순서로 배치해 교차부에서도 광선 중심이 위에 보입니다.
+            var fading=new[] { Layer("Fading glow 0",glow), Layer("Fading glow 1",glow) };
+            var live=new[] { Layer("Live glow 0",glow), Layer("Live glow 1",glow) };
+            var beams=new[] { Layer("Beam 0",warning), Layer("Beam 1",warning) };
+            var ship=Layer("Player ship",Load("player"));
+            var counter=Label("Dodge count",field,font,"0/18",new Vector2(39,32.5f),new Vector2(18,8),5,Color.white);
+            var view=game.GetComponent<SafeZoneView>();
+            if(view==null) view=game.gameObject.AddComponent<SafeZoneView>();
+            view.Configure(game,ship.rectTransform,beams,live,fading,warning,laser,counter);
+        }
+
+        // 받침대가 그려진 배경을 탑과 함께 스크롤하고, 원본과 같은 하늘색으로 스크롤 공간을 채웁니다.
+        public static void BuildStackField(StackGame game, RectTransform field, TMP_FontAsset font)
+        {
+            const string folder="Assets/_Art/Sprites/14_stackblock/14_";
+            field.name="Playfield 100 x 75"; field.sizeDelta=new Vector2(100,75); field.anchoredPosition=Vector2.zero;
+            field.GetComponent<Image>().color=new Color32(72,115,186,255);
+            var tower=Rect("Scrolling tower",field,Vector2.zero,field.sizeDelta);
+            var background=Panel("Platform and sky",tower,Vector2.zero,field.sizeDelta,Color.white);
+            background.sprite=AssetDatabase.LoadAssetAtPath<Sprite>(folder+"background.png");
+
+            RawImage Slot(string name)
+            {
+                var image=Rect(name,tower,Vector2.zero,Vector2.zero).gameObject.AddComponent<RawImage>();
+                image.raycastTarget=false;
+                return image;
+            }
+            var art=new Texture2D[4];
+            art[0]=AssetDatabase.LoadAssetAtPath<Texture2D>(folder+"basebox.png");
+            for(int i=1;i<art.Length;i++) art[i]=AssetDatabase.LoadAssetAtPath<Texture2D>(folder+"randombox_"+i+".png");
+            var blocks=new RawImage[StackModel.Goal+1];
+            for(int i=0;i<blocks.Length;i++) blocks[i]=Slot("Block "+i);
+            var current=Slot("Moving block");
+            var counter=Label("Stack count",field,font,"0/7",new Vector2(39,32.5f),new Vector2(18,8),5,Color.white);
+            var view=game.GetComponent<StackView>();
+            if(view==null) view=game.gameObject.AddComponent<StackView>();
+            view.Configure(game,tower,blocks,current,art,counter);
+        }
+
         // 전용 정적 한글 폰트만 생성해 공용 폰트와 다른 미니게임 에셋에 영향을 주지 않습니다.
         private static TMP_FontAsset CreateFont(string instructions, string artPath)
         {

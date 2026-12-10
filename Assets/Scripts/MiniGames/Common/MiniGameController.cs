@@ -26,6 +26,8 @@ namespace GE.MiniGames
         public abstract string GameId { get; }
         public abstract int Progress { get; }
         public abstract int Target { get; }
+        // 진행 바에는 목표 비율을 전달합니다. 연속량을 쓰는 게임은 모델의 소수점 정밀도를 유지합니다.
+        public virtual float ProgressRatio => Target > 0 ? Mathf.Clamp01((float)Progress / Target) : 0;
         public virtual string StartInstructions => string.Empty;
         public bool KeyboardInputEnabled { get => keyboardInputEnabled; set { keyboardInputEnabled = value; FlushInput(); } }
         // Additive로 연결된 동안에는 MainGame 매니저가 Tab을 처리해 한 입력으로 두 번 전환되는 것을 막습니다.

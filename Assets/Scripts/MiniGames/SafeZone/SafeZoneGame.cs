@@ -16,6 +16,13 @@ namespace GE.MiniGames.SafeZone
         public override string StartInstructions =>
             $"W A S D를 눌러 이동하세요.\n한 줄기 또는 두 줄기 경고 영역이 1초 뒤 공격으로 바뀝니다.\n공격을 {Target}번 피하면 성공!\n공격 중인 영역에 닿으면 실패합니다.";
         protected override void OnResetGame() { Model = new SafeZoneModel(); }
+
+        protected override void Update()
+        {
+            // 마지막 광선도 결과 화면 뒤에서 후광만 1초간 이어집니다.
+            if (State == MiniGameState.Succeeded) Model?.AdvanceBacklights(Time.deltaTime);
+            base.Update();
+        }
         internal override void OnGameInput(GameButtons pressed)
         {
 #if UNITY_EDITOR || DEVELOPMENT_BUILD

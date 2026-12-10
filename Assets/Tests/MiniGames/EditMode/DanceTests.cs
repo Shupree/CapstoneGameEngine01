@@ -13,7 +13,7 @@ namespace GE.MiniGames.Tests
         public void AllRounds_UseExpectedLengthAndTime_AndWinAtTen()
         {
             var model = new DanceModel(1);
-            int[] lengths = { 4, 4, 4, 6, 6, 6, 8, 8, 8, 10 };
+            int[] lengths = { 4, 4, 4, 6, 6, 6, 8, 8, 8, 8 };
             for (int round = 1; round <= 10; round++)
             {
                 Assert.That(model.Round, Is.EqualTo(round)); Assert.That(model.Sequence.Count, Is.EqualTo(lengths[round - 1]));

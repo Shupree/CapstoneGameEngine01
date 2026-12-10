@@ -34,8 +34,6 @@ namespace GE.MiniGames.Editor
             var owner = new GameObject("MiniGame06 - Invaders");
             var game = owner.AddComponent<InvadersGame>();
             var font = CreateFont(game.StartInstructions);
-            var shipSprite = CreateSprite("Ship", new[] { "00011000", "00011000", "00111100", "01111110", "11111111", "11011011" });
-            var enemySprite = CreateSprite("Enemy", new[] { "01000010", "00111100", "01111110", "11011011", "11111111", "00100100" });
             var cameraRoot = new GameObject("Invaders Camera", typeof(Camera));
             cameraRoot.transform.SetParent(owner.transform, false);
             var camera = cameraRoot.GetComponent<Camera>(); camera.transform.position = new Vector3(0, 0, -10);
@@ -68,15 +66,15 @@ namespace GE.MiniGames.Editor
             {
                 Color color = i < 6 ? new Color32(251, 191, 100, 255) : i < 12 ? new Color32(167, 185, 250, 255) : new Color32(103, 216, 223, 255);
                 enemies[i] = Panel("Enemy " + (i + 1), field, Vector2.zero, new Vector2(32, 24), color);
-                enemies[i].sprite = enemySprite;
+
             }
             // 새 씬은 방어막 2개에 각각 6조각만 만들며, 배치와 크기는 모델 규칙을 따릅니다.
             var shields = new Image[2 * InvadersRules.ShieldPiecesPerShield];
-            for (int i = 0; i < shields.Length; i++) shields[i] = Panel("Shield piece " + (i + 1), field, Vector2.zero, Vector2.one * InvadersRules.ShieldPieceSize, new Color32(87, 170, 142, 255));
+            for (int i = 0; i < shields.Length; i++) shields[i] = Panel("Shield piece " + (i + 1), field, Vector2.zero, InvadersRules.ShieldPieceSize, new Color32(87, 170, 142, 255));
             var bulletLayer = Rect("Bullets", field, Vector2.zero, new Vector2(600, 480));
             var bullet = Panel("Bullet template - inactive", bulletLayer, Vector2.zero, new Vector2(4, 10), Mint);
             bullet.gameObject.SetActive(false);
-            var player = Panel("Player ship", field, Vector2.zero, new Vector2(32, 24), Mint); player.sprite = shipSprite;
+            var player = Panel("Player ship", field, Vector2.zero, new Vector2(32, 24), Mint);
             var health = Label("Lives", content, font, "목숨 1", new Vector2(-225, -279), new Vector2(150, 30), 21, Mint, TextAlignmentOptions.Left);
             Label("Mission", content, font, "적 18기 모두 처치하기", new Vector2(115, -279), new Vector2(370, 30), 19, Paper, TextAlignmentOptions.Right);
             Label("Controls", content, font, "A / D  이동    SPACE  연사    TAB  일시정지", new Vector2(0, -326), new Vector2(620, 32), 19, Paper);
@@ -91,6 +89,16 @@ namespace GE.MiniGames.Editor
             fields.ApplyModifiedPropertiesWithoutUndo();
             var view = owner.AddComponent<InvadersView>();
             view.Configure(game, player, enemies, shields, bullet, bulletLayer, counter, health, fill);
+            // 단독 생성 경로도 동일한 4:3 픽셀 필드를 사용합니다.
+            content.sizeDelta = new Vector2(960, 720);
+            var area = Rect("Game area", content, Vector2.zero, content.sizeDelta);
+            field.SetParent(area, false);
+            overlay.transform.SetParent(content, false);
+            foreach (Transform child in content)
+                if (child != area && child != overlay.transform) child.gameObject.SetActive(false);
+            var screen = owner.AddComponent<MiniGameScreenUI>();
+            screen.game = game; screen.surface = canvasRoot; screen.field = field; screen.playArea = area; screen.usePixelField = true;
+            ApplyPixelArt(view, field);
             game.ResetGame(); view.Refresh();
             Directory.CreateDirectory("Assets/Scenes"); EditorSceneManager.SaveScene(scene, ScenePath);
             Debug.Log("INVADERS_SCENE_BUILT " + ScenePath);
@@ -112,23 +120,50 @@ namespace GE.MiniGames.Editor
             AssetDatabase.AddObjectToAsset(font.material, font); AssetDatabase.SaveAssetIfDirty(font); return font;
         }
 
-        // 교체 가능한 작은 픽셀 도형을 전용 이미지로 저장합니다. 다른 미니게임 아트는 수정하지 않습니다.
-        private static Sprite CreateSprite(string name, string[] pixels)
+        // 저장된 표시 슬롯에 원본 에셋을 연결합니다. 공통 시작·결과 패널은 게임판과 독립적으로 유지합니다.
+        public static void ApplyPixelArt(InvadersView view, RectTransform field)
         {
-            string path = ArtPath + "/" + name + ".png";
-            if (!File.Exists(path))
+            Sprite Load(string name) => AssetDatabase.LoadAssetAtPath<Sprite>("Assets/_Art/Sprites/06_invader/06_" + name + ".png");
+            var binding = new SerializedObject(view);
+            Image Slot(string name) => (Image)binding.FindProperty(name).objectReferenceValue;
+            field.name = "Playfield 100 x 75";
+            field.anchoredPosition = Vector2.zero;
+            field.sizeDelta = new Vector2(100, 75);
+            // 100×75 원본 배경 전체를 필드에 맞추고, 움직이는 편대는 그 위에 배치합니다.
+            var sky = Rect("Sky", field, Vector2.zero, field.sizeDelta).gameObject.AddComponent<RawImage>();
+            sky.texture = Load("background").texture;
+            sky.raycastTarget = false;
+            foreach (Transform child in field)
+                if (child.name.EndsWith("boundary") || child.name.StartsWith("Defense "))
+                    child.gameObject.SetActive(false);
+            var ship = Slot("player");
+            ship.sprite = Load("player"); ship.color = Color.white;
+            Slot("bulletTemplate").color = Color.white;
+            ((RectTransform)binding.FindProperty("bulletLayer").objectReferenceValue).sizeDelta = field.sizeDelta;
+            var fleet = binding.FindProperty("enemies");
+            var colors = new[] { Load("enemy_red"), Load("enemy_yellow"), Load("enemy_blue") };
+            var shadow = Load("enemy_shadow");
+            var shadows = new Image[fleet.arraySize];
+            var layer = Rect("Fleet shadows", field, Vector2.zero, field.sizeDelta);
+            layer.SetAsFirstSibling();
+            sky.transform.SetAsFirstSibling();
+            for (int i = 0; i < fleet.arraySize; i++)
             {
-                var texture = new Texture2D(pixels[0].Length, pixels.Length, TextureFormat.RGBA32, false);
-                for (int y = 0; y < pixels.Length; y++) for (int x = 0; x < pixels[y].Length; x++)
-                    texture.SetPixel(x, pixels.Length - y - 1, pixels[y][x] == '1' ? Color.white : Color.clear);
-                texture.Apply(); File.WriteAllBytes(path, texture.EncodeToPNG()); UnityEngine.Object.DestroyImmediate(texture);
-                AssetDatabase.ImportAsset(path); var importer = (TextureImporter)AssetImporter.GetAtPath(path);
-                importer.textureType = TextureImporterType.Sprite; importer.spriteImportMode = SpriteImportMode.Single;
-                importer.filterMode = FilterMode.Point; importer.textureCompression = TextureImporterCompression.Uncompressed;
-                importer.mipmapEnabled = false; importer.alphaIsTransparency = true; importer.SaveAndReimport();
+                var enemy = (Image)fleet.GetArrayElementAtIndex(i).objectReferenceValue;
+                enemy.sprite = colors[i / 6]; enemy.color = Color.white;
+                shadows[i] = Panel("Shadow " + (i + 1), layer, Vector2.zero, shadow.rect.size, Color.white);
+                shadows[i].sprite = shadow;
             }
-            return AssetDatabase.LoadAssetAtPath<Sprite>(path);
+            var barrier = Load("barrier");
+            var shields = binding.FindProperty("shields");
+            for (int i = 0; i < shields.arraySize; i++)
+            {
+                var piece = (Image)shields.GetArrayElementAtIndex(i).objectReferenceValue;
+                piece.sprite = barrier; piece.type = Image.Type.Tiled; piece.color = Color.white;
+            }
+            view.ConfigureArt(shadows, Load("bullet_player"), Load("bullet_enemy"));
         }
+
         private static RectTransform Rect(string name, Transform parent, Vector2 position, Vector2 size)
         {
             var rect = new GameObject(name, typeof(RectTransform)).GetComponent<RectTransform>();

@@ -7,6 +7,7 @@ using GE.MiniGames.Gust;
 using GE.MiniGames.Tomato;
 using GE.MiniGames.DeadPixel;
 using NUnit.Framework;
+using UnityEngine;
 
 namespace GE.MiniGames.Tests
 {
@@ -17,8 +18,11 @@ namespace GE.MiniGames.Tests
         private static void Set(object model, string name, object value) => model.GetType().GetProperty(name).SetValue(model, value);
         private static void Field(object model, string name, object value) => model.GetType().GetField(name, BindingFlags.Instance | BindingFlags.NonPublic).SetValue(model,value);
         private static T Get<T>(object model,string name) => (T)model.GetType().GetField(name, BindingFlags.Instance | BindingFlags.NonPublic).GetValue(model);
-        [TestCase(59d, true)] [TestCase(101d, true)] [TestCase(58.99d, false)] [TestCase(101.01d, false)]
-        public void Baseball_HitZoneMatchesVisibleRadius(double x, bool hit)
+        [TestCase(BaseballModel.StrikeCenterX - BaseballModel.StrikeHalfWidth, true)]
+        [TestCase(BaseballModel.StrikeCenterX + BaseballModel.StrikeHalfWidth, true)]
+        [TestCase(BaseballModel.StrikeCenterX - BaseballModel.StrikeHalfWidth - .01d, false)]
+        [TestCase(BaseballModel.StrikeCenterX + BaseballModel.StrikeHalfWidth + .01d, false)]
+        public void Baseball_HitZoneMatchesSpriteEdges(double x, bool hit)
         {
             var model = new BaseballModel(1); Set(model,"Active",true); Set(model,"BallX",x); model.Swing();
             Assert.That(model.Hits, Is.EqualTo(hit ? 1 : 0));
@@ -30,7 +34,7 @@ namespace GE.MiniGames.Tests
             var early = new BaseballModel(2); early.Swing(); Assert.That(early.Result, Is.EqualTo(BaseballStep.Early));
             var missed = new BaseballModel(2); missed.Step(4); Assert.That(missed.Result, Is.EqualTo(BaseballStep.Missed));
             var model = new BaseballModel(2);
-            for(int i=0;i<7;i++) { Set(model,"Active",true); Set(model,"BallX",80d); model.Swing(); }
+            for(int i=0;i<7;i++) { Set(model,"Active",true); Set(model,"BallX",BaseballModel.StrikeCenterX); model.Swing(); }
             Assert.That(model.Result, Is.EqualTo(BaseballStep.Success)); model.Step(10); model.Swing(); Assert.That(model.Hits, Is.EqualTo(7));
             Assert.That(new BaseballModel(2).Hits, Is.Zero);
         }
@@ -43,11 +47,12 @@ namespace GE.MiniGames.Tests
             model.Step(2); Assert.That(model.Progress, Is.Zero);
         }
         [Test]
+        // 포획 중에는 마지막 1틱이 차감되지 않고 영역을 벗어나면 그 1틱으로 종료합니다.
         public void Fishing_CompleteCaptureBeatsDeadline_RetryResetsTimers()
         {
-            var model = new FishingModel(2); Field(model,"moveTimer",100d); Field(model,"ticks",1199); Set(model,"Progress",99.8d);
+            var model = new FishingModel(2); Field(model,"moveTimer",100d); Field(model,"outsideTicks",1199); Set(model,"Progress",99.8d);
             model.Step(1d/120); Assert.That(model.Result, Is.EqualTo(FishingStep.Success)); Assert.That(model.Progress, Is.EqualTo(100));
-            var timed = new FishingModel(2); Field(timed,"ticks",1199); timed.Step(1d/120); Assert.That(timed.Result, Is.EqualTo(FishingStep.Timeout));
+            var timed = new FishingModel(2); Field(timed,"outsideTicks",1199); Set(timed,"FishY",20d); timed.Step(1d/120); Assert.That(timed.Result, Is.EqualTo(FishingStep.Timeout));
             var retry = new FishingModel(2); Assert.That(retry.TimeLeft, Is.EqualTo(10)); Assert.That(Get<double>(retry,"moveTimer"), Is.Zero);
         }
         [Test]
@@ -67,6 +72,20 @@ namespace GE.MiniGames.Tests
             var left = new GustModel(1); left.Step(3); Assert.That(left.Result,Is.EqualTo(GustStep.WallHit));
             double x=left.PlayerX; left.Step(1,1); Assert.That(left.PlayerX,Is.EqualTo(x));
         }
+        [TestCase(70d, true)]
+        [TestCase(70.01d, false)]
+        [TestCase(330d, true)]
+        [TestCase(329.99d, false)]
+        public void Gust_WallContactMatchesBackgroundAndPlaneWidth(double x, bool hit)
+        {
+            var model=new GustModel(1);
+            // 다음 틱이 끝날 때 기체 끝이 원본 벽 안쪽 경계에 있는 위치를 설정합니다.
+            double force=-(165+5.5/120+Math.Sin(5d/120)*20)*.8;
+            Set(model,"PlayerX",x-force/120);
+            model.Step(1d/120);
+            Assert.That(model.Result,Is.EqualTo(hit ? GustStep.WallHit : GustStep.Running));
+        }
+
         [Test]
         public void Gust_ControlledMovementSurvivesEighteenSeconds()
         {
@@ -113,6 +132,22 @@ namespace GE.MiniGames.Tests
         }
         private static List<FallingItem> Items(TomatoModel model) => Get<List<FallingItem>>(model,"items");
         // 생성 순서에서 토마토 최대 3연속·돌 최대 4연속 제한과 강제 전환을 검사합니다.
+        [TestCase(0d, 0d, true)]
+        [TestCase(24d, 0d, true)]
+        [TestCase(-.01d, 0d, false)]
+        [TestCase(24.01d, 0d, false)]
+        [TestCase(12d, -.01d, false)]
+        [TestCase(12d, 9.99d, true)]
+        [TestCase(12d, 10d, false)]
+        public void Tomato_CatchMatchesSpriteRim(double column, double heightAfterEntry, bool caught)
+        {
+            // 바구니 너비와 아이템 높이를 원본 픽셀 기준으로 대조합니다.
+            var model=new TomatoModel(1);
+            Items(model).Add(new FallingItem { X=model.BasketX+column*4, Y=(56-3.5+heightAfterEntry)*4 });
+            model.Step(1d/120,0);
+            Assert.That(model.Catches,Is.EqualTo(caught ? 1 : 0));
+        }
+
         [Test]
         public void Tomato_LimitsBothTomatoAndRockStreaks()
         {
@@ -138,19 +173,32 @@ namespace GE.MiniGames.Tests
         public void Tomato_EighteenCatchesWinAndOnlyCountEachItemOnce()
         {
             var model=new TomatoModel(1); Field(model,"spawnTimer",100d);
-            for(int i=0;i<18;i++) { Items(model).Add(new FallingItem { X=200,Y=247,Speed=400 }); model.Step(.1,0); Assert.That(model.Catches,Is.EqualTo(i+1)); }
+            for(int i=0;i<18;i++) { Items(model).Add(new FallingItem { X=200,Y=TomatoModel.BasketTop-TomatoModel.ItemHalfSize,Speed=400 }); model.Step(.1,0); Assert.That(model.Catches,Is.EqualTo(i+1)); }
             Assert.That(model.Result,Is.EqualTo(TomatoStep.Success)); model.Step(10,1); Assert.That(model.Catches,Is.EqualTo(18));
             Assert.That(new TomatoModel(1).Items.Count,Is.Zero);
         }
         [Test]
-        public void Tomato_RockCatchAndTomatoMissFail_ButRockMissIsAllowed()
+        public void Tomato_CatchingRockFails()
         {
-            var rock=new TomatoModel(1); Items(rock).Add(new FallingItem {X=200,Y=248,Speed=400,Rock=true}); rock.Step(.1,0);
+            var rock=new TomatoModel(1); Items(rock).Add(new FallingItem {X=200,Y=TomatoModel.BasketTop-TomatoModel.ItemHalfSize,Speed=400,Rock=true}); rock.Step(.1,0);
             Assert.That(rock.Result,Is.EqualTo(TomatoStep.RockCaught));
-            var missed=new TomatoModel(1); Items(missed).Add(new FallingItem {X=20,Y=313,Speed=180}); missed.Step(.1,0);
-            Assert.That(missed.Result,Is.EqualTo(TomatoStep.Missed));
-            var safe=new TomatoModel(1); Items(safe).Add(new FallingItem {X=20,Y=313,Speed=180,Rock=true}); safe.Step(.1,0);
-            Assert.That(safe.Result,Is.EqualTo(TomatoStep.Running)); Assert.That(safe.Catches,Is.Zero);
+        }
+
+        [TestCase(false, TomatoStep.Missed)]
+        [TestCase(true, TomatoStep.Running)]
+        public void Tomato_GroundContactRemovesItemOnItsFirstTouch(bool rock, TomatoStep result)
+        {
+            var model = new TomatoModel(1);
+            // 바구니 그림자 밑면에 닿기 직전에는 돌과 토마토 모두 공중에 있습니다.
+            const double ground = 72 * 4;
+            Items(model).Add(new FallingItem { X=20, Y=ground-TomatoModel.ItemHalfSize-2, Speed=120, Rock=rock });
+            model.Step(1d/120,0);
+            Assert.That(model.Items.Count,Is.EqualTo(1));
+            Assert.That(model.Result,Is.EqualTo(TomatoStep.Running));
+            model.Step(1d/120,0);
+            Assert.That(model.Items,Is.Empty);
+            Assert.That(model.Result,Is.EqualTo(result));
+            Assert.That(model.Catches,Is.Zero);
         }
         [Test]
         public void Tomato_GracePeriodSpeedAndArrivalSpacingMatchHtml()
@@ -159,18 +207,19 @@ namespace GE.MiniGames.Tests
             model.Step(.01,0); Assert.That(model.Items.Count,Is.EqualTo(1));
             double speed=model.Items[0].Speed; Assert.That(speed,Is.InRange(180,400));
             double nextDelay=Get<double>(model,"spawnTimer");
-            Assert.That(nextDelay + 280d/400 - 280/speed,Is.EqualTo(1.1).Within(1e-8));
+            Assert.That(nextDelay + 230d/400 - 230/speed,Is.EqualTo(1.1).Within(1e-8));
             var boundary=new TomatoModel(3); Field(boundary,"spawnTimer",100d); boundary.Step(1,-1); Assert.That(boundary.BasketX,Is.Zero);
-            boundary.Step(1,1); Assert.That(boundary.BasketX,Is.EqualTo(352));
+            boundary.Step(1,1); Assert.That(boundary.BasketX,Is.EqualTo(TomatoModel.FieldWidth-TomatoModel.BasketWidth));
         }
         [Test]
-        public void DeadPixel_ClampsCursorAndUsesOriginalHslLightness()
+        public void DeadPixel_ClampsCursorAndPreservesLightnessDifference()
         {
             var model=new DeadPixelModel(3); for(int i=0;i<5;i++) model.Move(-1,-1);
             Assert.That(model.CursorX,Is.Zero); Assert.That(model.CursorY,Is.Zero);
             var b=model.BaseColor; var t=model.TargetColor;
-            Assert.That((Math.Max(b.r,Math.Max(b.g,b.b))+Math.Min(b.r,Math.Min(b.g,b.b)))/2,Is.EqualTo(.5).Within(1e-6));
-            Assert.That((Math.Max(t.r,Math.Max(t.g,t.b))+Math.Min(t.r,Math.Min(t.g,t.b)))/2,Is.EqualTo(.62).Within(1e-6));
+            // 서로 다른 원화 색을 골라도 정답과 일반 칸의 명도 차이는 일정합니다.
+            float Lightness(Color color) => (color.maxColorComponent+Mathf.Min(color.r,color.g,color.b))/2;
+            Assert.That(Lightness(t)-Lightness(b),Is.EqualTo(.12).Within(1e-6));
         }
         [Test]
         public void DeadPixel_FirstQuestionStartsCenteredButAnswerNeverDoes()

@@ -32,7 +32,8 @@ namespace GE.MiniGames.Dance
         public static int SequenceLength(int round)
         {
             if (round < 1 || round > Goal) throw new ArgumentOutOfRangeException(nameof(round));
-            return round <= 3 ? 4 : round <= 6 ? 6 : round <= 9 ? 8 : 10;
+            // 마지막 라운드까지 한 줄에 최대 여덟 방향을 입력합니다.
+            return round <= 3 ? 4 : round <= 6 ? 6 : 8;
         }
         private void GenerateSequence()
         {

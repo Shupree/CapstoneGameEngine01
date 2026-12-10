@@ -2,56 +2,60 @@ using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
+
 namespace GE.MiniGames.Rope
 {
-    // 기존 씬 참조를 유지하고 공 대신 HTML의 낙하 물건과 적재 높이를 표시합니다.
     public sealed class RopeView : MonoBehaviour
     {
         [SerializeField] private RopeGame game;
-        [SerializeField] private RectTransform pivot,ball;
+        [SerializeField] private RectTransform field, pivot;
+        [SerializeField] private Sprite[] blockArt;
         [SerializeField] private TMP_Text timer;
-        [SerializeField] private Image warning;
-        private readonly List<Image> blocks=new List<Image>();
-        public void Configure(RopeGame owner,RectTransform boardPivot,RectTransform ballImage,TMP_Text timeLabel,Image border)
-        {game=owner;pivot=boardPivot;ball=ballImage;timer=timeLabel;warning=border;}
-        private void LateUpdate(){Refresh();}
+        private readonly List<Image> blocks = new List<Image>();
+
+        // 씬의 스프라이트 순서는 모델의 박스 번호 1~8과 같습니다.
+        public void Configure(RopeGame owner, RectTransform playfield, RectTransform board, Sprite[] sprites, TMP_Text clock)
+        { game=owner; field=playfield; pivot=board; blockArt=sprites; timer=clock; }
+
+        private void LateUpdate() => Refresh();
         public void Refresh()
         {
-            if(game==null||game.Model==null)return;
-            var model=game.Model;var field=(RectTransform)pivot.parent;
-            ball.gameObject.SetActive(false);
-            pivot.anchoredPosition=new Vector2(0,-78);pivot.localRotation=Quaternion.Euler(0,0,-(float)model.Angle);
-            var board=(RectTransform)pivot.Find("Board - replaceable sprite");board.anchoredPosition=Vector2.zero;board.sizeDelta=new Vector2(250,10);
-            var support=field.Find("Support") as RectTransform;if(support!=null){support.anchoredPosition=new Vector2(0,-105);support.sizeDelta=new Vector2(30,40);}
-            var rope=field.Find("Rope");if(rope!=null)rope.gameObject.SetActive(false);
-            int index=0;float rad=(float)model.Angle*Mathf.Deg2Rad;
-            // 판에서 이탈한 상자의 X는 월드 좌표입니다. 자유 낙하 중 판이 돌아도 상자가 따라 움직이지 않습니다.
-            foreach(var b in model.FallingBlocks) Draw(index++,field,new Vector2((float)b.X*(b.Dropped?1:Mathf.Cos(rad)),150-(float)b.Y),b,0);
-            foreach(var b in model.AttachedBlocks)
+            if (game.Model == null) return;
+            var model = game.Model;
+            pivot.localRotation = Quaternion.Euler(0,0,-(float)model.Angle);
+            int index = 0;
+            // 자유 낙하는 화면 좌표, 적재는 판 좌표를 써서 양쪽 모두 판정과 같은 중심을 그립니다.
+            foreach (var b in model.FallingBlocks)
             {
-                // HTML의 시계방향 판 회전을 Unity의 위쪽 양수 좌표로 변환합니다.
-                float x=(float)b.X,y=(float)(5+b.StackY+b.Size/2);
-                Draw(index++,field,new Vector2(Mathf.Cos(rad)*x+Mathf.Sin(rad)*y,-78-Mathf.Sin(rad)*x+Mathf.Cos(rad)*y),b,-(float)model.Angle);
+                var pos = new Vector2(pivot.anchoredPosition.x + (float)(b.X/RopeModel.UnitsPerPixel),
+                    pivot.anchoredPosition.y + (float)((RopeModel.PivotY-b.Y)/RopeModel.UnitsPerPixel));
+                Draw(index++,field,b,pos,b.Dropped ? b.DropAngle : model.Angle);
             }
-            for(int i=index;i<blocks.Count;i++)blocks[i].gameObject.SetActive(false);
-            timer.text=$"남은 시간 {model.TimeLeft:F1}초";
-            // 숨겨진 옛 진행도 자리 대신 판 위에 제한 시간을 표시합니다.
-            var group=timer.GetComponent<CanvasGroup>();if(group!=null)group.alpha=1;
-            timer.rectTransform.anchoredPosition=new Vector2(0,100);timer.rectTransform.sizeDelta=new Vector2(180,25);
-            board.GetComponent<Image>().color=Mathf.Abs((float)model.Angle)>46*.65f?Color.red:new Color32(127,140,141,255);
-            warning.color=Mathf.Abs((float)model.Angle)>46*.65f?Color.red:new Color32(52,73,94,255);
+            foreach (var b in model.AttachedBlocks)
+            {
+                var pos = new Vector2((float)(b.X/RopeModel.UnitsPerPixel),
+                    (float)((RopeModel.HalfBoardHeight+b.StackY+b.Height/2)/RopeModel.UnitsPerPixel));
+                Draw(index++,pivot,b,pos,0);
+            }
+            for(int i=index;i<blocks.Count;i++) blocks[i].gameObject.SetActive(false);
+            timer.text = $"{model.TimeLeft:F1}";
         }
-        // 셀을 재사용해 재시도 때 오브젝트가 계속 늘어나지 않게 합니다.
-        private void Draw(int i,RectTransform field,Vector2 position,RopeBlock block,float angle)
+
+        private void Draw(int index, RectTransform parent, RopeBlock block, Vector2 position, double angle)
         {
-            if(i==blocks.Count)
+            if(index==blocks.Count)
             {
-                var image=new GameObject("Balance block",typeof(RectTransform),typeof(CanvasRenderer),typeof(Image)).GetComponent<Image>();
-                image.transform.SetParent(field,false);image.gameObject.layer=field.gameObject.layer;image.raycastTarget=false;blocks.Add(image);
+                var image = new GameObject("Balance block",typeof(RectTransform),typeof(CanvasRenderer),typeof(Image)).GetComponent<Image>();
+                image.gameObject.layer=field.gameObject.layer; image.raycastTarget=false;
+                blocks.Add(image);
             }
-            var item=blocks[i];item.gameObject.SetActive(true);item.rectTransform.anchorMin=item.rectTransform.anchorMax=item.rectTransform.pivot=Vector2.one*.5f;
-            item.rectTransform.anchoredPosition=position;item.rectTransform.sizeDelta=Vector2.one*(float)block.Size;item.rectTransform.localRotation=Quaternion.Euler(0,0,angle);
-            item.color=block.Weight>2?new Color32(231,76,60,255):block.Weight>1.5?new Color32(230,126,34,255):new Color32(241,196,15,255);
+            var item=blocks[index];
+            if(item.transform.parent!=parent) item.transform.SetParent(parent,false);
+            item.gameObject.SetActive(true); item.sprite=blockArt[block.Variant];
+            // 판과 받침은 원본 배율, 상자는 접촉 판정과 같은 70% 배율로 그립니다.
+            item.rectTransform.sizeDelta=item.sprite.rect.size*(float)RopeBlock.ArtScale;
+            item.rectTransform.anchoredPosition=position;
+            item.rectTransform.localRotation=Quaternion.Euler(0,0,-(float)angle);
         }
     }
 }

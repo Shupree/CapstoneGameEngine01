@@ -21,7 +21,12 @@ namespace GE.MiniGames
         public bool externalLives;
         // 원본 픽셀 좌표로 제작된 씬에서만 켭니다. 시작·결과 패널은 기존 상태 이벤트를 사용합니다.
         public bool usePixelField;
+        public enum PixelCounter { None, Objective, FishingClock }
+        public PixelCounter pixelCounter;
+        public RectTransform pixelBarFill;
         private Canvas screenCanvas;
+        private int shownValue = -1, shownTarget = -1;
+        private float shownUnit;
 
         // 메인에서 목숨 HUD를 담당할 때 로컬 하트는 중복 표시하지 않습니다.
         public void SetExternalLives(bool value) { externalLives=value; }
@@ -35,6 +40,7 @@ namespace GE.MiniGames
             if (usePixelField)
             {
                 FitPixelField(safe);
+                RefreshPixelHud();
                 RefreshStartPanel();
                 return;
             }
@@ -88,6 +94,50 @@ namespace GE.MiniGames
             // 홀수 크기 뷰포트에서도 좌하단을 물리 픽셀 경계에 맞춥니다.
             Vector2 origin = viewport.center - source * (zoom * 0.5f);
             safe.anchoredPosition = (new Vector2(Mathf.Round(origin.x), Mathf.Round(origin.y)) - origin) * unitsPerPixel;
+        }
+
+        // 숫자는 공통 원화의 폭과 높이 그대로 놓습니다. 필드와 같은 비율로 환산해 게임기 안에서도 정렬을 유지합니다.
+        private void RefreshPixelHud()
+        {
+            if (pixelBarFill != null)
+            {
+                float width = ((RectTransform)pixelBarFill.parent).rect.width;
+                pixelBarFill.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal, Mathf.Round(width * game.ProgressRatio));
+            }
+            if (pixelCounter == PixelCounter.None) return;
+            bool clock = pixelCounter == PixelCounter.FishingClock;
+            int value = clock ? Mathf.CeilToInt((float)(((Fishing.FishingGame)game).Model?.TimeLeft ?? 10) * 10) : game.Progress;
+            int target = game.Target;
+            float unit = playArea.rect.width / field.rect.width;
+            if (unit <= 0 || (shownValue == value && shownTarget == target && shownUnit == unit)) return;
+            shownValue = value;
+            shownTarget = target;
+            shownUnit = unit;
+            // 현재값과 목표값 모두 두 자리를 확보해 09에서 10으로 넘어가도 숫자와 배경 폭이 같습니다.
+            string display = clock ? $"{value / 10}.{value % 10}" : $"{value:D2}/{target:D2}";
+            int right = 3;
+            for (int i = display.Length - 1; i >= 0; i--)
+            {
+                char c = display[i];
+                var image = progressDigits[i];
+                // 공통 숫자에 없는 소수점은 한 픽셀로 표시해 낚시 타이머의 0.1초 정밀도를 보존합니다.
+                var texture = c == '/' ? slash : c == '.' ? Texture2D.whiteTexture : numbers[c - '0'];
+                int width = c == '.' ? 1 : texture.width;
+                int height = c == '.' ? 1 : texture.height;
+                if (c == '/') right++;
+                image.texture = texture;
+                image.rectTransform.sizeDelta = new Vector2(width, height) * unit;
+                // 100×75 화면에서 하트 중심은 위에서 6.25픽셀입니다. 5픽셀 숫자는 가장 가까운 정수 격자에 놓습니다.
+                int top = clock ? 1 : 4;
+                if (c == '/') top--;
+                if (c == '.') top += 4;
+                image.rectTransform.anchoredPosition = new Vector2(-right, -top) * unit;
+                image.gameObject.SetActive(true);
+                right += width + (c == '/' ? 2 : 1);
+            }
+            for (int i = display.Length; i < progressDigits.Length; i++) progressDigits[i].gameObject.SetActive(false);
+            progressBackground.sizeDelta = new Vector2(right - 1, 8) * unit;
+            progressBackground.anchoredPosition = new Vector2(-1, clock ? 0 : -2) * unit;
         }
 
         private void RefreshStartPanel()

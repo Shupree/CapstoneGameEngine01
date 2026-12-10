@@ -17,7 +17,7 @@ namespace GE.MiniGames.Tests
             var model=new RopeModel(1);
             typeof(RopeModel).GetField("ticks",BindingFlags.NonPublic|BindingFlags.Instance).SetValue(model,1079);
             var blocks=(System.Collections.Generic.List<RopeBlock>)typeof(RopeModel).GetField("falling",BindingFlags.NonPublic|BindingFlags.Instance).GetValue(model);
-            blocks.Add(new RopeBlock {X=140,Y=309,Size=15,Weight=1.1,Dropped=true});
+            blocks.Add(new RopeBlock(0) {X=140,Y=309,Dropped=true});
             model.Step(1d/60,0);Assert.That(model.Result,Is.EqualTo(RopeStep.BallDropped));
         }
         [TestCase(SortingChoice.Left)] [TestCase(SortingChoice.Right)] [TestCase(SortingChoice.Discard)]
@@ -36,7 +36,8 @@ namespace GE.MiniGames.Tests
                 Assert.That(game.SortProgress,Is.EqualTo(fraction));
                 game.ResumeGame(); game.ProcessFrame(0,GameButtons.None);
                 game.ProcessFrame(.1f,GameButtons.None); game.ProcessFrame(.1f,GameButtons.None);
-                Assert.That(game.Progress,Is.EqualTo(correct?1:0));
+                // 올바른 버리기는 계속 진행하지만 목표 HUD에는 곰·로봇만 더합니다.
+                Assert.That(game.Progress,Is.EqualTo(correct && choice!=SortingChoice.Discard ? 1 : 0));
                 Assert.That(game.State,Is.EqualTo(correct?MiniGameState.Playing:MiniGameState.Failed));
                 game.ResetGame(); Assert.That(game.SortProgress,Is.Zero);
             }

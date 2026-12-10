@@ -31,6 +31,46 @@ namespace GE.MiniGames.PlayModeTests
             var keep=SceneManager.CreateScene("Console screenshot cleanup"); SceneManager.SetActiveScene(keep);
             for(int i=SceneManager.sceneCount-1;i>=0;i--) { var scene=SceneManager.GetSceneAt(i); if(scene!=keep) yield return SceneManager.UnloadSceneAsync(scene); }
         }
+        // 하트는 메인 캔버스, 진행도는 미니게임 카메라에 있으므로 최종 화면 좌표로 비교합니다.
+        [UnityTest]
+        public IEnumerator MainGame_HeartsAlignWithGoalDigitsAndClearProgressBars()
+        {
+            yield return SceneManager.LoadSceneAsync("MainGame",LoadSceneMode.Single);
+            var manager=Find("MiniGameManager");
+            var director=Find("MainGameEventDirector");
+            director.GetType().GetMethod("StopEvents").Invoke(director,null);
+            yield return Wait(()=>!Property<bool>(manager,"IsTransitioning") && Property<bool>(manager,"IsMiniGameActive"));
+            var hearts=Field<RawImage[]>(Find("MainGameArtworkHUD"),"hearts");
+            foreach(string scene in new[]{"MiniGame03","MiniGame08","MiniGame02","MiniGame04","MiniGame16"})
+            {
+                Assert.That((bool)manager.GetType().GetMethod("TryLoadMiniGameForDevelopment").Invoke(manager,new object[]{scene}),Is.True);
+                yield return Wait(()=>!Property<bool>(manager,"IsTransitioning"));
+                var game=Field<MiniGameController>(manager,"currentMiniGameController");
+                game.StartGame(); game.enabled=false;
+                yield return null; yield return null;
+                var ui=game.GetComponent<MiniGameScreenUI>();
+                var camera=ui.surface.GetComponent<Canvas>().worldCamera;
+                Vector2 FieldPoint(Vector2 p) => RectTransformUtility.WorldToScreenPoint(camera,ui.field.TransformPoint(p));
+                float unit=FieldPoint(Vector2.right).x-FieldPoint(Vector2.zero).x;
+                var heart=hearts.Last().rectTransform;
+                Assert.That(heart.gameObject.activeInHierarchy,Is.True);
+                if(ui.pixelBarFill!=null)
+                {
+                    var track=(RectTransform)ui.pixelBarFill.parent;
+                    float start=RectTransformUtility.WorldToScreenPoint(camera,track.TransformPoint(track.rect.min)).x;
+                    float end=RectTransformUtility.WorldToScreenPoint(null,heart.TransformPoint(heart.rect.max)).x;
+                    Assert.That((start-end)/unit,Is.GreaterThanOrEqualTo(2),scene);
+                }
+                else
+                {
+                    var digit=ui.progressDigits[0].rectTransform;
+                    float digitY=RectTransformUtility.WorldToScreenPoint(camera,digit.TransformPoint(digit.rect.center)).y;
+                    float heartY=RectTransformUtility.WorldToScreenPoint(null,heart.TransformPoint(heart.rect.center)).y;
+                    Assert.That(Mathf.Abs(digitY-heartY)/unit,Is.LessThanOrEqualTo(.5f),scene);
+                }
+            }
+        }
+
         [UnityTest]
         public IEnumerator MainGame_AllScenesPreserveAspectAndSortingQueue()
         {

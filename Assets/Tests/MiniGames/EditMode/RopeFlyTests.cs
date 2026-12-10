@@ -12,6 +12,47 @@ namespace GE.MiniGames.Tests
     {
         private static void Set(object model, string property, object value)
         { model.GetType().GetProperty(property).SetValue(model, value); }
+        // 8개 원본 PNG의 알파 열과 면적을 독립적으로 읽어 적재 판정·무게가 그림과 일치하는지 검사합니다.
+        [Test]
+        public void Rope_BlockShapesMatchSourceSprites()
+        {
+            var texture=new Texture2D(2,2);
+            try
+            {
+                for(int i=0;i<8;i++)
+                {
+                    texture.LoadImage(System.IO.File.ReadAllBytes($"Assets/_Art/Sprites/10_balance/10_bar_box_{i+1}.png"));
+                    var block=new RopeBlock(i); var shape=block.Shape; int area=0;
+                    Assert.That(block.Width/RopeModel.UnitsPerPixel,Is.EqualTo(texture.width*.7).Within(.00001));
+                    Assert.That(block.Height/RopeModel.UnitsPerPixel,Is.EqualTo(texture.height*.7).Within(.00001));
+                    Assert.That(shape.Width,Is.EqualTo(texture.width)); Assert.That(shape.Height,Is.EqualTo(texture.height));
+                    for(int x=0;x<texture.width;x++)
+                    {
+                        int bottom=texture.height,top=texture.height;
+                        for(int y=0;y<texture.height;y++) if(texture.GetPixel(x,y).a>0)
+                        { area++; bottom=System.Math.Min(bottom,y); top=System.Math.Min(top,texture.height-1-y); }
+                        Assert.That(shape.Top[x],Is.EqualTo(top)); Assert.That(shape.Bottom[x],Is.EqualTo(bottom));
+                    }
+                    Assert.That(shape.Weight,Is.EqualTo(1.1+(area-66)*1.6/182).Within(.00001));
+                }
+            }
+            finally { Object.DestroyImmediate(texture); }
+        }
+        [Test]
+        public void Rope_AirborneBlockCannotRotateBoardBeforeContact()
+        {
+            // 입력 없이 첫 착지까지 한 틱씩 검사해 돌풍과 초기 기울기가 선행 충격처럼 작동하지 않게 합니다.
+            var model = new RopeModel(12);
+            double start = model.Angle;
+            for (int i=0; i<180 && model.AttachedBlocks.Count==0; i++)
+            {
+                model.Step(1d/60,0);
+                if(model.AttachedBlocks.Count==0) Assert.That(model.Angle,Is.EqualTo(start));
+            }
+            Assert.That(model.AttachedBlocks.Count,Is.EqualTo(1));
+            Assert.That(model.Angle,Is.Not.EqualTo(start));
+        }
+
         // 이전에는 2도만 유지해도 가장자리 상자가 매 틱 밀려 실패했습니다. 흔들림 보정 구간에서는 고정해야 합니다.
         [TestCase(-2d)] [TestCase(2d)]
         public void Rope_SmallBalancedTiltDoesNotCreepOrFail(double angle)
@@ -21,7 +62,7 @@ namespace GE.MiniGames.Tests
             type.GetField("spawnTimer",BindingFlags.Instance|BindingFlags.NonPublic).SetValue(model,100d);
             type.GetField("gustTimer",BindingFlags.Instance|BindingFlags.NonPublic).SetValue(model,100d);
             var list=(System.Collections.Generic.List<RopeBlock>)type.GetField("attached",BindingFlags.Instance|BindingFlags.NonPublic).GetValue(model);
-            list.Add(new RopeBlock {X=System.Math.Sign(angle)*124.99,Size=20,Weight=1.8});
+            list.Add(new RopeBlock(0) {X=System.Math.Sign(angle)*124.99});
             for(int i=0;i<1080;i++)
             {
                 Set(model,"Angle",angle);type.GetField("velocity",BindingFlags.Instance|BindingFlags.NonPublic).SetValue(model,0d);
@@ -84,7 +125,7 @@ namespace GE.MiniGames.Tests
             Assert.That(angle.Result,Is.EqualTo(RopeStep.Tilted));
             var model=new RopeModel(1);
             var list=(System.Collections.Generic.List<RopeBlock>)typeof(RopeModel).GetField("attached",BindingFlags.Instance|BindingFlags.NonPublic).GetValue(model);
-            list.Add(new RopeBlock {X=140,Size=20,Weight=1.8});model.Step(1d/60,0);
+            list.Add(new RopeBlock(0) {X=140});model.Step(1d/60,0);
             // 상자가 판을 벗어나도 실제 낙하가 끝나기 전에는 실패하지 않습니다.
             Assert.That(model.Result,Is.EqualTo(RopeStep.Running));
             Assert.That(model.FallingBlocks[0].Dropped,Is.True);
@@ -103,9 +144,10 @@ namespace GE.MiniGames.Tests
         [Test]
         public void Fly_SwingBoundaryAndFiveHitsFreezeUntilRetry()
         {
-            var model = new FlyModel(4); Set(model, "Position", model.Swatter + Vector2.right * 25);
+            // 원화가 70%가 된 뒤에도 머리 끝 경계에서 안팎이 구분되어야 합니다.
+            var model = new FlyModel(4); Set(model, "Position", model.Swatter + Vector2.right * 17.5f);
             Assert.That(model.Swing(), Is.False);
-            for (int i = 0; i < 5; i++) { Set(model, "Position", model.Swatter + Vector2.right * 24.9f); Assert.That(model.Swing(), Is.True); }
+            for (int i = 0; i < 5; i++) { Set(model, "Position", model.Swatter + Vector2.right * 17.4f); Assert.That(model.Swing(), Is.True); }
             Assert.That(model.Success, Is.True); Assert.That(model.Hits, Is.EqualTo(5));
             var old = model.Swatter; model.Step(1, 1, 1); Assert.That(model.Swatter, Is.EqualTo(old));
             Assert.That(model.Swing(), Is.False); Assert.That(new FlyModel(4).Hits, Is.Zero);

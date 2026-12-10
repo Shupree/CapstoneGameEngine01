@@ -9,6 +9,11 @@ namespace GE.MiniGames.DeadPixel
     {
         // 18문제를 맞히면 성공하며 15번째부터 마지막까지 6×6 판을 유지합니다.
         public const int Goal = 18;
+        // 하늘·풀·나무·토마토 등 앞선 미니게임의 원화 색 중 한 가지를 문제마다 선택합니다.
+        private static readonly Color32[] Palette = {
+            new Color32(72,115,186,255), new Color32(108,171,208,255), new Color32(96,193,90,255),
+            new Color32(158,112,55,255), new Color32(255,105,71,255), new Color32(128,84,49,255)
+        };
         private readonly System.Random random;
         public int CursorX { get; private set; } = 1;
         public int CursorY { get; private set; } = 1;
@@ -31,12 +36,11 @@ namespace GE.MiniGames.DeadPixel
                 if (TargetIndex >= 4) TargetIndex++;
             }
             else TargetIndex = random.Next(BoardSize * BoardSize);
-            float hue = random.Next(360) / 360f;
-            BaseColor = Hsl(hue, .5f); TargetColor = Hsl(hue, .62f);
+            BaseColor = Palette[random.Next(Palette.Length)];
+            // 원화마다 명도가 달라도 정답은 기존처럼 HSL 명도 0.12만큼 밝아집니다.
+            float lightness = (BaseColor.maxColorComponent + Mathf.Min(BaseColor.r, BaseColor.g, BaseColor.b)) * .5f;
+            TargetColor = Color.Lerp(BaseColor, Color.white, .12f / (1f - lightness));
         }
-        // HTML HSL(채도 60%)을 HSV로 변환해 원본과 같은 색 차이를 표시합니다.
-        private static Color Hsl(float hue, float lightness)
-        { float value = lightness + .6f * Mathf.Min(lightness, 1 - lightness); return Color.HSVToRGB(hue, 2 * (1 - lightness / value), value); }
         public void Move(int horizontal, int vertical)
         {
             if (Result != DeadPixelStep.Running) return;

@@ -12,6 +12,8 @@ namespace GE.MiniGames.Gust
         public GustModel Model { get; private set; }
         public override string GameId => "MiniGame16";
         public override int Progress => Mathf.FloorToInt((float)(GustModel.Duration - (Model?.TimeLeft ?? GustModel.Duration)));
+        // 초 사이에도 모델 틱에 맞춰 생존 진행 바가 차오릅니다.
+        public override float ProgressRatio => 1f - (float)(Model?.TimeLeft ?? GustModel.Duration) / GustModel.Duration;
         public override int Target => GustModel.Duration; // 시간과 공통 진행도는 모델의 18초 목표를 사용합니다.
         // 실제 모델의 조작·목표·실패 조건을 안내하며, 공통 시작 화면과 씬 전용 View가 이 문구를 사용합니다.
         public override string StartInstructions =>

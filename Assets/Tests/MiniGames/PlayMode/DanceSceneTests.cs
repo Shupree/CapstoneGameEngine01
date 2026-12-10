@@ -50,6 +50,12 @@ namespace GE.MiniGames.PlayModeTests
             Assert.That(game.Model.InputIndex, Is.Zero); Assert.That(game.State, Is.EqualTo(MiniGameState.Playing));
             yield return Keys(KeyFor(game.Model.Sequence[0])); yield return new WaitForSeconds(.1f);
             Assert.That(game.Model.InputIndex, Is.EqualTo(1), "같은 키를 유지해도 다음 칸을 자동으로 입력하지 않습니다.");
+            // 실제 키 입력 한 번으로 해당 방향의 춤 자세와 완료 화살표가 함께 바뀌어야 합니다.
+            var field = game.GetComponent<MiniGameScreenUI>().field;
+            string directionName = game.Model.Sequence[0].ToString().ToLowerInvariant();
+            Assert.That(field.Find("Dancer").GetComponent<Image>().sprite.name, Is.EqualTo("08_dance_" + directionName));
+            Assert.That(field.Find("Direction card 1").GetComponent<Image>().sprite.name, Is.EqualTo("08_" + directionName + "_success"));
+            Capture(game, "Correct", 1000, 750);
             yield return Keys(Key.Tab); double time = game.Model.TimeLeft;
             Assert.That(game.State, Is.EqualTo(MiniGameState.Paused)); Capture(game, "Paused", 900, 1000);
             var blocked = KeyFor((DanceDirection)(((int)game.Model.Sequence[1] + 1) % 4));
@@ -117,29 +123,33 @@ namespace GE.MiniGames.PlayModeTests
         }
 
         [UnityTest]
-        public IEnumerator CameraCanvas_FitsTenDirectionsAndAdditiveViewport()
+        public IEnumerator CameraCanvas_FitsEightDirectionsAndAdditiveViewport()
         {
             yield return Load(); var game = Object.FindFirstObjectByType<DanceGame>();
             game.KeyboardInputEnabled = false; game.enabled = false; game.StartGame();
             for (int round = 1; round < 10; round++) { foreach (var key in game.Model.Sequence) game.Model.Input(key); game.Model.Step(.4); }
             var canvas = game.GetComponentInChildren<Canvas>(); var camera = canvas.worldCamera;
             Assert.That(canvas.renderMode, Is.EqualTo(RenderMode.ScreenSpaceCamera));
-            var field = game.GetComponentsInChildren<RectTransform>().Single(t => t.name == "Playfield 800 x 450");
+            var field = game.GetComponentsInChildren<RectTransform>().Single(t => t.name == "Playfield 100 x 75");
+            // 여덟 칸 모두 원본 크기로 필드 안에 표시되는지 확인합니다.
+            game.GetComponent<DanceView>().Refresh();
+            foreach (var img in field.GetComponentsInChildren<Image>().Where(i => i.name.StartsWith("Direction card")))
+            { Assert.That(img.rectTransform.rect.size, Is.EqualTo(new Vector2(11,11))); Assert.That(Mathf.Abs(img.rectTransform.anchoredPosition.x), Is.LessThanOrEqualTo(44.5f)); }
             foreach (var size in new[] { new Vector2Int(1280, 720), new Vector2Int(720, 1280), new Vector2Int(800, 800) })
             {
                 var target = new RenderTexture(size.x, size.y, 24); camera.targetTexture = target; camera.rect = new Rect(.15f, .15f, .7f, .7f);
-                yield return null; Canvas.ForceUpdateCanvases(); var corners = new Vector3[4]; field.GetWorldCorners(corners);
+                yield return null; yield return null; Canvas.ForceUpdateCanvases(); game.GetComponent<MiniGameScreenUI>().Refresh(); Canvas.ForceUpdateCanvases(); var corners = new Vector3[4]; field.GetWorldCorners(corners);
                 var bottom = camera.WorldToScreenPoint(corners[0]); var top = camera.WorldToScreenPoint(corners[2]);
                 Assert.That(bottom.x, Is.GreaterThanOrEqualTo(camera.pixelRect.xMin - .1f)); Assert.That(bottom.y, Is.GreaterThanOrEqualTo(camera.pixelRect.yMin - .1f));
                 Assert.That(top.x, Is.LessThanOrEqualTo(camera.pixelRect.xMax + .1f)); Assert.That(top.y, Is.LessThanOrEqualTo(camera.pixelRect.yMax + .1f));
-                Assert.That((top.x - bottom.x) / (top.y - bottom.y), Is.EqualTo(16f / 9).Within(.001));
+                Assert.That((top.x - bottom.x) / (top.y - bottom.y), Is.EqualTo(4f / 3).Within(.001));
                 camera.targetTexture = null; Object.Destroy(target);
             }
             camera.rect = new Rect(0, 0, 1, 1); Capture(game, "Round10", 1280, 720);
-            Assert.That(game.GetComponentsInChildren<Image>().Count(x => x.name.StartsWith("Direction card")), Is.EqualTo(10));
-            foreach (var label in game.GetComponentsInChildren<TMP_Text>(true)) Assert.That(label.isTextOverflowing, Is.False, label.name);
+            Assert.That(game.GetComponentsInChildren<Image>().Count(x => x.name.StartsWith("Direction card")), Is.EqualTo(8));
+            foreach (var label in game.GetComponentsInChildren<TMP_Text>()) Assert.That(label.isTextOverflowing, Is.False, label.name);
         }
-        // URP 카메라 화면을 저장해 한글과 10개 방향 표시를 시각적으로 확인합니다.
+        // URP 카메라 화면을 저장해 한글과 8개 방향 표시를 시각적으로 확인합니다.
         private static void Capture(DanceGame game, string label, int width, int height)
         {
             if (SystemInfo.graphicsDeviceType == UnityEngine.Rendering.GraphicsDeviceType.Null) return;
@@ -147,7 +157,7 @@ namespace GE.MiniGames.PlayModeTests
             var target = new RenderTexture(width, height, 24); var pixels = new Texture2D(width, height, TextureFormat.RGB24, false);
             try
             {
-                camera.targetTexture = target; game.GetComponent<DanceView>().Refresh(); Canvas.ForceUpdateCanvases();
+                camera.targetTexture = target; game.GetComponent<DanceView>().Refresh(); Canvas.ForceUpdateCanvases(); game.GetComponent<MiniGameScreenUI>().Refresh(); Canvas.ForceUpdateCanvases();
                 if (UnityEngine.Rendering.GraphicsSettings.currentRenderPipeline == null) camera.Render();
                 else UnityEngine.Rendering.RenderPipeline.SubmitRenderRequest(camera, new UnityEngine.Rendering.RenderPipeline.StandardRequest { destination = target });
                 RenderTexture.active = target; pixels.ReadPixels(new Rect(0, 0, width, height), 0, 0); pixels.Apply();

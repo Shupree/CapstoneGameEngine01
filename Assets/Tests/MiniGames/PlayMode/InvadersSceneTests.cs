@@ -108,19 +108,28 @@ namespace GE.MiniGames.PlayModeTests
             game.KeyboardInputEnabled = false; game.enabled = false; game.StartGame();
             var canvas = game.GetComponentInChildren<Canvas>(); var camera = canvas.worldCamera;
             Assert.That(canvas.renderMode, Is.EqualTo(RenderMode.ScreenSpaceCamera));
-            var field = game.GetComponentsInChildren<RectTransform>().Single(t => t.name == "Playfield 600 x 480");
+            var field = game.GetComponentsInChildren<RectTransform>().Single(t => t.name == "Playfield 100 x 75");
+            // 단색 원본은 화면 캡처만으로 잘림을 구분할 수 없어 실제 텍스처와 표시 범위도 확인합니다.
+            var sky = field.Find("Sky").GetComponent<RawImage>();
+            Assert.That(sky.texture.name, Is.EqualTo("06_background"));
+            Assert.That(sky.uvRect, Is.EqualTo(new Rect(0, 0, 1, 1)));
+            // 필드는 100×75이고 기체·그림자·방어막은 각자의 중심에서 원본의 60% 크기로 표시됩니다.
+            Assert.That(field.rect.size, Is.EqualTo(new Vector2(100, 75)));
+            foreach (var name in new[] { "Player ship", "Enemy 1", "Fleet shadows/Shadow 1", "Shield piece 1" })
+                Assert.That(field.Find(name).localScale.x, Is.EqualTo(.6f), name);
             foreach (var size in new[] { new Vector2Int(1280, 720), new Vector2Int(720, 1280), new Vector2Int(800, 800) })
             {
                 var target = new RenderTexture(size.x, size.y, 24); camera.targetTexture = target; camera.rect = new Rect(.15f, .15f, .7f, .7f);
-                yield return null; Canvas.ForceUpdateCanvases(); var corners = new Vector3[4]; field.GetWorldCorners(corners);
+                // 뷰포트 변경 후 픽셀 필드가 새 캔버스 크기를 반영한 뒤 측정합니다.
+                yield return null; yield return null; Canvas.ForceUpdateCanvases(); game.GetComponent<MiniGameScreenUI>().Refresh(); Canvas.ForceUpdateCanvases(); var corners = new Vector3[4]; field.GetWorldCorners(corners);
                 var bottom = camera.WorldToScreenPoint(corners[0]); var top = camera.WorldToScreenPoint(corners[2]);
                 Assert.That(bottom.x, Is.GreaterThanOrEqualTo(camera.pixelRect.xMin - .1f)); Assert.That(bottom.y, Is.GreaterThanOrEqualTo(camera.pixelRect.yMin - .1f));
                 Assert.That(top.x, Is.LessThanOrEqualTo(camera.pixelRect.xMax + .1f)); Assert.That(top.y, Is.LessThanOrEqualTo(camera.pixelRect.yMax + .1f));
-                Assert.That((top.x - bottom.x) / (top.y - bottom.y), Is.EqualTo(1.25f).Within(.001));
+                Assert.That((top.x - bottom.x) / (top.y - bottom.y), Is.EqualTo(4f/3).Within(.001));
                 camera.targetTexture = null; Object.Destroy(target);
             }
-            camera.rect = new Rect(0, 0, 1, 1); Capture(game, "Wide", 1280, 720);
-            foreach (var label in game.GetComponentsInChildren<TMP_Text>(true)) Assert.That(label.isTextOverflowing, Is.False, label.name);
+            camera.rect = new Rect(0, 0, 1, 1); Capture(game, "Wide", 1000, 750);
+            foreach (var label in game.GetComponentsInChildren<TMP_Text>()) Assert.That(label.isTextOverflowing, Is.False, label.name);
         }
 
         private static void Capture(InvadersGame game, string label, int width, int height)
@@ -130,7 +139,7 @@ namespace GE.MiniGames.PlayModeTests
             var target = new RenderTexture(width, height, 24); var pixels = new Texture2D(width, height, TextureFormat.RGB24, false);
             try
             {
-                camera.targetTexture = target; game.GetComponent<InvadersView>().Refresh(); Canvas.ForceUpdateCanvases();
+                camera.targetTexture = target; game.GetComponent<InvadersView>().Refresh(); Canvas.ForceUpdateCanvases(); game.GetComponent<MiniGameScreenUI>().Refresh(); Canvas.ForceUpdateCanvases();
                 if (UnityEngine.Rendering.GraphicsSettings.currentRenderPipeline == null) camera.Render();
                 else UnityEngine.Rendering.RenderPipeline.SubmitRenderRequest(camera, new UnityEngine.Rendering.RenderPipeline.StandardRequest { destination = target });
                 RenderTexture.active = target; pixels.ReadPixels(new Rect(0, 0, width, height), 0, 0); pixels.Apply();

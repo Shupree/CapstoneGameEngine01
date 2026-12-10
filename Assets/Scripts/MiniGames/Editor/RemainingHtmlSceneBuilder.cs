@@ -46,9 +46,9 @@ namespace GE.MiniGames.Editor
             string kind, titleText, controls, hint, progressLabel;
             switch (number)
             {
-                case 13: kind = "Baseball"; titleText = "야구"; controls = "SPACE  타격     TAB  일시정지"; hint = "공 중심이 초록 원 안에 있을 때 누르세요."; progressLabel = "타격"; break;
-                case 11: kind = "Fishing"; titleText = "낚시"; controls = "W / S  이동     TAB  일시정지"; hint = "영역 안에 물고기를 유지하세요."; progressLabel = "포획"; break;
-                case 16: kind = "Gust"; titleText = "강풍 버티기"; controls = "SPACE  연타     TAB  일시정지"; hint = "너무 많이 눌러도 오른쪽 벽에 부딪힙니다."; progressLabel = "버틴 시간"; break;
+                case 13: kind = "Baseball"; titleText = "야구"; controls = "SPACE  타격     TAB  일시정지"; hint = "공 중심이 타격존 안에 있을 때 누르세요."; progressLabel = "타격"; break;
+                case 11: kind = "Fishing"; titleText = "낚시"; controls = "SPACE  연타     TAB  일시정지"; hint = "영역 안에 물고기를 유지하세요."; progressLabel = "포획"; break;
+                case 16: kind = "Gust"; titleText = "강풍 버티기"; controls = "A / D  이동     TAB  일시정지"; hint = "바람 방향을 보고 양쪽 벽을 피하세요."; progressLabel = "버틴 시간"; break;
                 case 15: kind = "Tomato"; titleText = "토마토 받기"; controls = "A / D  이동     TAB  일시정지"; hint = "빨간 토마토는 받고 회색 돌은 피하세요."; progressLabel = "받은 토마토"; break;
                 default: kind = "DeadPixel"; titleText = "틀린그림 찾기"; controls = "W A S D  선택     SPACE  확인"; hint = "색이 밝은 한 칸을 찾아 확인하세요."; progressLabel = "찾음"; break;
             }
@@ -82,54 +82,23 @@ namespace GE.MiniGames.Editor
             var field = Panel("Playfield 400 x 300", border.transform, Vector2.zero, new Vector2(400, 300), Paper).rectTransform;
             field.localScale = Vector3.one * 1.6f; field.gameObject.AddComponent<RectMask2D>();
             var label = Label("Status", field, font, "", new Vector2(0, 128), new Vector2(380, 32), 16, Ink);
-            var disc = number == 16 || number == 18 ? null : CreateDisc(artPath);
-            if (number == 13)
-            {
-                var zone = Panel("Hit zone radius 21", field, new Vector2(-120, 0), new Vector2(42, 42), new Color(46/255f,204/255f,113/255f,.4f)); zone.sprite = disc;
-                Panel("Bat", field, new Vector2(-120, -40), new Vector2(6, 80), Ink);
-                var ball = Panel("Ball - replaceable sprite", field, Vector2.zero, new Vector2(20, 20), new Color32(231,76,60,255)); ball.sprite = disc;
-                owner.AddComponent<BaseballView>().Configure((BaseballGame)game, ball.rectTransform, label);
-            }
-            else if (number == 11)
-            {
-                Panel("Track", field, Vector2.zero, new Vector2(20, 300), new Color32(127,140,141,255));
-                var area = Panel("Capture zone", field, Vector2.zero, new Vector2(30, 70), Color.green);
-                var fish = Panel("Fish - replaceable sprite", field, Vector2.zero, new Vector2(16, 16), new Color32(52,152,219,255)); fish.sprite = disc;
-                var track = Panel("Capture progress", field, new Vector2(-130, -120), new Vector2(100, 20), Ink);
-                var fill = Panel("Progress fill", track.transform, Vector2.zero, Vector2.zero, new Color32(46,204,113,255)).rectTransform;
-                fill.anchorMin = Vector2.zero; fill.anchorMax = new Vector2(0,1); fill.offsetMin = fill.offsetMax = Vector2.zero;
-                var percent = Label("Capture percent", field, font, "", new Vector2(-130, -92), new Vector2(140,32), 15, Ink);
-                owner.AddComponent<FishingView>().Configure((FishingGame)game, area, fish.rectTransform, fill, label, percent);
-            }
-            else if (number == 16)
-            {
-                Panel("Left danger", field, new Vector2(-180,0), new Vector2(40,300), new Color(231/255f,76/255f,60/255f,.3f));
-                Panel("Right danger", field, new Vector2(180,0), new Vector2(40,300), new Color(231/255f,76/255f,60/255f,.3f));
-                var player = Panel("Player - replaceable sprite", field, Vector2.zero, new Vector2(30,30), Ink);
-                var wind = Label("Wind", field, font, "", new Vector2(0,-100), new Vector2(350,40), 16, Ink);
-                owner.AddComponent<GustView>().Configure((GustGame)game, player.rectTransform, label, wind);
-            }
-            else if (number == 15)
-            {
-                var basket = Panel("Basket - replaceable sprite", field, new Vector2(0,-120), new Vector2(48,20), new Color32(243,156,18,255));
-                // 생성 간격과 최대 낙하 시간을 고려해 넉넉한 4개 표시 슬롯을 미리 확보합니다.
-                var items = new Image[4];
-                for (int i=0; i<items.Length; i++) { items[i] = Panel("Item " + i + " - replaceable sprite", field, Vector2.zero, new Vector2(24,24), Color.red); items[i].sprite = disc; }
-                owner.AddComponent<TomatoView>().Configure((TomatoGame)game, basket.rectTransform, items, label);
-            }
-            else
-            {
-                var cells = new Image[9];
-                for (int y=0; y<3; y++) for (int x=0; x<3; x++) cells[y*3+x] = Panel("Cell " + (y*3+x), field, new Vector2(-70+x*70,60-y*70), new Vector2(60,60), Color.gray);
-                var cursor = Rect("Selection border", field, Vector2.zero, new Vector2(64,64));
-                for (int i=0; i<4; i++) Panel("Edge " + i, cursor, i<2 ? new Vector2(i==0 ? -30:30,0) : new Vector2(0,i==2 ? -30:30), i<2 ? new Vector2(4,64) : new Vector2(64,4), Color.white);
-                owner.AddComponent<DeadPixelView>().Configure((DeadPixelGame)game, cells, cursor, label);
-            }
+            label.gameObject.SetActive(false);
+            var safe=Rect("Safe frame",canvasRoot,Vector2.zero,new Vector2(960,720));
+            var area=Rect("Game area",safe,Vector2.zero,safe.sizeDelta);
+            field.SetParent(area,false);
+            content.gameObject.SetActive(false);
+            var screen=owner.AddComponent<MiniGameScreenUI>();
+            screen.game=game; screen.surface=canvasRoot; screen.field=field; screen.playArea=area; screen.usePixelField=true;
+            if(number==11) BuildFishingField((FishingGame)game,field,font);
+            else if(number==13) BuildBaseballField((BaseballGame)game,field,font);
+            else if(number==15) BuildTomatoField((TomatoGame)game,field,font);
+            else if(number==16) BuildGustField((GustGame)game,field,font);
+            else BuildDeadPixelField((DeadPixelGame)game,field,font);
             label.transform.SetAsLastSibling();
             Label("Controls", content, font, controls, new Vector2(0,-275), new Vector2(680,40), 22, Color.white);
             Label("Hint", content, font, hint, new Vector2(0,-313), new Vector2(680,30), 19, new Color32(230,126,34,255));
             // R 시작·재시도 및 결과 표시 책임은 기존 공통 UI에 둡니다.
-            var overlay = Panel("Common state overlay", field, Vector2.zero, new Vector2(400,300), new Color(.17f,.24f,.31f,.97f));
+            var overlay = Panel("Common state overlay", field.parent, Vector2.zero, new Vector2(400,300), new Color(.17f,.24f,.31f,.97f));
             var title = Label("State title", overlay.transform, font, titleText, new Vector2(0,103), new Vector2(380,50), 26, Color.white);
             var body = Label("State instructions", overlay.transform, font, game.StartInstructions, Vector2.zero, new Vector2(380,140), 16, Color.white);
             var prompt = Label("State prompt", overlay.transform, font, "R로 시작", new Vector2(0,-108), new Vector2(380,38), 20, new Color32(230,126,34,255));
@@ -138,22 +107,155 @@ namespace GE.MiniGames.Editor
             game.ResetGame(); owner.SendMessage("Refresh", SendMessageOptions.DontRequireReceiver);
             EditorSceneManager.SaveScene(scene,path); Debug.Log("REMAINING_HTML_SCENE_BUILT " + path);
         }
-        // 원본 HTML의 원형 도형을 정적 스프라이트로 보관합니다. 공유 에셋에는 쓰지 않습니다.
-        private static Sprite CreateDisc(string artPath)
+        // 색 찾기는 별도 스프라이트 없이 정수 픽셀 사각형과 한 픽셀 선택선으로 구성합니다.
+        public static void BuildDeadPixelField(DeadPixelGame game, RectTransform field, TMP_FontAsset font)
         {
-            string path = artPath + "/Disc.png";
-            if (!File.Exists(path))
+            field.name="Playfield 100 x 75"; field.sizeDelta=new Vector2(100,75); field.anchoredPosition=Vector2.zero;
+            field.GetComponent<Image>().color=new Color32(32,57,94,255);
+            var cells=new Image[36];
+            for(int i=0;i<cells.Length;i++) cells[i]=Panel("Cell "+i,field,Vector2.zero,Vector2.one,Color.white);
+            var cursor=Rect("Selection border",field,Vector2.zero,Vector2.one);
+            for(int i=0;i<4;i++)
             {
-                var texture = new Texture2D(64, 64, TextureFormat.RGBA32, false);
-                for (int y = 0; y < 64; y++) for (int x = 0; x < 64; x++)
-                    texture.SetPixel(x, y, new Color(1, 1, 1, Mathf.Clamp01(31.5f - Vector2.Distance(new Vector2(x, y), new Vector2(31.5f, 31.5f)))));
-                texture.Apply(); File.WriteAllBytes(path, texture.EncodeToPNG()); UnityEngine.Object.DestroyImmediate(texture);
-                AssetDatabase.ImportAsset(path);
-                var importer = (TextureImporter)AssetImporter.GetAtPath(path); importer.textureType = TextureImporterType.Sprite;
-                importer.spritePixelsPerUnit = 64; importer.alphaIsTransparency = true; importer.SaveAndReimport();
+                bool vertical=i<2;
+                float side=i%2;
+                var edge=Panel("Edge "+i,cursor,Vector2.zero,Vector2.zero,new Color32(253,238,208,255)).rectTransform;
+                edge.anchorMin=vertical ? new Vector2(side,0) : new Vector2(0,side);
+                edge.anchorMax=vertical ? new Vector2(side,1) : new Vector2(1,side);
+                edge.pivot=vertical ? new Vector2(side,.5f) : new Vector2(.5f,side);
+                edge.sizeDelta=vertical ? Vector2.right : Vector2.up;
             }
-            return AssetDatabase.LoadAssetAtPath<Sprite>(path);
+            var status=Label("Puzzle status",field,font,"",new Vector2(0,32),new Vector2(98,9),4.5f,Color.white);
+            var view=game.GetComponent<DeadPixelView>();
+            if(view==null) view=game.gameObject.AddComponent<DeadPixelView>();
+            view.Configure(game,cells,cursor,status);
         }
+
+        // 원본 타자의 세 자세는 같은 60×57 틀을 공유해 홈 플레이트에 발을 고정한 채 교체합니다.
+        public static void BuildBaseballField(BaseballGame game, RectTransform field, TMP_FontAsset font)
+        {
+            Sprite Load(string name) => AssetDatabase.LoadAssetAtPath<Sprite>("Assets/_Art/Sprites/13_baseball/13_"+name+".png");
+            Image Layer(string name, Sprite sprite, Vector2 center)
+            {
+                var image=Panel(name,field,center,sprite.rect.size,Color.white);
+                image.sprite=sprite;
+                return image;
+            }
+            field.name="Playfield 100 x 75"; field.sizeDelta=new Vector2(100,75); field.anchoredPosition=Vector2.zero;
+            var background=field.GetComponent<Image>();
+            background.sprite=Load("background"); background.color=Color.white;
+
+            var ready=Load("player_ready");
+            var player=Layer("Batter",ready,new Vector2(-20,-9));
+            // 같은 Canvas에서 타자 다음에 타격존을 그리고 공을 맨 앞에 놓습니다.
+            float zoneX=(float)(BaseballModel.StrikeCenterX/BaseballModel.UnitsPerPixel)-50;
+            Layer("Strike zone",Load("strikezone"),new Vector2(zoneX,37.5f-BaseballView.StrikeCenterY));
+            var ball=Load("ball");
+            var pitch=Layer("Pitched ball",ball,Vector2.zero);
+            var hitBall=Layer("Hit ball",ball,Vector2.zero);
+            var counter=Label("Hit count",field,font,"0/7",new Vector2(39,32.5f),new Vector2(18,8),5,Color.white);
+            var view=game.GetComponent<BaseballView>();
+            if(view==null) view=game.gameObject.AddComponent<BaseballView>();
+            view.Configure(game,player,pitch,hitBall,ready,Load("player_swing"),Load("player_swingafter"),counter);
+        }
+
+        // 원본 100×75 좌표에 수면 장면과 포획 트랙을 배치합니다. 별도 배율은 공통 픽셀 필드가 처리합니다.
+        public static void BuildFishingField(FishingGame game, RectTransform field, TMP_FontAsset font)
+        {
+            Sprite Load(string name) => AssetDatabase.LoadAssetAtPath<Sprite>("Assets/_Art/Sprites/11_fishing/11_"+name+".png");
+            Image At(string name, Sprite sprite, int x, int y)
+            {
+                var size=sprite.rect.size;
+                var image=Panel(name,field,new Vector2(x+size.x/2-50,37.5f-y-size.y/2),size,Color.white);
+                image.sprite=sprite;
+                return image;
+            }
+            field.name="Playfield 100 x 75"; field.sizeDelta=new Vector2(100,75); field.anchoredPosition=Vector2.zero;
+            var background=field.GetComponent<Image>();
+            background.sprite=Load("background"); background.color=Color.white;
+            var underwater=Load("fish_underwater");
+            var waterFish=At("Underwater fish",underwater,25,41);
+            var waveSmall=Load("float_wave_animation_01");
+            var wave=At("Ripple",waveSmall,18,27);
+            var shadow=At("Float shadow",Load("float_shadow"),31,30);
+            shadow.rectTransform.SetParent(wave.transform,false);
+            shadow.rectTransform.anchoredPosition=new Vector2(0,-.5f);
+            var release=Load("float_release");
+            var line=At("Fishing line",release,23,1);
+            At("Capture track",Load("fishing_bar_track"),66,11);
+            At("Progress track",Load("success_bar_track"),77,11);
+            var capture=At("Capture zone",Load("fishing_player"),68,32);
+            var marker=At("Fish marker",Load("fishing_fish"),67,22);
+            var fill=At("Capture progress",Load("success_bar_fill"),78,37);
+            // 아래쪽을 고정하고 원본 픽셀을 반복해 포획률만큼 세로로 채웁니다.
+            fill.type=Image.Type.Tiled;
+            fill.rectTransform.pivot=new Vector2(.5f,0);
+            fill.rectTransform.anchoredPosition=new Vector2(28,-27.5f);
+            var timer=Label("Fishing time",field,font,"10.0",new Vector2(38,33),new Vector2(22,7),5,Color.white);
+            var view=game.GetComponent<FishingView>();
+            if(view==null) view=game.gameObject.AddComponent<FishingView>();
+            view.Configure(game,capture,marker,fill,waterFish,line,wave,release,Load("float_stress"),waveSmall,
+                Load("float_wave_animation_02"),underwater,Load("fish_caught"),timer);
+        }
+
+        // 100×75 필드에 원본 크기로 배치합니다. 그림자를 먼저 그려 바구니와 겹칠 때 자연스럽게 가려지게 합니다.
+        public static void BuildTomatoField(TomatoGame game, RectTransform field, TMP_FontAsset font)
+        {
+            Sprite Load(string name) => AssetDatabase.LoadAssetAtPath<Sprite>("Assets/_Art/Sprites/15_tomato/15_"+name+".png");
+            Image Layer(string name, Sprite sprite)
+            {
+                var image=Panel(name,field,Vector2.zero,sprite.rect.size,Color.white);
+                image.sprite=sprite;
+                return image;
+            }
+
+            field.name="Playfield 100 x 75"; field.sizeDelta=new Vector2(100,75); field.anchoredPosition=Vector2.zero;
+            var background=field.GetComponent<Image>();
+            background.sprite=Load("background"); background.color=Color.white;
+            var shadow=Load("shadow");
+            var fruit=Load("tomato");
+            var stone=Load("rock");
+            // 기존 물체 슬롯 수를 유지해 낙하물과 그림자를 재사용합니다.
+            var shadows=new Image[4];
+            var items=new Image[shadows.Length];
+            for(int i=0;i<shadows.Length;i++) shadows[i]=Layer("Ground shadow "+i,shadow);
+            var basket=Layer("Basket",Load("player_basket"));
+            for(int i=0;i<items.Length;i++) items[i]=Layer("Falling item "+i,fruit);
+            var counter=Label("Catch count",field,font,"0/18",new Vector2(39,32.5f),new Vector2(18,8),5,Color.white);
+            var view=game.GetComponent<TomatoView>();
+            if(view==null) view=game.gameObject.AddComponent<TomatoView>();
+            view.Configure(game,basket.rectTransform,items,shadows,fruit,stone,counter);
+        }
+
+        // 벽과 도시가 그려진 원본 배경 위에 바람, 종이비행기, 풍향 표시 순서로 그립니다.
+        public static void BuildGustField(GustGame game, RectTransform field, TMP_FontAsset font)
+        {
+            Sprite Load(string name) => AssetDatabase.LoadAssetAtPath<Sprite>("Assets/_Art/Sprites/16_wind/16_"+name+".png");
+            Image Layer(string name, Sprite sprite)
+            {
+                var image=Panel(name,field,Vector2.zero,sprite.rect.size,Color.white);
+                image.sprite=sprite;
+                return image;
+            }
+
+            field.name="Playfield 100 x 75"; field.sizeDelta=new Vector2(100,75); field.anchoredPosition=Vector2.zero;
+            var background=field.GetComponent<Image>();
+            background.sprite=Load("background"); background.color=Color.white;
+            var longStreak=Load("wind_effect_1");
+            var curledStreak=Load("wind_effect_2");
+            var streaks=new Image[10];
+            for(int i=0;i<streaks.Length;i++) streaks[i]=Layer("Wind streak "+i,longStreak);
+            var plane=Layer("Paper plane",Load("player"));
+            var left=Load("wind_left_alert");
+            var right=Load("wind_right_alert");
+            var arrow=Layer("Wind direction",left);
+            var timer=Label("Gust time",field,font,"18.0",new Vector2(27,32.5f),new Vector2(22,8),5,Color.white);
+            var warning=Label("Gust warning",field,font,"",new Vector2(-13,-29),new Vector2(26,9),6,Color.yellow);
+            var view=game.GetComponent<GustView>();
+            if(view==null) view=game.gameObject.AddComponent<GustView>();
+            view.Configure(game,plane.rectTransform,arrow,streaks,left,right,longStreak,curledStreak,timer,warning);
+        }
+
         // 전용 정적 한글 폰트만 생성해 공용 폰트와 다른 미니게임 에셋에 영향을 주지 않습니다.
         private static TMP_FontAsset CreateFont(string instructions, string artPath)
         {

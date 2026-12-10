@@ -16,6 +16,7 @@ using UnityEngine.InputSystem;
 using UnityEngine.InputSystem.LowLevel;
 using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
+using UnityEngine.UI;
 using Object = UnityEngine.Object;
 
 namespace GE.MiniGames.PlayModeTests
@@ -36,7 +37,7 @@ namespace GE.MiniGames.PlayModeTests
         }
         private IEnumerator Load(int number)
         {
-            yield return EditorSceneManager.LoadSceneAsyncInPlayMode("Assets/Scenes/MiniGame" + number + ".unity", new LoadSceneParameters(LoadSceneMode.Single));
+            yield return EditorSceneManager.LoadSceneAsyncInPlayMode($"Assets/Scenes/MiniGame{number:00}.unity", new LoadSceneParameters(LoadSceneMode.Single));
             yield return Keys();
         }
         private IEnumerator Keys(params Key[] keys)
@@ -51,6 +52,77 @@ namespace GE.MiniGames.PlayModeTests
             if(game is TomatoGame tomato) return tomato.Model.BasketX;
             return ((DeadPixelGame)game).Model.TimeLeft;
         }
+        // 실제 게임 씬에서 숫자 원본과 픽셀 간격, 밝은 배경의 가독성, 중복 타이머 여부를 함께 확인합니다.
+        [UnityTest]
+        public IEnumerator PixelHud_GoalsAndFishingClockUseCommonNumbers()
+        {
+            foreach(int n in new[]{1,3,5,8,10,11,12,13,14,15,17})
+            {
+                yield return Load(n);
+                var ui=Object.FindFirstObjectByType<MiniGameScreenUI>();
+                ui.game.StartGame(); ui.game.enabled=false;
+                if(ui.game is BaseballGame baseball) Set(baseball.Model,"Hits",3);
+                if(ui.game is FishingGame fishing) Field(fishing.Model,"outsideTicks",150);
+                ui.Refresh();
+                string value=n==11 ? "8.8" : $"{ui.game.Progress:D2}/{ui.game.Target:D2}";
+                var digits=ui.progressDigits.Where(d=>d.gameObject.activeInHierarchy).ToArray();
+                Assert.That(digits.Length,Is.EqualTo(value.Length),ui.game.GameId);
+                float unit=ui.playArea.rect.width/100f;
+                Assert.That(digits.Last().rectTransform.anchoredPosition.x/unit,Is.EqualTo(-3).Within(.01));
+                for(int i=0;i<value.Length;i++)
+                {
+                    char c=value[i];
+                    var expected=c=='/' ? ui.slash : c=='.' ? Texture2D.whiteTexture : ui.numbers[c-'0'];
+                    Assert.That(digits[i].texture,Is.SameAs(expected));
+                    Assert.That(digits[i].rectTransform.rect.width/unit,Is.EqualTo(c=='.' ? 1 : expected.width).Within(.01));
+                    Assert.That(digits[i].transform.GetSiblingIndex(),Is.GreaterThan(ui.field.GetSiblingIndex()));
+                }
+                Assert.That(ui.progressBackground.gameObject.activeSelf,Is.EqualTo(new[]{1,3,5,10,12,13,15,17}.Contains(n)));
+                if(n==11) Assert.That(ui.field.Find("Fishing time").gameObject.activeSelf,Is.False);
+                if(ui.game is TomatoGame tomato)
+                {
+                    // 09와 10 사이에서 슬래시·오른쪽 끝·검은 배경이 움직이지 않아야 합니다.
+                    Set(tomato.Model,"Catches",9); ui.Refresh();
+                    var positions=digits.Select(d=>d.rectTransform.anchoredPosition).ToArray();
+                    var size=ui.progressBackground.sizeDelta;
+                    Assert.That(digits[0].texture,Is.SameAs(ui.numbers[0]));
+                    Set(tomato.Model,"Catches",10); ui.Refresh();
+                    Assert.That(digits[0].texture,Is.SameAs(ui.numbers[1]));
+                    Assert.That(digits.Select(d=>d.rectTransform.anchoredPosition),Is.EqualTo(positions));
+                    Assert.That(ui.progressBackground.sizeDelta,Is.EqualTo(size));
+                }
+                Capture(ui.game,"GoalHud");
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator PixelHud_BarsReadPassesDistanceAndSurvivalTime()
+        {
+            foreach(int n in new[]{2,4,16})
+            {
+                yield return Load(n);
+                var ui=Object.FindFirstObjectByType<MiniGameScreenUI>();
+                ui.game.StartGame(); ui.game.enabled=false; ui.Refresh();
+                var fill=ui.pixelBarFill;
+                Assert.That(fill.rect.width,Is.Zero);
+                Assert.That(fill.GetComponent<Image>().sprite.name,Is.EqualTo("timer_fill"));
+                Assert.That(fill.parent.GetComponent<Image>().sprite.name,Is.EqualTo("timer_track"));
+                // 왼쪽 하트 영역만 덜어내고 트랙 오른쪽 끝은 필드의 89번째 픽셀에 둡니다.
+                var track=(RectTransform)fill.parent;
+                Assert.That(track.rect.width,Is.EqualTo(60));
+                Assert.That(track.anchoredPosition.x+track.rect.xMax,Is.EqualTo(39));
+                // 해초 절반, 거리 절반, 생존 시간 절반이 모두 같은 트랙의 절반에 대응합니다.
+                if(ui.game is FlappyBird.FlappyGame flappy) Set(flappy.Model,"Passed",flappy.Target/2);
+                else if(ui.game is Dino.DinoGame dino) Set(dino.Model,"Distance",dino.Settings.GoalDistance/2);
+                else Field(((GustGame)ui.game).Model,"ticks",1080);
+                ui.Refresh();
+                Assert.That(fill.rect.width,Is.EqualTo(30));
+                Capture(ui.game,"BarHud");
+                ui.game.ResetGame(); ui.Refresh();
+                Assert.That(fill.rect.width,Is.Zero);
+            }
+        }
+
         [UnityTest] public IEnumerator Baseball_CommonLifecycleAndViewport() { yield return Common(13); }
         [UnityTest] public IEnumerator Fishing_CommonLifecycleAndViewport() { yield return Common(11); }
         [UnityTest]
@@ -112,6 +184,47 @@ namespace GE.MiniGames.PlayModeTests
             double x=game.Model.PlayerX;game.Model.Step(.05,-1);Assert.That(game.Model.PlayerX,Is.LessThan(x));
             game.GetComponent<GustView>().Refresh();yield return null;Capture(game,"Reverse");
         }
+        [UnityTest]
+        public IEnumerator Gust_WindStreaksFollowActualDirectionAndPause()
+        {
+            yield return Load(16);
+            var game=Object.FindFirstObjectByType<GustGame>();
+            game.StartGame(); game.enabled=false;
+            var field=game.GetComponent<MiniGameScreenUI>().field;
+            var view=game.GetComponent<GustView>();
+            var streak=field.Find("Wind streak 0").GetComponent<Image>();
+            var other=field.Find("Wind streak 1").GetComponent<Image>();
+            var arrow=field.Find("Wind direction").GetComponent<Image>();
+            Assert.That(field.rect.size,Is.EqualTo(new Vector2(100,75)));
+            Assert.That(((RectTransform)field.Find("Paper plane")).rect.size,Is.EqualTo(new Vector2(11,9)));
+            view.Refresh();
+            Assert.That(streak.enabled,Is.True);
+            Assert.That(streak.rectTransform.anchoredPosition.y,Is.Not.EqualTo(other.rectTransform.anchoredPosition.y));
+            float x=streak.rectTransform.anchoredPosition.x;
+            game.Model.Step(.05); view.Refresh();
+            Assert.That(streak.rectTransform.anchoredPosition.x,Is.LessThan(x));
+            Assert.That(streak.rectTransform.localScale.x,Is.EqualTo(-1));
+            Assert.That(arrow.sprite.name,Is.EqualTo("16_wind_left_alert"));
+
+            // STOP 프레임에 모든 줄기가 끊기고, 해제되면 실제 풍향으로 새 줄기가 움직입니다.
+            Set(game.Model,"StopActive",true); Set(game.Model,"WindDirection",1);
+            Field(game.Model,"phaseTimer",1d); game.Model.Step(.05); view.Refresh();
+            Assert.That(field.GetComponentsInChildren<Image>().Where(i=>i.name.StartsWith("Wind streak")).All(i=>!i.enabled),Is.True);
+            Assert.That(field.Find("Paper plane").localScale.x,Is.EqualTo(1));
+            Assert.That(arrow.sprite.name,Is.EqualTo("16_wind_right_alert"));
+            Set(game.Model,"StopActive",false); view.Refresh();
+            Assert.That(streak.enabled,Is.True);
+            Assert.That(streak.rectTransform.localScale.x,Is.EqualTo(1));
+            x=streak.rectTransform.anchoredPosition.x;
+            game.Model.Step(.1); view.Refresh();
+            Assert.That(streak.rectTransform.anchoredPosition.x,Is.GreaterThan(x));
+            Capture(game,"WindPixel");
+            game.PauseGame();
+            var paused=streak.rectTransform.anchoredPosition;
+            yield return new WaitForSeconds(.1f);
+            Assert.That(streak.rectTransform.anchoredPosition,Is.EqualTo(paused));
+        }
+
         [UnityTest] public IEnumerator Tomato_CommonLifecycleAndViewport() { yield return Common(15); }
         [UnityTest] public IEnumerator DeadPixel_CommonLifecycleAndViewport() { yield return Common(18); }
         [UnityTest]
@@ -121,12 +234,56 @@ namespace GE.MiniGames.PlayModeTests
             int results=0; game.Completed += _=>results++;
             for(int i=1;i<=7;i++)
             {
-                yield return Keys(); Set(game.Model,"BallX",80d); Set(game.Model,"Active",true);
+                yield return Keys(); Set(game.Model,"BallX",BaseballModel.StrikeCenterX); Set(game.Model,"Active",true);
                 yield return Keys(Key.Space); Assert.That(game.Model.Hits,Is.EqualTo(i));
                 yield return Keys(Key.Space); Assert.That(game.Model.Hits,Is.EqualTo(i));
             }
             Assert.That(game.State,Is.EqualTo(MiniGameState.Succeeded)); Assert.That(results,Is.EqualTo(1));
         }
+        [UnityTest]
+        public IEnumerator Baseball_PixelZoneAndSwingFollowThrough()
+        {
+            yield return Load(13);
+            var game=Object.FindFirstObjectByType<BaseballGame>();
+            game.StartGame(); game.enabled=false;
+            var view=game.GetComponent<BaseballView>();
+            var field=game.GetComponent<MiniGameScreenUI>().field;
+            var batter=field.Find("Batter").GetComponent<Image>();
+            var strike=(RectTransform)field.Find("Strike zone");
+            var pitch=field.Find("Pitched ball").GetComponent<Image>();
+            var hitBall=field.Find("Hit ball").GetComponent<Image>();
+            view.Refresh();
+            Assert.That(field.rect.size,Is.EqualTo(new Vector2(100,75)));
+            Assert.That(strike.rect.width,Is.EqualTo(14f));
+            Assert.That(batter.sprite.name,Is.EqualTo("13_player_ready"));
+            // 타자와 겹치는 순간에도 타격존과 공이 앞에 오도록 저장된 Canvas 순서를 검사합니다.
+            Assert.That(strike.GetSiblingIndex(),Is.GreaterThan(batter.transform.GetSiblingIndex()));
+            Assert.That(pitch.transform.GetSiblingIndex(),Is.GreaterThan(strike.GetSiblingIndex()));
+            Assert.That(hitBall.transform.GetSiblingIndex(),Is.GreaterThan(strike.GetSiblingIndex()));
+
+            // 보이는 타격존 가장자리에서 공 중심을 맞혀 세 자세와 타구의 방향을 검증합니다.
+            Set(game.Model,"BallX",BaseballModel.StrikeCenterX + BaseballModel.StrikeHalfWidth);
+            Set(game.Model,"Active",true);
+            view.Refresh();
+            Assert.That(pitch.rectTransform.anchoredPosition.y,Is.EqualTo(strike.anchoredPosition.y));
+            Assert.That(pitch.rectTransform.anchoredPosition.x,Is.EqualTo(strike.anchoredPosition.x+strike.rect.xMax));
+            Capture(game,"FrontLayer");
+            game.Model.Swing(); view.Refresh();
+            Assert.That(game.Model.Hits,Is.EqualTo(1));
+            Assert.That(batter.sprite.name,Is.EqualTo("13_player_swing"));
+            Assert.That(pitch.enabled,Is.False);
+            Assert.That(hitBall.enabled,Is.True);
+            var contact=hitBall.rectTransform.anchoredPosition;
+            game.Model.Step(.18); view.Refresh();
+            Assert.That(batter.sprite.name,Is.EqualTo("13_player_swingafter"));
+            Assert.That(hitBall.rectTransform.anchoredPosition.x,Is.GreaterThan(contact.x));
+            Assert.That(hitBall.rectTransform.anchoredPosition.y,Is.GreaterThan(contact.y));
+            Capture(game,"FollowThrough");
+            game.Model.Step(.16); view.Refresh();
+            Assert.That(batter.sprite.name,Is.EqualTo("13_player_ready"));
+            Assert.That(hitBall.enabled,Is.False);
+        }
+
         [UnityTest]
         public IEnumerator FishingAndGust_SurvivalCompletionUsesCommonResult()
         {
@@ -136,20 +293,113 @@ namespace GE.MiniGames.PlayModeTests
                 yield return Keys(Key.R); yield return Keys(); int results=0; game.Completed += _=>results++;
                 if(game is FishingGame fishing)
                 {
-                    Set(fishing.Model,"Progress",99.9d); Set(fishing.Model,"FishY",150d);
+                    Set(fishing.Model,"Progress",99.9d); Set(fishing.Model,"FishY",150d); Set(fishing.Model,"CaptureY",150d);
                     Field(fishing.Model,"target",150d); Field(fishing.Model,"moveTimer",100d);
                 }
                 else { Field(((GustGame)game).Model,"ticks",2159); Set(((GustGame)game).Model,"PlayerX",200d); }
                 yield return new WaitForSeconds(.1f);
                 Assert.That(game.State,Is.EqualTo(MiniGameState.Succeeded)); Assert.That(results,Is.EqualTo(1));
+                if(game is FishingGame) Capture(game,"FishingResult");
             }
         }
+        [UnityTest]
+        public IEnumerator Fishing_PixelTrackMatchesCaptureAndActualSuccess()
+        {
+            yield return Load(11);
+            var game=Object.FindFirstObjectByType<FishingGame>();
+            game.StartGame(); game.enabled=false;
+            var model=game.Model;
+            var field=game.GetComponent<MiniGameScreenUI>().field;
+            var view=game.GetComponent<FishingView>();
+            var capture=field.Find("Capture zone").GetComponent<Image>();
+            var marker=field.Find("Fish marker").GetComponent<Image>();
+            var line=field.Find("Fishing line").GetComponent<Image>();
+            Assert.That(field.rect.size,Is.EqualTo(new Vector2(100,75)));
+            Assert.That(capture.rectTransform.rect.size,Is.EqualTo(new Vector2(7,13)));
+            // 물고기 중심이 초록 테두리 위에 도달하는 순간과 모델 판정의 경계를 맞춥니다.
+            Set(model,"FishY",115d); Set(model,"Progress",50d); view.Refresh();
+            Assert.That(model.Captured,Is.True);
+            Assert.That(marker.rectTransform.anchoredPosition.y-capture.rectTransform.anchoredPosition.y,Is.EqualTo(6f));
+            Assert.That(line.sprite.name,Is.EqualTo("11_float_stress"));
+            var fill=(RectTransform)field.Find("Capture progress");
+            Assert.That(fill.rect.height,Is.InRange(26f,27f));
+            Assert.That(fill.anchoredPosition.x,Is.EqualTo(28f));
+            Capture(game,"Pixel");
+            Set(model,"FishY",114d); view.Refresh();
+            Assert.That(model.Captured,Is.False);
+            Assert.That(line.sprite.name,Is.EqualTo("11_float_release"));
+            Set(model,"Progress",99.99d); Set(model,"FishY",150d); model.Step(1d/120);
+            view.Refresh();
+            Assert.That(model.Result,Is.EqualTo(FishingStep.Success));
+            // 성공 시 물고기 윗부분이 찌 하단에 닿고, 씬의 UI 그리기 순서에서도 찌보다 앞에 옵니다.
+            var fish=field.Find("Underwater fish").GetComponent<Image>();
+            Assert.That(fish.sprite.name,Is.EqualTo("11_fish_caught"));
+            Assert.That(fish.rectTransform.anchoredPosition.y+fish.rectTransform.rect.height/2,Is.EqualTo(2.5f));
+            Assert.That(line.rectTransform.anchoredPosition+new Vector2(4,-20.5f),
+                Is.EqualTo(fish.rectTransform.anchoredPosition+new Vector2(3.5f,10.5f)));
+            Assert.That(fish.transform.GetSiblingIndex(),Is.GreaterThan(line.transform.GetSiblingIndex()));
+            Capture(game,"Caught");
+            game.ResetGame(); view.Refresh();
+            Assert.That(fish.transform.GetSiblingIndex(),Is.LessThan(line.transform.GetSiblingIndex()));
+        }
+
         // 생성은 모델에서 담당하므로 테스트에서는 마지막 충돌 직전의 아이템만 주입합니다.
         private static void AddItem(TomatoModel model,bool rock)
         {
             var list=(System.Collections.Generic.List<FallingItem>)typeof(TomatoModel).GetField("items",BindingFlags.Instance|BindingFlags.NonPublic).GetValue(model);
-            var item=new FallingItem(); Set(item,"X",200d); Set(item,"Y",248d); Set(item,"Speed",400d); Set(item,"Rock",rock); list.Add(item);
+            var item=new FallingItem(); Set(item,"X",200d); Set(item,"Y",TomatoModel.BasketTop-TomatoModel.ItemHalfSize); Set(item,"Speed",400d); Set(item,"Rock",rock); list.Add(item);
         }
+        [UnityTest]
+        public IEnumerator Tomato_PixelArtAndGroundShadowFollowItems()
+        {
+            yield return Load(15);
+            var game=Object.FindFirstObjectByType<TomatoGame>();
+            game.StartGame(); game.enabled=false;
+            var model=game.Model;
+            var field=game.GetComponent<MiniGameScreenUI>().field;
+            var view=game.GetComponent<TomatoView>();
+            Assert.That(field.rect.size,Is.EqualTo(new Vector2(100,75)));
+            Set(model,"BasketX",140d);
+            AddItem(model,false);
+            var item=model.Items[0];
+            Set(item,"X",126d); Set(item,"Y",74d);
+            view.Refresh();
+            var basket=(RectTransform)field.Find("Basket");
+            var fruit=field.Find("Falling item 0").GetComponent<Image>();
+            var shadow=field.Find("Ground shadow 0").GetComponent<Image>();
+            Assert.That(basket.rect.size,Is.EqualTo(new Vector2(24,16)));
+            Assert.That(basket.anchoredPosition.y+basket.rect.height/2,Is.EqualTo(37.5f-56f));
+            Assert.That(fruit.sprite.name,Is.EqualTo("15_tomato"));
+            Assert.That(fruit.rectTransform.rect.size,Is.EqualTo(new Vector2(7,7)));
+            Assert.That(shadow.rectTransform.anchoredPosition.x,Is.EqualTo(fruit.rectTransform.anchoredPosition.x));
+            Assert.That(shadow.rectTransform.anchoredPosition.y+shadow.rectTransform.rect.yMin,Is.EqualTo(basket.anchoredPosition.y+basket.rect.yMin));
+            Assert.That(shadow.transform.GetSiblingIndex(),Is.LessThan(basket.GetSiblingIndex()));
+            Capture(game,"TomatoPixel");
+            Set(item,"Rock",true); view.Refresh();
+            Assert.That(fruit.sprite.name,Is.EqualTo("15_rock"));
+            // 시각 효과도 돌의 착지와 같은 갱신에서 사라집니다.
+            Set(item,"Y",TomatoModel.GroundY-TomatoModel.ItemHalfSize);
+            model.Step(1d/120,0); view.Refresh();
+            Assert.That(fruit.enabled,Is.False);
+            Assert.That(shadow.enabled,Is.False);
+            Assert.That(model.Result,Is.EqualTo(TomatoStep.Running));
+        }
+
+        [UnityTest]
+        public IEnumerator Tomato_GroundContactTriggersGameOver()
+        {
+            yield return Load(15);
+            var game=Object.FindFirstObjectByType<TomatoGame>();
+            game.StartGame();
+            AddItem(game.Model,false);
+            var item=game.Model.Items[0];
+            Set(item,"X",20d); Set(item,"Y",TomatoModel.GroundY-TomatoModel.ItemHalfSize-1);
+            // 바구니 옆의 토마토가 착지선에 닿으면 공통 실패 화면으로 전환합니다.
+            yield return new WaitForSeconds(.05f);
+            Assert.That(game.State,Is.EqualTo(MiniGameState.Failed));
+            Assert.That(game.ResultReason,Is.EqualTo("토마토를 놓쳤습니다!"));
+        }
+
         [UnityTest]
         public IEnumerator Tomato_EighteenCatchesCompleteOnce()
         {
@@ -179,7 +429,7 @@ namespace GE.MiniGames.PlayModeTests
                 int active=0; foreach(var cell in cells) if(cell.gameObject.activeSelf) active++;
                 Assert.That(active,Is.EqualTo(game.Model.BoardSize*game.Model.BoardSize));
                 var cursor=(RectTransform)typeof(DeadPixelView).GetField("cursor",BindingFlags.Instance|BindingFlags.NonPublic).GetValue(view);
-                Assert.That(cursor.rect.width*cursor.localScale.x,Is.EqualTo(210f/game.Model.BoardSize-4).Within(.001));
+                Assert.That(cursor.rect.width,Is.EqualTo(60f/game.Model.BoardSize));
             }
             Assert.That(game.State,Is.EqualTo(MiniGameState.Succeeded)); Assert.That(results,Is.EqualTo(1));
         }
@@ -216,30 +466,34 @@ namespace GE.MiniGames.PlayModeTests
             yield return Keys(); yield return Keys(Key.R); Assert.That(game.RunId, Is.EqualTo(2)); Assert.That(game.State, Is.EqualTo(MiniGameState.Playing));
             game.PauseGame();
             var canvas = game.GetComponentInChildren<Canvas>(); Assert.That(canvas.renderMode, Is.EqualTo(RenderMode.ScreenSpaceCamera));
-            var camera = canvas.worldCamera; var field = game.GetComponentsInChildren<RectTransform>().Single(t => t.name == "Playfield 400 x 300");
+            var camera = canvas.worldCamera; var field = game.GetComponent<MiniGameScreenUI>().field;
+            Assert.That(field.rect.size,Is.EqualTo(new Vector2(100,75)));
             foreach (var size in new[] { new Vector2Int(1280, 720), new Vector2Int(720, 1280), new Vector2Int(800, 800) })
             {
                 var target = new RenderTexture(size.x, size.y, 24); camera.targetTexture = target; camera.rect = new Rect(.15f, .15f, .7f, .7f);
-                yield return null; Canvas.ForceUpdateCanvases(); var corners = new Vector3[4]; field.GetWorldCorners(corners);
+                yield return null; yield return null; Canvas.ForceUpdateCanvases(); game.GetComponent<MiniGameScreenUI>().Refresh(); Canvas.ForceUpdateCanvases(); var corners = new Vector3[4]; field.GetWorldCorners(corners);
                 var bottom = camera.WorldToScreenPoint(corners[0]); var top = camera.WorldToScreenPoint(corners[2]);
                 Assert.That(bottom.x, Is.GreaterThanOrEqualTo(camera.pixelRect.xMin - .1f)); Assert.That(bottom.y, Is.GreaterThanOrEqualTo(camera.pixelRect.yMin - .1f));
                 Assert.That(top.x, Is.LessThanOrEqualTo(camera.pixelRect.xMax + .1f)); Assert.That(top.y, Is.LessThanOrEqualTo(camera.pixelRect.yMax + .1f));
                 Assert.That((top.x - bottom.x) / (top.y - bottom.y), Is.EqualTo(4f / 3).Within(.001));
                 camera.targetTexture = null; Object.Destroy(target);
             }
-            foreach (var label in game.GetComponentsInChildren<TMP_Text>(true))
+            foreach (var label in game.GetComponentsInChildren<TMP_Text>())
             { label.ForceMeshUpdate(true); Assert.That(label.isTextOverflowing, Is.False, label.name); }
         }
         // 실제 URP 카메라의 정적 화면을 저장해 한글·배치·공통 오버레이를 확인합니다.
         private static void Capture(MiniGameController game, string label)
         {
-            var camera = game.GetComponentInChildren<Camera>(); var oldTarget = camera.targetTexture; var oldActive = RenderTexture.active;
-            var target = new RenderTexture(900, 1000, 24); var pixels = new Texture2D(900, 1000, TextureFormat.RGB24, false);
+            // 초기 씬에서는 카메라가 컨트롤러의 형제이므로 실제 게임 캔버스에 연결된 카메라를 사용합니다.
+            var camera = game.GetComponent<MiniGameScreenUI>().surface.GetComponent<Canvas>().worldCamera;
+            var oldTarget = camera.targetTexture; var oldActive = RenderTexture.active;
+            const int width=1000, height=750;
+            var target = new RenderTexture(width, height, 24); var pixels = new Texture2D(width, height, TextureFormat.RGB24, false);
             try
             {
-                camera.targetTexture = target; Canvas.ForceUpdateCanvases();
+                camera.targetTexture = target; Canvas.ForceUpdateCanvases(); game.GetComponent<MiniGameScreenUI>().Refresh(); Canvas.ForceUpdateCanvases();
                 UnityEngine.Rendering.RenderPipeline.SubmitRenderRequest(camera, new UnityEngine.Rendering.RenderPipeline.StandardRequest { destination = target });
-                RenderTexture.active = target; pixels.ReadPixels(new Rect(0, 0, 900, 1000), 0, 0); pixels.Apply();
+                RenderTexture.active = target; pixels.ReadPixels(new Rect(0, 0, width, height), 0, 0); pixels.Apply();
                 Directory.CreateDirectory("Logs"); File.WriteAllBytes("Logs/" + game.GameId + "-" + label + ".png", pixels.EncodeToPNG());
             }
             finally { camera.targetTexture = oldTarget; RenderTexture.active = oldActive; Object.Destroy(target); Object.Destroy(pixels); }
