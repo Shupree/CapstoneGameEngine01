@@ -17,6 +17,8 @@ namespace GE.MiniGames.PlayModeTests
 
         public static void UseOnly(MonoBehaviour director, Object selected)
         {
+            // 단일 연출 검증은 첫 문 방문을 지난 상태에서 준비합니다. 초회 고정 검증은 이 헬퍼를 사용하지 않습니다.
+            director.GetType().GetField("firstDoorVisitPending", BindingFlags.Instance | BindingFlags.NonPublic).SetValue(director, false);
             foreach (var entry in Entries(director))
                 if (entry != null) SetWeight(entry, Event(entry) == selected ? 1 : 0);
         }

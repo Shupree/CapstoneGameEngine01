@@ -10122,7 +10122,7 @@ MonoBehaviour:
   - {fileID: 1437339395}
   - {fileID: 691377414}
   playerLookTarget: {fileID: 369866493}
-  noiseSeconds: 1.5
+  noiseSeconds: 2.2
   crawlSeconds: 2
   standSeconds: 0.65
   watchSeconds: 2
@@ -16464,7 +16464,7 @@ MonoBehaviour:
   playerLookTarget: {fileID: 369866493}
   afterFootstepsDelay: 1
   detectionDelay: 1
-  watchSeconds: {x: 4, y: 7}
+  watchSeconds: {x: 2, y: 4}
   phase: 0
 --- !u!82 &1621878957
 AudioSource:

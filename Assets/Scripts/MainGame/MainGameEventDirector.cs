@@ -80,10 +80,13 @@ public sealed class MainGameEventDirector : MonoBehaviour
     private readonly Dictionary<EventEntry, double> candidateProbabilities = new Dictionary<EventEntry, double>();
     private readonly HashSet<EventEntry> minimumProbabilityEntries = new HashSet<EventEntry>();
     private MainGameEventBase activeEvent;
+    // Director는 MainGame 재생성마다 새로 만들어집니다. 비활성화·타이머 재예약만으로 같은 일차의 초회 상태를 되돌리지 않습니다.
+    private bool firstDoorVisitPending = true;
 
     public DirectorState State => state;
     public MainGameEventBase ActiveEvent => activeEvent;
     public float SecondsUntilNextEvent => secondsUntilNextEvent;
+    public bool IsFirstDoorVisitPending => firstDoorVisitPending;
     // 실제 발각 판정과 심장 소리가 각 이벤트의 같은 위험 구간을 읽습니다.
     public bool IsDetectionActive => state == DirectorState.Running && activeEvent != null && activeEvent.IsDetectionActive;
 
@@ -154,10 +157,10 @@ public sealed class MainGameEventDirector : MonoBehaviour
         TryStartRandomEvent();
     }
 
-    // 자동 예약과 무작위 즉시 실행이 같은 현재 확률을 사용합니다. 이전 종류도 줄어든 확률로 다시 선택될 수 있습니다.
+    // 자동 예약과 다음 이벤트 즉시 실행은 일차 첫 방문을 공유합니다. 이후에는 기존 감소 확률로 추첨합니다.
     private bool TryStartRandomEvent()
     {
-        var selected = SelectEvent(Random.value);
+        var selected = firstDoorVisitPending ? SelectFirstDoorVisit() : SelectEvent(Random.value);
         if (selected == null)
         {
             Debug.LogWarning("[MainGame Event] 실행 가능한 이벤트가 없어 다음 주기에 다시 확인합니다.", this);
@@ -165,6 +168,15 @@ public sealed class MainGameEventDirector : MonoBehaviour
             return false;
         }
         return TryStartEvent(selected);
+    }
+
+    // 첫 방문은 가중치와 난이도에 관계없이 일반 문 방문으로 고정합니다. 돌진 등 다른 문 이벤트를 대신 고르지 않습니다.
+    // 등록이 없거나 TryBegin이 실패하면 기존 재예약 경로를 사용하고 초회 권한을 소모하지 않습니다.
+    private MainGameEventBase SelectFirstDoorVisit()
+    {
+        foreach (var entry in eventEntries)
+            if (entry != null && entry.Event != null && entry.Event is MotherDoorVisitEvent) return entry.Event;
+        return null;
     }
 
     // 무작위 선택과 개발자 지정 실행 모두 같은 상태 전환을 거칩니다. 완료 뒤의 대기 예약·발각 판정도 기존 경로를 유지합니다.
@@ -179,6 +191,8 @@ public sealed class MainGameEventDirector : MonoBehaviour
             ScheduleNextEvent();
             return false;
         }
+        // 지정 실행도 일반 문 방문 자체가 성공했다면 초회를 수행한 것으로 봅니다. 다른 종류의 지정 실행은 그대로 허용합니다.
+        if (selected is MotherDoorVisitEvent) firstDoorVisitPending = false;
         // 자동 추첨과 개발자 즉시 실행 모두 실제 시작에 성공했을 때만 한 번 기록합니다. 실패·조회·취소는 추가 차감하지 않습니다.
         eventHistory.Add(selected);
         occurrenceCounts.TryGetValue(selected, out int count);

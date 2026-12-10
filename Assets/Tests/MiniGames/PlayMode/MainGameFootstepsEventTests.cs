@@ -359,6 +359,69 @@ namespace GE.MiniGames.PlayModeTests
         private bool RunForDevelopment(MonoBehaviour behaviour) => (bool)director.GetType()
             .GetMethod("TryRunEventForDevelopment").Invoke(director, new object[] { behaviour });
 
+        [UnityTest]
+        public IEnumerator FirstDoorVisit_AutomaticFirstIgnoresWeights_ThenUsesExistingRandomSelection()
+        {
+            // 초회 정책은 UseOnly로 생략하지 않습니다. 문 가중치가 0이어도 첫 자동 이벤트가 문 방문이어야 합니다.
+            foreach (var entry in MainGameTestEvents.Entries(director))
+                MainGameTestEvents.SetWeight(entry, MainGameTestEvents.Event(entry) == footsteps ? 100 : 0);
+            Assert.That(Property<bool>(director, "IsFirstDoorVisitPending"), Is.True);
+            Assert.That(Select(0.8f), Is.SameAs(footsteps), "두 번째부터 사용하는 추첨 가중치는 바뀌면 안 됩니다.");
+            Set(director, "intervalSeconds", new Vector2(0.03f,0.03f));
+            CallPrivate(director, "ScheduleNextEvent");
+            yield return WaitFor(() => Property<Object>(director, "ActiveEvent") != null);
+            Assert.That(Property<Object>(director, "ActiveEvent"), Is.SameAs(visit));
+            Assert.That(Property<bool>(director, "IsFirstDoorVisitPending"), Is.False);
+            Assert.That((bool)Call(director, "TryRunNextEventImmediately"), Is.True);
+            Assert.That(Property<Object>(director, "ActiveEvent"), Is.SameAs(footsteps));
+        }
+
+        [UnityTest]
+        public IEnumerator FirstDoorVisit_FailedStartDoesNotConsumeFirstVisit()
+        {
+            // 활성화되지 않은 첫 이벤트를 다른 종류로 대체하거나 발생 횟수로 기록하면 안 됩니다.
+            visit.enabled = false;
+            Assert.That((bool)Call(director, "TryRunNextEventImmediately"), Is.False);
+            Assert.That(Property<bool>(director, "IsFirstDoorVisitPending"), Is.True);
+            Assert.That(Property<Object>(director, "ActiveEvent"), Is.Null);
+            visit.enabled = true;
+            Assert.That((bool)Call(director, "TryRunNextEventImmediately"), Is.True);
+            Assert.That(Property<Object>(director, "ActiveEvent"), Is.SameAs(visit));
+            Assert.That(Property<bool>(director, "IsFirstDoorVisitPending"), Is.False);
+            yield return null;
+        }
+
+        [UnityTest]
+        public IEnumerator FirstDoorVisit_RetryResetsOnNextDay_InHardDifficulty()
+        {
+            var session = Type.GetType("MainGameDifficultySession, Assembly-CSharp", true);
+            var originalDifficulty = session.GetProperty("Selected").GetValue(null);
+            try
+            {
+                Assert.That((bool)Call(director, "TryRunNextEventImmediately"), Is.True);
+                Assert.That(Property<Object>(director, "ActiveEvent"), Is.SameAs(visit));
+                Call(director, "StopEvents");
+                Assert.That(Property<bool>(director, "IsFirstDoorVisitPending"), Is.False);
+                var day = Find("MainGameDayTransition");
+                int oldDay = Property<int>(day, "DisplayedDay");
+                session.GetMethod("Select").Invoke(null, new[] { Enum.Parse(originalDifficulty.GetType(), "Hard") });
+                var reason = Type.GetType("EGameOverReason, Assembly-CSharp", true);
+                manager.GetType().GetMethod("TriggerGameOver").Invoke(manager, new[] { Enum.Parse(reason, "CaughtByMother") });
+                var oldManager = manager;
+                Call(manager, "RestartMainGame");
+                yield return WaitFor(() => oldManager == null && Find("MiniGameManager") != null);
+                manager = Find("MiniGameManager"); director = Find("MainGameEventDirector"); visit = Find("MotherDoorVisitEvent");
+                yield return WaitFor(() => !Property<bool>(manager, "IsTransitioning"));
+                manager.enabled = false;
+                Assert.That(Property<int>(Find("MainGameDayTransition"), "DisplayedDay"), Is.EqualTo(oldDay+1));
+                Assert.That(Property<object>(director, "AppliedDifficulty").ToString(), Is.EqualTo("Hard"));
+                Assert.That(Property<bool>(director, "IsFirstDoorVisitPending"), Is.True);
+                Assert.That((bool)Call(director, "TryRunNextEventImmediately"), Is.True);
+                Assert.That(Property<Object>(director, "ActiveEvent"), Is.SameAs(visit));
+            }
+            finally { session.GetMethod("Select").Invoke(null, new[] { originalDifficulty }); }
+        }
+
         private void AssertProbabilityTotal()
         {
             float total = 0f;
