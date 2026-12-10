@@ -152,3 +152,27 @@ MonoBehaviour:
       PASS\uB97C \uC720\uC9C0\uD558\uBA70 \uB9C8\uC9C0\uB9C9 \uD074\uB9AC\uC5B4\uC5D0\uB3C4
       \uC801\uC6A9\uD569\uB2C8\uB2E4."
     legacyDefaultClip: {fileID: 8300000, guid: b92fbda5221975b4caf7c244f8c01bef, type: 3}
+  - name: 'BGM: Playful'
+    id: 16
+    defaultCategory: 2
+    clip: {fileID: 8300000, guid: 1f81fecdc90c3b2498ff341f683ba87a, type: 3}
+    usage: "\uBBF8\uB2C8\uAC8C\uC784 Playing \uC0C1\uD0DC\uC5D0\uC11C \uB0AE\uAC8C
+      \uBC18\uBCF5\uD569\uB2C8\uB2E4. \uACE1 \uBC30\uC815\uACFC \uC74C\uB7C9\uC740
+      MiniGameBgmController\uC5D0\uC11C \uC870\uC808\uD569\uB2C8\uB2E4."
+    legacyDefaultClip: {fileID: 8300000, guid: 1f81fecdc90c3b2498ff341f683ba87a, type: 3}
+  - name: 'BGM: Tension'
+    id: 17
+    defaultCategory: 2
+    clip: {fileID: 8300000, guid: b6c204c93eff4d24296314e9f5f17398, type: 3}
+    usage: "\uBBF8\uB2C8\uAC8C\uC784 Playing \uC0C1\uD0DC\uC5D0\uC11C \uB0AE\uAC8C
+      \uBC18\uBCF5\uD569\uB2C8\uB2E4. \uACE1 \uBC30\uC815\uACFC \uC74C\uB7C9\uC740
+      MiniGameBgmController\uC5D0\uC11C \uC870\uC808\uD569\uB2C8\uB2E4."
+    legacyDefaultClip: {fileID: 8300000, guid: b6c204c93eff4d24296314e9f5f17398, type: 3}
+  - name: 'BGM: 02'
+    id: 18
+    defaultCategory: 2
+    clip: {fileID: 8300000, guid: c8a0ba6e4690a904eb22312c76243bcc, type: 3}
+    usage: "\uBBF8\uB2C8\uAC8C\uC784 Playing \uC0C1\uD0DC\uC5D0\uC11C \uB0AE\uAC8C
+      \uBC18\uBCF5\uD569\uB2C8\uB2E4. \uACE1 \uBC30\uC815\uACFC \uC74C\uB7C9\uC740
+      MiniGameBgmController\uC5D0\uC11C \uC870\uC808\uD569\uB2C8\uB2E4."
+    legacyDefaultClip: {fileID: 8300000, guid: c8a0ba6e4690a904eb22312c76243bcc, type: 3}

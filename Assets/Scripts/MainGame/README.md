@@ -336,14 +336,14 @@ Shift를 놓으면 화면이 돌아오고 기존 Tab 상태를 유지한다. 숨
 
 ## 공용 음원과 AudioMixer
 
-`Assets/Resources/Audio/GameAudio.asset`의 `SoundLibrary`에서 음원 목록과 그룹 연결을 관리하고, `Assets/Audio/GameAudio.mixer`에서 출력 경로를 확인한다. `SoundManager`는 플레이 시작 전에 자동 생성되어 Lobby → MainGame → Retry 동안 하나만 유지된다. 씬에 따로 추가할 필요가 없다.
+`Assets/Resources/Audio/GameAudio.asset`의 `SoundLibrary`에서 음원 목록과 그룹 연결을 관리하고, `Assets/Audio/GameAudio.mixer`에서 출력 경로를 확인한다. 효과음 파일은 `Assets/Audio/SoundEffect`, BGM은 `Assets/Audio/MiniGameBgm`에 둔다. 폴더 이동은 Unity의 AssetDatabase.MoveAsset로 기존 GUID를 보존하므로 씬·공용 목록의 음원 참조를 새로 만들지 않는다. `SoundManager`는 플레이 시작 전에 자동 생성되어 Lobby → MainGame → Retry 동안 하나만 유지된다. 씬에 따로 추가할 필요가 없다.
 
 | 출력 그룹 | 현재 음원·소스 | 기존 재생 책임 |
 | --- | --- | --- |
 | MainEvent | Step_Walk, Knock_Window, Closet_Sound, Computer_Noise, Door_Open, Door_Close / AudioSource 10개 | 각 이벤트가 경고음·페이드를 소유하고 DoorMovementAudio가 방문 개폐음을 소유 |
 | Heartbeat | Heartbeat_Fast / PlayerHeartbeat 1개 | MainGameHeartbeat가 Shift와 안전·위험 배율을 소유 |
 | GameOver | 비명·잡음·쿵·문 충격·스위치 합성음, 목숨 소진 장면의 Step_Walk / 3개 | 기존 점프스케어·목숨 소진 연출이 실제 시간으로 재생 |
-| MiniGame | Clear_8bit / MiniGameManager의 MiniGameClearAudio 1개 | 매니저가 성공음 전체 재생 동안 현재 PASS 화면을 유지한 뒤 다음 게임 또는 전체 완료 처리 |
+| MiniGame | Clear_8bit와 BGM Playful·Tension·02 / MiniGameClearAudio·MiniGameBgmAudio 2개 | 성공음 전체 재생 동안 PASS 유지, BGM은 실제 Playing에서만 반복하고 Tab 정지·재개를 따름 |
 | UI | Click_8bit / Lobby의 ButtonClickAudio 1개 | TitleScreen이 버튼 클릭·패널 닫기·시작/종료 전 재생 구간을 제어 |
 
 - 음원 변경: `GameAudio.asset > Sounds`의 해당 `Clip`을 교체한다. 원래 기본 클립을 참조하던 이벤트는 공용 교체를 따른다. 이벤트 Inspector에 별도로 지정한 클립은 우선하므로 기존 개별 설정과 테스트 클립은 보존된다. 합성 음원은 Clip이 비어 있으면 기존 합성·캐시를 사용한다. `Heartbeat_Basic`, `Open_Window`는 미사용 보관 항목이며 자동 재생되지 않는다.
@@ -354,6 +354,20 @@ Shift를 놓으면 화면이 돌아오고 기존 Tab 상태를 유지한다. 숨
 - 새 소스는 기존 AudioSource와 같은 오브젝트에 `SoundSource`를 추가하고 Category를 지정한다. 활성화 때 등록하고 비활성화·씬 언로드 때 해제한다. `SoundSource`는 출력 연결만 담당하고, 재생·정지·위치는 원래 소유자가 계속 제어한다. 여러 AudioSource를 같은 오브젝트에 쌓지 말고 각각 자식 오브젝트로 분리한다.
 - Tab은 `MiniGameManager`의 실제 미니게임 상태를 통해 MiniGame 그룹 소스만 Pause/UnPause한다. MainEvent·Heartbeat·GameOver 소스와 `AudioListener.pause`는 건드리지 않는다. Shift로 숨겨도 기존 Tab 상태를 유지한다.
 - 씬 빌더로 게임오버 연출을 다시 만들 때도 `GameAudioSetup.ConfigureSource`로 같은 그룹을 연결한다. `Tools > Audio > Configure Game Audio`는 열린 씬의 기존 소스 분류를 다시 연결하며, 저장은 별도로 한다. 믹서 구조나 사용자가 바꾼 음원 목록을 다시 만들지 않는다. Volume 파라미터 이름을 Mixer 창에서 변경했다면 `GameAudio.asset > Groups > Volume Parameter`도 맞춰야 한다.
+
+### 미니게임 BGM
+
+`MainGame → Manager → MiniGameManager → MiniGameBgmAudio`의 `MiniGameBgmController`에서 조절한다. UI나 개별 미니게임 씬에는 소스를 추가하지 않는다. 실제 음원은 기존 `SoundManager`의 공용 목록과 MiniGame 믹서 그룹을 사용한다.
+
+- **BGM 기본 음량**: 초기 `0.08`. BGM만 조절하며 플레이 중에도 바로 반영한다. AudioSource의 Volume은 컨트롤러가 계산하므로 이 값을 수정한다. 클리어음 음량 `0.205`와 엄마 효과음은 그대로다.
+- **엄마 이벤트 중 음량 배율**: 초기 `0.25`. 발소리만 나는 안전 연출을 포함해 이벤트가 진행 중이면 BGM이 기본 음량의 25%로 줄어든다(기본 설정에서 `0.02`). **감쇠 전환 시간**은 `0.15초`다.
+- **Assignments → 해당 sceneName → 사용할 BGM**: Playful·Tension·02 중 곡을 바꾸거나 `재생 안 함`을 선택한다. **개별 음량 배율**로 특정 미니게임만 더 낮출 수 있다. 곡 배정 변경은 다음 시작·재도전부터 반영한다.
+- 준비 화면과 1일차 연출·MiniGame00에는 BGM이 없다. R로 시작하거나 실패 후 R로 재도전하면 곡을 처음부터 재생한다. Tab은 기존 위치에서 정지·재개하고 Shift만 누르면 게임 진행과 함께 BGM도 계속된다.
+- 성공·실패·게임오버·개발자 도구의 씬 교체·전체 Retry에서는 이전 곡을 즉시 정리한다. 성공 시에는 BGM을 멈춘 뒤 Clear_8bit를 끝까지 재생해 PASS를 유지한다.
+- 공용 음원 교체는 `GameAudio.asset → Sounds → MiniGameBgmPlayful / MiniGameBgmTension / MiniGameBgm02 → Clip`에서 한다. Focus와 원곡 01은 현재 배정하지 않는다.
+- `Tools → Audio → Configure MiniGame BGM`은 누락된 기본 배정과 참조만 보충한다. 이미 설정한 곡·음량은 보존하고 씬 저장은 별도로 한다.
+
+초기 배정은 Playful=01·03·05·08·15·17, Tension=04·06·07·12·13·16, 02=02·09·10·11·14·18이다. PlayMode `GameAudioIntegrationTests.Bgm_…`가 18개 씬의 곡·출력, Tab·Shift·재도전·결과, 이벤트 감쇠, 강제 교체·게임오버·Retry를 검증한다.
 
 ### 미니게임 클리어 효과음
 

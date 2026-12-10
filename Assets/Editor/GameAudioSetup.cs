@@ -53,6 +53,10 @@ public static class GameAudioSetup
         AddClip(library, SoundId.UIClick, "로비 버튼 클릭", "Click_8bit", SoundBus.UI, "TitleScreen의 클릭 가능한 텍스트 버튼에서 재생합니다. 실제 소리가 있는 앞부분을 재생하며 초기화·Esc에는 소리를 내지 않습니다.");
         // 개별 미니게임에는 재생 코드를 복제하지 않고 메인 매니저가 결과 화면과 함께 관리합니다.
         AddClip(library, SoundId.MiniGameClear, "미니게임 클리어", "Clear_8bit", SoundBus.MiniGame, "모든 미니게임 성공 시 한 번 재생합니다. MiniGameManager가 재생 완료까지 PASS를 유지하며 마지막 클리어에도 적용합니다.");
+        // BGM도 공용 목록에서 교체하되, 게임별 선택과 낮은 음량은 전용 컨트롤러에서 관리합니다.
+        AddBgmClip(library, SoundId.MiniGameBgmPlayful, "BGM: Playful", "Minigame_Bgm_Playful.wav");
+        AddBgmClip(library, SoundId.MiniGameBgmTension, "BGM: Tension", "Minigame_Bgm_Tension.wav");
+        AddBgmClip(library, SoundId.MiniGameBgm02, "BGM: 02", "Minigame_Bgm02.mp3");
         library.mixer = mixer;
         // 재실행해도 사용자가 조정한 기본 음량과 노출 파라미터 이름은 보존하고 출력 그룹만 재연결합니다.
         foreach (SoundBus bus in Enum.GetValues(typeof(SoundBus)))
@@ -97,9 +101,9 @@ public static class GameAudioSetup
 
     private static void AddClip(SoundLibrary library, SoundId id, string name, string file, SoundBus category, string usage)
     {
-        // 재설정을 반복해도 사용자가 교체한 동일 ID의 음원을 덮어쓰지 않습니다.
+        // 재설정을 반복해도 사용자가 교체한 동일 ID의 음원을 덮어쓰지 않습니다. 효과음은 Audio 아래의 공용 폴더에서 찾습니다.
         if (library.sounds.Exists(entry => entry != null && entry.id == id)) return;
-        var clip = file != null ? AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/SoundEffect/" + file + ".mp3") : null;
+        var clip = file != null ? AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Audio/SoundEffect/" + file + ".mp3") : null;
         library.sounds.Add(new SoundLibrary.SoundEntry { id = id, name = name, clip = clip, legacyDefaultClip = clip, defaultCategory = category, usage = usage });
     }
 
@@ -111,6 +115,69 @@ public static class GameAudioSetup
 
     [MenuItem("Tools/Audio/Configure MiniGame Clear Audio")]
     private static void ConfigureMiniGameClearMenu() => Debug.Log(ConfigureMiniGameClearAudio());
+
+    // 기존 효과음과 사용자가 교체한 BGM을 덮어쓰지 않고 미등록 상태인 세 곡만 보충합니다.
+    private static void AddBgmClip(SoundLibrary library, SoundId id, string name, string file)
+    {
+        if (library.sounds.Exists(entry => entry != null && entry.id == id)) return;
+        var clip = AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Audio/MiniGameBgm/" + file);
+        library.sounds.Add(new SoundLibrary.SoundEntry { id = id, name = name, clip = clip, legacyDefaultClip = clip,
+            defaultCategory = SoundBus.MiniGame, usage = "미니게임 Playing 상태에서 낮게 반복합니다. 곡 배정과 음량은 MiniGameBgmController에서 조절합니다." });
+    }
+
+    [MenuItem("Tools/Audio/Configure MiniGame BGM")]
+    private static void ConfigureBgmMenu() => Debug.Log(ConfigureMiniGameBgm());
+
+    // 씬을 재구성하지 않고 매니저 아래의 소스 하나와 연결만 추가합니다. 재실행해도 기존 배정·음량을 보존합니다.
+    public static string ConfigureMiniGameBgm()
+    {
+        if (Application.isPlaying) throw new InvalidOperationException("편집 모드에서만 BGM을 연결합니다.");
+        var manager = UnityEngine.Object.FindFirstObjectByType<MiniGameManager>();
+        if (manager == null || manager.gameObject.scene.name != "MainGame") return "MainGame의 MiniGameManager를 찾을 수 없습니다.";
+        ConfigureOpenScene();
+        var child = manager.transform.Find("MiniGameBgmAudio");
+        if (child == null)
+        {
+            var go = new GameObject("MiniGameBgmAudio");
+            Undo.RegisterCreatedObjectUndo(go, "Create minigame BGM");
+            go.transform.SetParent(manager.transform, false);
+            child = go.transform;
+        }
+        var controller = child.GetComponent<MiniGameBgmController>();
+        bool created = controller == null;
+        if (created) controller = Undo.AddComponent<MiniGameBgmController>(child.gameObject);
+        var source = child.GetComponent<AudioSource>();
+        if (created)
+        {
+            source.playOnAwake = false; source.loop = true; source.spatialBlend = 0f;
+            source.priority = 200; source.volume = 0.08f;
+        }
+        ConfigureSource(source, SoundBus.MiniGame);
+        var setup = new SerializedObject(controller);
+        setup.FindProperty("eventDirector").objectReferenceValue = UnityEngine.Object.FindFirstObjectByType<MainGameEventDirector>();
+        var assignments = setup.FindProperty("assignments");
+        for (int index = 1; index <= 18; index++)
+        {
+            string scene = $"MiniGame{index:00}";
+            bool exists = false;
+            for (int i = 0; i < assignments.arraySize; i++)
+                if (assignments.GetArrayElementAtIndex(i).FindPropertyRelative("sceneName").stringValue == scene) exists = true;
+            if (exists) continue;
+            int slot = assignments.arraySize; assignments.arraySize++;
+            var item = assignments.GetArrayElementAtIndex(slot);
+            item.FindPropertyRelative("sceneName").stringValue = scene;
+            bool tension = index == 4 || index == 6 || index == 7 || index == 12 || index == 13 || index == 16;
+            bool second = index == 2 || index == 9 || index == 10 || index == 11 || index == 14 || index == 18;
+            item.FindPropertyRelative("track").enumValueIndex = (int)(tension ? MiniGameBgmController.Track.Tension : second ? MiniGameBgmController.Track.Bgm02 : MiniGameBgmController.Track.Playful);
+            item.FindPropertyRelative("volumeMultiplier").floatValue = 1f;
+        }
+        setup.ApplyModifiedProperties();
+        var managerSetup = new SerializedObject(manager);
+        managerSetup.FindProperty("miniGameBgm").objectReferenceValue = controller;
+        managerSetup.ApplyModifiedProperties();
+        UnityEditor.SceneManagement.EditorSceneManager.MarkSceneDirty(manager.gameObject.scene);
+        return "미니게임 18개의 BGM 배정과 낮은 음량을 연결했습니다. MiniGameBgmAudio Inspector에서 조절합니다.";
+    }
 
     // 매니저와 수명을 공유하는 전용 소스만 추가합니다. 반복 실행 시 기존 음량·pitch와 UI는 건드리지 않습니다.
     public static string ConfigureMiniGameClearAudio()

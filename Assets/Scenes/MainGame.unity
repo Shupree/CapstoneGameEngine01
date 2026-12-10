@@ -11577,6 +11577,7 @@ Transform:
   - {fileID: 1621218736}
   - {fileID: 2122765745}
   - {fileID: 410098664}
+  - {fileID: 902251570}
   m_Father: {fileID: 2015836972}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!114 &1381342806
@@ -11625,6 +11626,7 @@ MonoBehaviour:
     width: 0.7
     height: 0.7
   miniGameClearSource: {fileID: 410098666}
+  miniGameBgm: {fileID: 902251571}
 --- !u!114 &1381342807
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -18912,6 +18914,221 @@ AudioSource:
   Spatialize: 0
   SpatializePostEffects: 0
   Priority: 128
+  DopplerLevel: 1
+  MinDistance: 1
+  MaxDistance: 500
+  Pan2D: 0
+  rolloffMode: 0
+  BypassEffects: 0
+  BypassListenerEffects: 0
+  BypassReverbZones: 0
+  rolloffCustomCurve:
+    serializedVersion: 2
+    m_Curve:
+    - serializedVersion: 3
+      time: 0
+      value: 1
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0.33333334
+      outWeight: 0.33333334
+    - serializedVersion: 3
+      time: 1
+      value: 0
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0.33333334
+      outWeight: 0.33333334
+    m_PreInfinity: 2
+    m_PostInfinity: 2
+    m_RotationOrder: 4
+  panLevelCustomCurve:
+    serializedVersion: 2
+    m_Curve:
+    - serializedVersion: 3
+      time: 0
+      value: 0
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0.33333334
+      outWeight: 0.33333334
+    m_PreInfinity: 2
+    m_PostInfinity: 2
+    m_RotationOrder: 4
+  spreadCustomCurve:
+    serializedVersion: 2
+    m_Curve:
+    - serializedVersion: 3
+      time: 0
+      value: 0
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0.33333334
+      outWeight: 0.33333334
+    m_PreInfinity: 2
+    m_PostInfinity: 2
+    m_RotationOrder: 4
+  reverbZoneMixCustomCurve:
+    serializedVersion: 2
+    m_Curve:
+    - serializedVersion: 3
+      time: 0
+      value: 1
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0.33333334
+      outWeight: 0.33333334
+    m_PreInfinity: 2
+    m_PostInfinity: 2
+    m_RotationOrder: 4
+--- !u!1 &902251569
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 902251570}
+  - component: {fileID: 902251573}
+  - component: {fileID: 902251572}
+  - component: {fileID: 902251571}
+  m_Layer: 0
+  m_Name: MiniGameBgmAudio
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &902251570
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 902251569}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 1381342805}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &902251571
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 902251569}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: bf8c71321b5c1564cb7e5188513c4846, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Assembly-CSharp::MiniGameBgmController
+  volume: 0.08
+  eventVolumeMultiplier: 0.25
+  duckSeconds: 0.15
+  eventDirector: {fileID: 1192064858}
+  assignments:
+  - sceneName: MiniGame01
+    track: 1
+    volumeMultiplier: 1
+  - sceneName: MiniGame02
+    track: 3
+    volumeMultiplier: 1
+  - sceneName: MiniGame03
+    track: 1
+    volumeMultiplier: 1
+  - sceneName: MiniGame04
+    track: 2
+    volumeMultiplier: 1
+  - sceneName: MiniGame05
+    track: 1
+    volumeMultiplier: 1
+  - sceneName: MiniGame06
+    track: 2
+    volumeMultiplier: 1
+  - sceneName: MiniGame07
+    track: 2
+    volumeMultiplier: 1
+  - sceneName: MiniGame08
+    track: 1
+    volumeMultiplier: 1
+  - sceneName: MiniGame09
+    track: 3
+    volumeMultiplier: 1
+  - sceneName: MiniGame10
+    track: 3
+    volumeMultiplier: 1
+  - sceneName: MiniGame11
+    track: 3
+    volumeMultiplier: 1
+  - sceneName: MiniGame12
+    track: 2
+    volumeMultiplier: 1
+  - sceneName: MiniGame13
+    track: 2
+    volumeMultiplier: 1
+  - sceneName: MiniGame14
+    track: 3
+    volumeMultiplier: 1
+  - sceneName: MiniGame15
+    track: 1
+    volumeMultiplier: 1
+  - sceneName: MiniGame16
+    track: 2
+    volumeMultiplier: 1
+  - sceneName: MiniGame17
+    track: 1
+    volumeMultiplier: 1
+  - sceneName: MiniGame18
+    track: 3
+    volumeMultiplier: 1
+--- !u!114 &902251572
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 902251569}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7df48efb824b88041a17888b8a3f6456, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Assembly-CSharp::SoundSource
+  category: 2
+--- !u!82 &902251573
+AudioSource:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 902251569}
+  m_Enabled: 1
+  serializedVersion: 4
+  OutputAudioMixerGroup: {fileID: -3799984861244521890, guid: d8ce3c6907944be46a5b62311a3431f4, type: 2}
+  m_audioClip: {fileID: 0}
+  m_Resource: {fileID: 0}
+  m_PlayOnAwake: 0
+  m_Volume: 0.08
+  m_Pitch: 1
+  Loop: 1
+  Mute: 0
+  Spatialize: 0
+  SpatializePostEffects: 0
+  Priority: 200
   DopplerLevel: 1
   MinDistance: 1
   MaxDistance: 500

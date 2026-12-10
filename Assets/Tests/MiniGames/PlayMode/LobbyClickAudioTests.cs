@@ -136,7 +136,7 @@ namespace GE.MiniGames.PlayModeTests
             yield return WaitFor(() => Find("MiniGameManager") != null);
             var manager = Find("MiniGameManager"); yield return WaitFor(() => !Property<bool>(manager, "IsTransitioning"));
             Assert.That(Property<object>(Find("MainGameEventDirector"), "AppliedDifficulty").ToString(), Is.EqualTo(hard ? "Hard" : "Normal"));
-            Assert.That(Property<int>(audio, "RegisteredSourceCount"), Is.EqualTo(15), "MainGame 클리어 소스를 포함하며 로비 전용 소스는 남기지 않습니다.");
+            Assert.That(Property<int>(audio, "RegisteredSourceCount"), Is.EqualTo(16), "MainGame 클리어·BGM 소스를 포함하며 로비 전용 소스는 남기지 않습니다.");
         }
 
         [UnityTest]

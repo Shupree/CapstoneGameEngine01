@@ -98,17 +98,17 @@ namespace GE.MiniGames.PlayModeTests
         public IEnumerator AuthoredSourcesAndCatalog_PreserveDefaultClipsAndLocalOverrides()
         {
             var sources = Object.FindObjectsByType<AudioSource>(FindObjectsInactive.Include, FindObjectsSortMode.None);
-            // 방문 개폐음과 미니게임 클리어 전용 소스를 기존 경고·심장·게임오버 소스와 분리합니다.
-            Assert.That(sources.Length, Is.EqualTo(15));
+            // 방문 개폐음·클리어·BGM 전용 소스를 분리하고 미니게임 두 소스만 Tab 정지를 따릅니다.
+            Assert.That(sources.Length, Is.EqualTo(16));
             Assert.That(sources.Count(s => s.outputAudioMixerGroup?.name == "MainEvent"), Is.EqualTo(10));
             Assert.That(sources.Count(s => s.outputAudioMixerGroup?.name == "Heartbeat"), Is.EqualTo(1));
             Assert.That(sources.Count(s => s.outputAudioMixerGroup?.name == "GameOver"), Is.EqualTo(3));
-            Assert.That(sources.Count(s => s.outputAudioMixerGroup?.name == "MiniGame"), Is.EqualTo(1));
+            Assert.That(sources.Count(s => s.outputAudioMixerGroup?.name == "MiniGame"), Is.EqualTo(2));
             Assert.That(sources.All(s => s.GetComponent(TypeOf("SoundSource")) != null), Is.True);
-            Assert.That(Property<int>(audio, "RegisteredSourceCount"), Is.EqualTo(15));
+            Assert.That(Property<int>(audio, "RegisteredSourceCount"), Is.EqualTo(16));
             var original = (ScriptableObject)Property<object>(audio, "Library");
             var library = Object.Instantiate(original); temporary.Add(library);
-            Assert.That(((IList)library.GetType().GetField("sounds").GetValue(library)).Count, Is.EqualTo(16));
+            Assert.That(((IList)library.GetType().GetField("sounds").GetValue(library)).Count, Is.EqualTo(19));
             var resolve = library.GetType().GetMethod("ResolveClip");
             var defaultClip = (AudioClip)resolve.Invoke(library, new[] { Id("Footsteps"), null });
             Assert.That(defaultClip.name, Is.EqualTo("Step_Walk"));
@@ -120,6 +120,137 @@ namespace GE.MiniGames.PlayModeTests
             Assert.That(resolve.Invoke(library, new object[] { Id("Footsteps"), custom }), Is.SameAs(custom));
             Assert.That(resolve.Invoke(library, new object[] { Id("JumpscareScream"), null }), Is.Null, "기존 합성 비명 경로를 보존합니다.");
             yield return null;
+        }
+
+        // 실제 18개 씬에서 준비 상태의 침묵과 Inspector 배정에 따른 곡 선택·출력을 확인합니다.
+        [UnityTest]
+        public IEnumerator Bgm_All18AssignmentsStartOnlyWhenPlaying()
+        {
+            var bgm = Find("MiniGameBgmController"); var source = Property<AudioSource>(bgm, "Source");
+            var entries = Field<IList>(bgm, "assignments");
+            Assert.That(entries.Count, Is.EqualTo(18));
+            Assert.That(Field<float>(bgm, "volume"), Is.EqualTo(0.08f));
+            OutputRms();
+            foreach (string scene in Field<List<string>>(manager, "miniGameSceneNames").ToArray())
+            {
+                MainGameTestScenes.Load(manager, scene);
+                yield return WaitFor(() => !Property<bool>(manager, "IsTransitioning"));
+                Assert.That(source.isPlaying, Is.False, scene + ": R 시작 대기에는 BGM을 재생하지 않습니다.");
+                var game = Field<MiniGameController>(manager, "currentMiniGameController");
+                // 짧은 타이밍 게임의 모델 진행과 무관하게 실제 공통 상태 전환·오디오만 검사합니다.
+                game.KeyboardInputEnabled = false; game.enabled = false; game.StartGame();
+                var entry = entries.Cast<object>().Single(e => (string)e.GetType().GetField("sceneName").GetValue(e) == scene);
+                string track = entry.GetType().GetField("track").GetValue(entry).ToString();
+                string expected = track == "Bgm02" ? "Minigame_Bgm02" : "Minigame_Bgm_" + track;
+                Assert.That(new[] { "Playful", "Tension", "Bgm02" }, Does.Contain(track));
+                Assert.That(source.clip.name, Is.EqualTo(expected));
+                Assert.That(source.loop, Is.True);
+                Assert.That(source.outputAudioMixerGroup.name, Is.EqualTo("MiniGame"));
+                // Source별 분석 버퍼는 최초 요청 이후 갱신됩니다. 한 프레임이나 음표 사이의 무음만 보고 누락으로 판정하지 않습니다.
+                var samples = new float[1024]; source.GetOutputData(samples, 0);
+                float peak = 0f; float until = Time.realtimeSinceStartup + 0.6f;
+                while (Time.realtimeSinceStartup < until)
+                {
+                    yield return null;
+                    source.GetOutputData(samples, 0);
+                    peak = Mathf.Max(peak, Mathf.Sqrt(samples.Sum(x => x * x) / samples.Length));
+                }
+                Assert.That(source.isPlaying, Is.True);
+                Assert.That(source.timeSamples, Is.GreaterThan(0));
+                Assert.That(peak, Is.GreaterThan(0.000001f), scene + ": 실제 BGM 소스 출력");
+                game.StopGame();
+                Assert.That(source.isPlaying, Is.False);
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator Bgm_ShiftKeepsPlaying_TabResumesPosition_AndResultsStopIt()
+        {
+            MainGameTestScenes.Load(manager, "MiniGame01");
+            yield return WaitFor(() => !Property<bool>(manager, "IsTransitioning"));
+            var game = Field<MiniGameController>(manager, "currentMiniGameController");
+            var source = Property<AudioSource>(Find("MiniGameBgmController"), "Source");
+            game.enabled = false; game.StartGame();
+            yield return new WaitForSecondsRealtime(0.15f);
+            int beforeHide = source.timeSamples;
+            PrivateCall(manager, "SetMiniGameHidden", true);
+            yield return new WaitForSecondsRealtime(0.1f);
+            Assert.That(source.timeSamples, Is.GreaterThan(beforeHide), "Shift는 화면만 숨기고 진행 중인 BGM은 유지합니다.");
+            game.PauseGame(); int paused = source.timeSamples;
+            // 기존 효과음 소스는 미니게임 그룹 정지와 독립적으로 계속 재생되어야 합니다.
+            var effect = Find("MotherDoorVisitEvent").GetComponent<AudioSource>();
+            effect.clip = (AudioClip)Call(Property<object>(audio, "Library"), "ResolveClip", Id("Footsteps"), null);
+            effect.Play();
+            yield return new WaitForSecondsRealtime(0.12f);
+            Assert.That(source.isPlaying, Is.False); Assert.That(source.timeSamples, Is.EqualTo(paused));
+            Assert.That(effect.isPlaying, Is.True); effect.Stop();
+            PrivateCall(manager, "SetMiniGameHidden", false);
+            Assert.That(source.isPlaying, Is.False);
+            game.ResumeGame();
+            Assert.That(source.isPlaying, Is.True);
+            Assert.That(source.timeSamples, Is.GreaterThanOrEqualTo(paused), "Tab 재개 시 곡을 처음부터 다시 틀지 않습니다.");
+            typeof(MiniGameController).GetMethod("Finish", Fields).Invoke(game, new object[] { MiniGameOutcome.Failure, "BGM TEST" });
+            Assert.That(source.isPlaying, Is.False); Assert.That(source.clip, Is.Null);
+            Assert.That(Property<int>(manager, "CurrentLives"), Is.EqualTo(2));
+            game.StartGame();
+            Assert.That(source.isPlaying, Is.True);
+            FinishForAudioTest(game);
+            Assert.That(source.isPlaying, Is.False);
+            Assert.That(Field<AudioSource>(manager, "miniGameClearSource").isPlaying, Is.True);
+            yield return WaitFor(() => Property<int>(manager, "CurrentClearedCount") == 1 && !Property<bool>(manager, "IsTransitioning"));
+        }
+
+        [UnityTest]
+        public IEnumerator Bgm_InspectorVolumeAndEventDuckingNeverChangeWarningVolume()
+        {
+            MainGameTestScenes.Load(manager, "MiniGame01");
+            yield return WaitFor(() => !Property<bool>(manager, "IsTransitioning"));
+            var game = Field<MiniGameController>(manager, "currentMiniGameController");
+            var bgm = Find("MiniGameBgmController"); var source = Property<AudioSource>(bgm, "Source");
+            game.enabled = false; game.StartGame(); Set(bgm, "volume", 0.1f);
+            var assignment = Field<object>(bgm, "activeAssignment");
+            assignment.GetType().GetField("volumeMultiplier").SetValue(assignment, 0.5f);
+            yield return new WaitForSecondsRealtime(0.1f);
+            Assert.That(source.volume, Is.EqualTo(0.05f).Within(0.001f));
+            var visit = Find("MotherFootstepsOnlyEvent"); var effect = visit.GetComponent<AudioSource>(); float effectVolume = effect.volume;
+            Assert.That(Call(director, "TryRunEventForDevelopment", visit), Is.True);
+            yield return new WaitForSecondsRealtime(0.3f);
+            Assert.That(source.volume, Is.EqualTo(0.0125f).Within(0.001f));
+            Assert.That(effect.isPlaying, Is.True);
+            Assert.That(effect.volume, Is.EqualTo(effectVolume), "BGM을 낮추며 경고음 크기는 바꾸지 않습니다.");
+            Call(director, "StopEvents");
+            yield return new WaitForSecondsRealtime(0.3f);
+            Assert.That(source.volume, Is.EqualTo(0.05f).Within(0.001f));
+            Set(bgm, "volume", 0f); yield return null;
+            Assert.That(source.volume, Is.Zero); Assert.That(source.isPlaying, Is.True);
+        }
+
+        [UnityTest]
+        public IEnumerator Bgm_DeveloperReplacement_GameOver_AndRetryLeaveNoOldSource()
+        {
+            MainGameTestScenes.Load(manager, "MiniGame01");
+            yield return WaitFor(() => !Property<bool>(manager, "IsTransitioning"));
+            var game = Field<MiniGameController>(manager, "currentMiniGameController");
+            var source = Property<AudioSource>(Find("MiniGameBgmController"), "Source");
+            game.enabled = false; game.StartGame();
+            manager.enabled = true;
+            Assert.That(Call(manager, "TryLoadMiniGameForDevelopment", "MiniGame02"), Is.True);
+            manager.enabled = false;
+            Assert.That(source.isPlaying, Is.False);
+            yield return WaitFor(() => !Property<bool>(manager, "IsTransitioning"));
+            game = Field<MiniGameController>(manager, "currentMiniGameController");
+            Assert.That(game.State, Is.EqualTo(MiniGameState.Ready));
+            game.enabled = false; game.StartGame(); Assert.That(source.clip.name, Is.EqualTo("Minigame_Bgm02"));
+            Call(manager, "TriggerGameOver", Enum.Parse(TypeOf("EGameOverReason"), "CaughtByMother"));
+            Assert.That(source.isPlaying, Is.False); Assert.That(source.clip, Is.Null);
+            var old = manager; Call(manager, "RestartMainGame");
+            yield return WaitFor(() => Find("MiniGameManager") != null && Find("MiniGameManager") != old);
+            manager = Find("MiniGameManager");
+            yield return WaitFor(() => !Property<bool>(manager, "IsTransitioning"));
+            manager.enabled = false; director = Find("MainGameEventDirector"); Call(director, "StopEvents");
+            Assert.That(Object.FindObjectsByType(TypeOf("MiniGameBgmController"), FindObjectsSortMode.None).Length, Is.EqualTo(1));
+            Assert.That(Property<AudioSource>(Find("MiniGameBgmController"), "Source").isPlaying, Is.False);
+            Assert.That(Property<int>(audio, "RegisteredSourceCount"), Is.EqualTo(16));
         }
 
         // 모든 실제 미니게임 씬의 공통 성공 콜백을 사용해 PASS·진행도·전체 종료까지 함께 검증합니다.
@@ -393,7 +524,7 @@ namespace GE.MiniGames.PlayModeTests
             Assert.That(sources["MiniGame"].isPlaying, Is.False, "소유자가 직접 정지한 소리는 임의로 재개하지 않습니다.");
             foreach (var pair in sources) Object.Destroy(pair.Value.gameObject);
             yield return null;
-            Assert.That(Property<int>(audio, "RegisteredSourceCount"), Is.EqualTo(15));
+            Assert.That(Property<int>(audio, "RegisteredSourceCount"), Is.EqualTo(16));
         }
 
         [UnityTest]
@@ -458,7 +589,7 @@ namespace GE.MiniGames.PlayModeTests
             yield return WaitFor(() => !Property<bool>(manager, "IsTransitioning"), "Retry 일차 전환 완료");
             Assert.That(Find("SoundManager"), Is.SameAs(original));
             Assert.That(Object.FindObjectsByType(TypeOf("SoundManager"), FindObjectsInactive.Include, FindObjectsSortMode.None).Length, Is.EqualTo(1));
-            Assert.That(Property<int>(audio, "RegisteredSourceCount"), Is.EqualTo(15));
+            Assert.That(Property<int>(audio, "RegisteredSourceCount"), Is.EqualTo(16));
             Assert.That(AudioListener.volume, Is.EqualTo(0.37f));
             Assert.That(Call(audio, "GetCategoryVolume", Bus("Heartbeat")), Is.EqualTo(0.6f));
         }
@@ -488,7 +619,7 @@ namespace GE.MiniGames.PlayModeTests
             yield return WaitFor(() => !Property<bool>(manager, "IsTransitioning"));
             Assert.That(Find("SoundManager"), Is.SameAs(original));
             Assert.That(AudioListener.volume, Is.EqualTo(0.42f));
-            Assert.That(Property<int>(audio, "RegisteredSourceCount"), Is.EqualTo(15));
+            Assert.That(Property<int>(audio, "RegisteredSourceCount"), Is.EqualTo(16));
         }
 
         [UnityTest]

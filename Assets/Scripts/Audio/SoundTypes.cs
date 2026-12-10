@@ -21,5 +21,7 @@ public enum SoundId
     // 기존 문 효과음 ID도 유지하면서 로비 공용 클릭음을 추가합니다.
     UIClick,
     // 에셋에 직렬화한 기존 번호를 보존하며 모든 미니게임의 성공음을 공유합니다.
-    MiniGameClear
+    MiniGameClear,
+    // 저장된 기존 음원 ID를 유지하고 BGM 세 곡도 공용 음원 교체 경로를 사용합니다.
+    MiniGameBgmPlayful, MiniGameBgmTension, MiniGameBgm02
 }

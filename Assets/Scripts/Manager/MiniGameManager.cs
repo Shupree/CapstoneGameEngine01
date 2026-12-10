@@ -108,6 +108,10 @@ public class MiniGameManager : SingletonMono<MiniGameManager>
     [Tooltip("하이어라키의 클리어음 전용 2D 소스입니다. 음량은 해당 AudioSource 또는 MiniGame 믹서 그룹에서 조절합니다.")]
     [SerializeField] private AudioSource miniGameClearSource;
 
+    [Header("MiniGame BGM")]
+    [Tooltip("곡 배정·음량은 연결된 MiniGameBgmController에서 조절합니다. 상태 전환만 이 매니저가 전달합니다.")]
+    [SerializeField] private MiniGameBgmController miniGameBgm;
+
     protected override void Awake()
     {
         // SingletonMono의 Awake()를 호출하여 DontDestroyOnLoad 및 중복 방지 처리
@@ -184,6 +188,9 @@ public class MiniGameManager : SingletonMono<MiniGameManager>
         isMiniGamePaused = state == MiniGameState.Paused;
         // 미니게임 소리만 상태를 따릅니다. 엄마 경고음과 게임오버 연출의 오디오 시계는 계속 진행합니다.
         SoundManager.Singleton?.SetMiniGamePaused(isMiniGamePaused);
+        // 재개는 믹서 소스의 UnPause 이후 처리해 곡을 처음부터 다시 재생하지 않습니다.
+        if (miniGameBgm != null && currentMiniGameController != null)
+            miniGameBgm.HandleState(currentLoadedMiniGame, currentMiniGameController.RunId, state);
         RefreshPauseOverlay();
     }
 
@@ -522,6 +529,7 @@ public class MiniGameManager : SingletonMono<MiniGameManager>
         if (reason == EGameOverReason.None || isGameOver || isRestarting || IsGameFinished) return;
 
         isGameOver = true;
+        if (miniGameBgm != null) miniGameBgm.StopPlayback();
         CancelClearPresentation();
         gameOverFrame = Time.frameCount;
         gameOverReason = reason;
@@ -584,6 +592,8 @@ public class MiniGameManager : SingletonMono<MiniGameManager>
     // 씬 언로드 전에 구독을 먼저 해제합니다. StopGame은 로컬 정리만 하고 결과를 다시 보내지 않습니다.
     private void UnbindMiniGameResult(bool stopGame)
     {
+        // 컨트롤러가 없는 로딩·강제 종료 경로에서도 BGM을 남기지 않습니다.
+        if (miniGameBgm != null) miniGameBgm.StopPlayback();
         CancelClearPresentation();
         RestoreDayIntroInput();
         MiniGameController controller = currentMiniGameController;
