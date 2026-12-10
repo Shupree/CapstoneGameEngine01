@@ -444,7 +444,7 @@ Lobby의 `TitleCanvas/LobbyMusic`의 `LobbyMusic`이 두 2D 소스(MainEvent)를
 먹기·점프·충돌 같은 게임 안 동작 소리는 파일 없이 `GE.MiniGames`의 `RetroSfx`(`Assets/Scripts/MiniGames/Common/RetroSfx.cs`)가 코드로 합성한다. 사각파·삼각파·잡음의 음높이 스윕·떨림과 짧은 음 나열만 쓰고 진폭을 16단계로 깎은 71종(`RetroSound`)이며, (소리, 반음) 조합마다 처음 요청할 때 한 번 만들어 캐시한다.
 
 - 재생: 각 게임 컨트롤러가 공통 `MiniGameController.PlaySfx(RetroSound, 음량 배율)`를 부른다. 모델에 이벤트가 없으므로 모델 호출 전후의 공개 값(점수·개수·위치·상태) 변화를 비교해 소리를 고른다. 미니게임 어셈블리는 `SoundManager`를 참조하지 않는다.
-- 소스: 각 MiniGame01~18 씬의 대표 컨트롤러 아래 `MiniGameSfx`(2D AudioSource, Volume 0.5, `SoundSource` MiniGame)를 컨트롤러의 `Sfx Source`에 연결했다. MiniGame 그룹이라 Tab 정지·그룹 음량을 그대로 따른다.
+- 소스: 각 MiniGame01~18 씬의 대표 컨트롤러 아래 `MiniGameSfx`(2D AudioSource, Volume 0.4, `SoundSource` MiniGame)를 컨트롤러의 `Sfx Source`에 연결했다. MiniGame 그룹이라 Tab 정지·그룹 음량을 그대로 따른다.
 - 소스가 없는 씬: `Sfx Source`가 비어 있고 `Auto Create Sfx Source`(기본 켬)이면 처음 소리를 낼 때 컨트롤러가 같은 설정의 자식 `MiniGameSfx`를 실행 중에 만든다. 미니게임 어셈블리는 메인 타입을 모르므로 `MiniGameController.SfxSourceCreated` 연결 지점으로 알리고, 메인 쪽 `Assets/Scripts/Audio/MiniGameSfxRouting.cs`가 `SoundSource`(MiniGame)를 붙인다. 편집 모드에서는 만들지 않는다. 단독 실행의 Tab 정지·재시작에서도 컨트롤러가 남은 효과음을 멈추거나 끊는다.
 - 게임별 연결이 없는 미니게임(새로 추가한 게임 등)은 공통 기본 소리를 낸다: 결과가 나지 않은 새 조작 입력(Tab 제외)에 짧은 삑(Blip), 진행도(`Progress`)가 오른 프레임에 득점음(Score), 실패 순간 오답음(Wrong). 게임별 소리를 붙이면 그 컨트롤러에서 `protected override bool UseDefaultSfx => false;`로 끈다(현재 18개 게임과 시작 안내 화면 MiniGame00은 끔).
 - 공통 시작·클리어·실패 알림음은 내지 않는다. 마지막 득점(성공)은 매니저의 `Clear_8bit`이 맡으므로 중간 득점에만 소리를 낸다. 실패는 충돌·오답 소리를 한 번 낸 뒤 기존 `Finish`를 호출한다.
