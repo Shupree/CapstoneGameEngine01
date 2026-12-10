@@ -1,0 +1,56 @@
+{
+  "reference": "C:\\Users\\cheon\\Downloads\\Minigame_Bgm.mp3",
+  "reference_sha256": "c2ec1843f7b133e6fa840294fe8b091fe5f40e17716227ab4bad6397f3284c4a",
+  "base_bpm_estimate": 88.0,
+  "method": "원곡 기반 템포·음색·리듬 변형. 생성형 음악 모델은 사용하지 않음.",
+  "variants": [
+    {
+      "name": "Playful",
+      "file": "Assets\\Audio\\MiniGameBgm\\Minigame_Bgm_Playful.wav",
+      "tempo_multiplier": 1.04,
+      "bpm_estimate": 91.52,
+      "pitch_semitones": 2,
+      "duration_seconds": 41.95804988662132,
+      "sample_rate": 44100,
+      "channels": 2,
+      "integrated_lufs": -25.0,
+      "true_peak_dbfs": -14.86,
+      "loop_seam_max_step": 0.0,
+      "peak": 0.1804814687002596,
+      "rms": 0.04085797112066263,
+      "sha256": "5d05ac64925200830cf2c5cbdad5944aefd2d4762e0935d477df44fec8758fa1"
+    },
+    {
+      "name": "Focus",
+      "file": "Assets\\Audio\\MiniGameBgm\\Minigame_Bgm_Focus.wav",
+      "tempo_multiplier": 0.88,
+      "bpm_estimate": 77.44,
+      "pitch_semitones": 0,
+      "duration_seconds": 49.586780045351475,
+      "sample_rate": 44100,
+      "channels": 2,
+      "integrated_lufs": -24.99,
+      "true_peak_dbfs": -14.26,
+      "loop_seam_max_step": 0.0,
+      "peak": 0.19348803261964856,
+      "rms": 0.04157582165938408,
+      "sha256": "baf1745bc052d7dac1690e5979d28c796ff783857c3b750ec7939b914c48126b"
+    },
+    {
+      "name": "Tension",
+      "file": "Assets\\Audio\\MiniGameBgm\\Minigame_Bgm_Tension.wav",
+      "tempo_multiplier": 1.12,
+      "bpm_estimate": 98.56,
+      "pitch_semitones": -2,
+      "duration_seconds": 38.96104308390023,
+      "sample_rate": 44100,
+      "channels": 2,
+      "integrated_lufs": -25.0,
+      "true_peak_dbfs": -13.89,
+      "loop_seam_max_step": 0.0,
+      "peak": 0.202118864792892,
+      "rms": 0.04189473695633508,
+      "sha256": "4270b0e70e827f71d28f0b85fcc53c8c658868e96fc0c488e7079a2bc74233f5"
+    }
+  ]
+}

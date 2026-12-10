@@ -307,6 +307,9 @@ namespace GE.Art.Editor
             so.FindProperty("consoleGlow").objectReferenceValue = glow;
             so.ApplyModifiedPropertiesWithoutUndo();
 
+            // 타이틀을 재생성해도 공용 UI 클릭음과 버튼 전용 닫기 경로를 다시 연결합니다.
+            report.Add(GameAudioSetup.ConfigureLobbyClickAudio(screen));
+
             // Static 아틀라스에 없는 글자는 네모로 보이므로 미리 확인한다(있으면 Bake Main UI Font를 다시 실행).
             string allText = string.Concat(canvasGo.GetComponentsInChildren<TMP_Text>(true).Select(t => t.text)).Replace("\n", "");
             font.HasCharacters(allText, out List<char> missing);
@@ -329,7 +332,7 @@ namespace GE.Art.Editor
 
         private static void AddCloseButton(RectTransform panel, TMP_FontAsset font, TitleScreen screen)
         {
-            var close = TextButton("CloseButton", panel, font, "닫기", 40f, screen.CloseAllPanels);
+            var close = TextButton("CloseButton", panel, font, "닫기", 40f, screen.ClosePanelsFromButton);
             Place((RectTransform)close.transform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 40f), new Vector2(240f, 64f));
             close.GetComponent<TextMeshProUGUI>().alignment = TextAlignmentOptions.Center;
         }

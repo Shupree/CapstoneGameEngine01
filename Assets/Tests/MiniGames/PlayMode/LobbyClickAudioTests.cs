@@ -1,0 +1,201 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.Linq;
+using System.Reflection;
+using NUnit.Framework;
+using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.LowLevel;
+using UnityEngine.SceneManagement;
+using UnityEngine.TestTools;
+using Object = UnityEngine.Object;
+
+namespace GE.MiniGames.PlayModeTests
+{
+    // 실제 텍스트 버튼의 마우스 경로로 로비 클릭음·패널·난이도 선택과 씬 전환을 함께 검사합니다.
+    public sealed class LobbyClickAudioTests
+    {
+        private const BindingFlags Fields = BindingFlags.Instance | BindingFlags.NonPublic;
+        private MonoBehaviour title, audio;
+        private AudioSource source;
+        private Keyboard keyboard;
+        private Mouse mouse;
+        private readonly List<InputDevice> disabled = new List<InputDevice>();
+        private bool background;
+        private float timeScale, master, ui;
+        private InputSettings.BackgroundBehavior focus;
+#if UNITY_EDITOR
+        private InputSettings.EditorInputBehaviorInPlayMode editorFocus;
+#endif
+        private static Type TypeOf(string name) => Type.GetType(name + ", Assembly-CSharp", true);
+        private static MonoBehaviour Find(string name) => Object.FindFirstObjectByType(TypeOf(name)) as MonoBehaviour;
+        private static object Call(object target, string name, params object[] args) => target.GetType().GetMethod(name).Invoke(target, args);
+        private static T Field<T>(object target, string name) => (T)target.GetType().GetField(name, Fields).GetValue(target);
+        private static void Set(object target, string name, object value) => target.GetType().GetField(name, Fields).SetValue(target, value);
+        private static T Property<T>(object target, string name) => (T)target.GetType().GetProperty(name).GetValue(target);
+        private static object UiBus => Enum.Parse(TypeOf("SoundBus"), "UI");
+
+        [UnitySetUp]
+        public IEnumerator LoadLobby()
+        {
+            // 테스트 장치만 사용하여 작업 중인 사용자의 실제 키·마우스가 시작·종료 버튼에 들어오지 않게 합니다.
+            background = Application.runInBackground; timeScale = Time.timeScale; focus = InputSystem.settings.backgroundBehavior;
+            Application.runInBackground = true; Time.timeScale = 1f;
+            InputSystem.settings.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus;
+#if UNITY_EDITOR
+            editorFocus = InputSystem.settings.editorInputBehaviorInPlayMode;
+            InputSystem.settings.editorInputBehaviorInPlayMode = InputSettings.EditorInputBehaviorInPlayMode.AllDeviceInputAlwaysGoesToGameView;
+#endif
+            foreach (var device in InputSystem.devices.ToArray())
+                if (device.enabled && (device is UnityEngine.InputSystem.Pointer || device is Keyboard)) { disabled.Add(device); InputSystem.DisableDevice(device); }
+            keyboard = InputSystem.AddDevice<Keyboard>(); mouse = InputSystem.AddDevice<Mouse>();
+            yield return SceneManager.LoadSceneAsync("Lobby", LoadSceneMode.Single); yield return null;
+            title = Find("TitleScreen"); audio = Find("SoundManager");
+            Assert.That(title, Is.Not.Null);
+            source = Field<AudioSource>(title, "buttonClickSource");
+            Assert.That(source, Is.Not.Null);
+            master = Property<float>(audio, "MasterVolume"); ui = (float)Call(audio, "GetCategoryVolume", UiBus);
+            Call(audio, "SetMasterVolume", 1f, false); Call(audio, "SetCategoryVolume", UiBus, 1f, false);
+            // 최종 오디오 분석 버퍼의 최초 요청은 준비용이며 초기 무음 상태를 따로 확인합니다.
+            AudioListener.GetOutputData(new float[4096], 0);
+        }
+
+        [UnityTearDown]
+        public IEnumerator Cleanup()
+        {
+            var director = Find("MainGameEventDirector"); if (director != null) Call(director, "StopEvents");
+            var manager = Find("MiniGameManager");
+            if (manager != null)
+            {
+                yield return WaitFor(() => !Property<bool>(manager, "IsTransitioning"));
+                Call(manager, "CloseMiniGameImmediately");
+                yield return WaitFor(() => !Property<bool>(manager, "IsTransitioning")); Object.Destroy(manager.gameObject);
+            }
+            var menu = Find("MenuManager"); if (menu != null) Object.Destroy(menu.gameObject);
+            var scenes = Enumerable.Range(0, SceneManager.sceneCount).Select(SceneManager.GetSceneAt).ToArray();
+            SceneManager.SetActiveScene(SceneManager.CreateScene("Lobby click cleanup"));
+            foreach (var scene in scenes) if (scene.IsValid() && scene.isLoaded) yield return SceneManager.UnloadSceneAsync(scene);
+            if (audio != null) { Call(audio, "SetMasterVolume", master, false); Call(audio, "SetCategoryVolume", UiBus, ui, false); }
+            if (mouse != null && mouse.added) InputSystem.RemoveDevice(mouse);
+            if (keyboard != null && keyboard.added) InputSystem.RemoveDevice(keyboard);
+            foreach (var device in disabled) if (device.added) InputSystem.EnableDevice(device);
+            disabled.Clear(); InputSystem.settings.backgroundBehavior = focus;
+#if UNITY_EDITOR
+            InputSystem.settings.editorInputBehaviorInPlayMode = editorFocus;
+#endif
+            Application.runInBackground = background; Time.timeScale = timeScale; yield return null;
+        }
+
+        [UnityTest]
+        public IEnumerator InitialStateAndEscape_DoNotPlayClickSound()
+        {
+            Assert.That(source.outputAudioMixerGroup.name, Is.EqualTo("UI"));
+            Assert.That(source.playOnAwake || source.loop, Is.False);
+            Assert.That(source.spatialBlend, Is.Zero);
+            Assert.That(source.isPlaying, Is.False);
+            Call(title, "CloseAllPanels"); yield return null; Assert.That(source.isPlaying, Is.False);
+            yield return Click(Button("SettingsButton")); yield return new WaitForSecondsRealtime(0.3f);
+            Assert.That(source.isPlaying, Is.False, "5.1초 파일의 뒤쪽 무음은 재생하지 않습니다.");
+            InputSystem.QueueStateEvent(keyboard, new KeyboardState(Key.Escape)); yield return null; yield return null;
+            Assert.That(Field<GameObject>(title, "settingsPanel").activeSelf, Is.False);
+            Assert.That(source.isPlaying, Is.False, "Esc는 클릭이 아니므로 소리를 추가하지 않습니다.");
+        }
+
+        [UnityTest]
+        public IEnumerator MenuArrowSettingsAndCreditsButtons_PlayAndKeepTheirNavigation()
+        {
+            yield return ClickAndAssert(Button("StartButton"));
+            Assert.That(Field<GameObject>(title, "difficultySelector").activeSelf, Is.True);
+            yield return ClickAndAssert(Button("DifficultyArrowButton"));
+            Assert.That(Property<object>(title, "SelectedDifficulty").ToString(), Is.EqualTo("Hard"));
+            yield return ClickAndAssert(Button("DifficultyArrowButton"));
+            Assert.That(Property<object>(title, "SelectedDifficulty").ToString(), Is.EqualTo("Normal"));
+            yield return ClickAndAssert(Button("SettingsButton"));
+            Assert.That(Field<GameObject>(title, "settingsPanel").activeSelf, Is.True);
+            yield return ClickAndAssert(Button("CloseButton", "SettingsPanel"));
+            Assert.That(Field<GameObject>(title, "settingsPanel").activeSelf, Is.False);
+            yield return ClickAndAssert(Button("CreditsButton"));
+            Assert.That(Field<GameObject>(title, "creditsPanel").activeSelf, Is.True);
+            yield return ClickAndAssert(Button("CloseButton", "CreditsPanel"));
+            Assert.That(Field<GameObject>(title, "creditsPanel").activeSelf, Is.False);
+        }
+
+        [UnityTest] public IEnumerator NormalDifficultyButton_PlaysBeforeMainGameLoads() => StartDifficulty(false);
+        [UnityTest] public IEnumerator HardDifficultyButton_PlaysBeforeMainGameLoads() => StartDifficulty(true);
+
+        private IEnumerator StartDifficulty(bool hard)
+        {
+            yield return ClickAndAssert(Button("StartButton"));
+            if (hard) yield return ClickAndAssert(Button("DifficultyArrowButton"));
+            // 페이드를 0초로 줄여도 실제 클릭음 구간을 재생한 뒤 MainGame으로 전환하는지 확인합니다.
+            Set(title, "startFadeSeconds", 0f);
+            yield return ClickAndAssert(Button("DifficultyButton"));
+            Assert.That(SceneManager.GetActiveScene().name, Is.EqualTo("Lobby"));
+            yield return WaitFor(() => Find("MiniGameManager") != null);
+            var manager = Find("MiniGameManager"); yield return WaitFor(() => !Property<bool>(manager, "IsTransitioning"));
+            Assert.That(Property<object>(Find("MainGameEventDirector"), "AppliedDifficulty").ToString(), Is.EqualTo(hard ? "Hard" : "Normal"));
+            Assert.That(Property<int>(audio, "RegisteredSourceCount"), Is.EqualTo(15), "MainGame 클리어 소스를 포함하며 로비 전용 소스는 남기지 않습니다.");
+        }
+
+        [UnityTest]
+        public IEnumerator LateFrameClick_KeepsItsFullRealtimePlaybackWindow()
+        {
+            // 처리 시간이 긴 프레임 끝의 클릭도 다음 프레임에서 즉시 잘리지 않아야 합니다.
+            System.Threading.Thread.Sleep(300);
+            Button("StartButton").onClick.Invoke();
+            yield return null;
+            Assert.That(source.isPlaying, Is.True);
+            yield return new WaitForSecondsRealtime(0.08f);
+            Assert.That(source.isPlaying, Is.True);
+        }
+
+        [UnityTest]
+        public IEnumerator UiMute_StopsActualOutputWithoutBlockingButtonActions()
+        {
+            yield return ClickAndAssert(Button("SettingsButton"));
+            yield return new WaitForSecondsRealtime(0.07f);
+            Assert.That(OutputRms(), Is.GreaterThan(0.0001f), "실제 클릭음 출력이 있어야 합니다.");
+            yield return ClickAndAssert(Button("CloseButton", "SettingsPanel"));
+            Call(audio, "SetCategoryVolume", UiBus, 0f, false);
+            yield return ClickAndAssert(Button("SettingsButton")); yield return new WaitForSecondsRealtime(0.1f);
+            Assert.That(Field<GameObject>(title, "settingsPanel").activeSelf, Is.True);
+            Assert.That(OutputRms(), Is.LessThan(0.00001f), "UI 그룹 음량 0은 실제 출력에 적용되어야 합니다.");
+        }
+
+        private UnityEngine.UI.Button Button(string name, string parent = null) =>
+            title.GetComponentsInChildren<UnityEngine.UI.Button>(true).Single(b => b.name == name && (parent == null || b.transform.parent.name == parent));
+
+        private IEnumerator ClickAndAssert(UnityEngine.UI.Button button)
+        {
+            yield return Click(button);
+            Assert.That(source.isPlaying, Is.True, button.name);
+            Assert.That(source.clip.name, Is.EqualTo("Click_8bit"));
+        }
+
+        private IEnumerator Click(UnityEngine.UI.Button button)
+        {
+            Assert.That(button.isActiveAndEnabled && button.IsInteractable(), Is.True, button.name);
+            Canvas.ForceUpdateCanvases();
+            var rect = (RectTransform)button.transform; var canvas = button.GetComponentInParent<Canvas>();
+            var camera = canvas.renderMode == RenderMode.ScreenSpaceOverlay ? null : canvas.worldCamera;
+            var point = RectTransformUtility.WorldToScreenPoint(camera, rect.TransformPoint(rect.rect.center));
+            InputSystem.QueueStateEvent(mouse, new MouseState { position = point }); yield return null; yield return null;
+            InputSystem.QueueStateEvent(mouse, new MouseState { position = point, buttons = 1 }); yield return null; yield return null;
+            InputSystem.QueueStateEvent(mouse, new MouseState { position = point }); yield return null; yield return null;
+        }
+
+        private static float OutputRms()
+        {
+            var data = new float[4096]; AudioListener.GetOutputData(data, 0);
+            return (float)Math.Sqrt(data.Select(v => (double)v * v).Average());
+        }
+
+        private static IEnumerator WaitFor(Func<bool> condition)
+        {
+            float limit = Time.realtimeSinceStartup + 20f;
+            while (!condition()) { Assert.That(Time.realtimeSinceStartup, Is.LessThan(limit)); yield return null; }
+        }
+    }
+}

@@ -18,6 +18,10 @@ namespace GE.MiniGames.PlayModeTests
     // 기존 매니저는 별도 어셈블리이므로 테스트에서만 리플렉션으로 실제 상태·이벤트 연결을 확인합니다.
     public sealed class ArtworkUITests
     {
+        private bool originalBackground;
+        // 비활성 Editor에서도 결과 화면 대기 코루틴을 실제 프레임으로 검증하고 사용자의 설정은 종료 시 복원합니다.
+        [SetUp]
+        public void PrepareBackground() { originalBackground=Application.runInBackground; Application.runInBackground=true; }
         static T Field<T>(object owner,string name)=>(T)owner.GetType().GetField(name,BindingFlags.Instance|BindingFlags.NonPublic).GetValue(owner);
         static T Property<T>(object owner,string name)=>(T)owner.GetType().GetProperty(name).GetValue(owner);
         static void Finish(MiniGameController game,MiniGameOutcome outcome)
@@ -26,6 +30,7 @@ namespace GE.MiniGames.PlayModeTests
         public IEnumerator Cleanup()
         {
             Time.timeScale=1;
+            Application.runInBackground=originalBackground;
             foreach(string typeName in new[]{"MiniGameManager","MenuManager"})
             {
                 var type=Type.GetType(typeName+", Assembly-CSharp");
@@ -132,15 +137,21 @@ namespace GE.MiniGames.PlayModeTests
         public IEnumerator MainGame_PassIsVisibleBeforeSingleSceneTransition()
         {
             MonoBehaviour manager=null; yield return LoadMain(m=>manager=m);
+            // 최초 안내 씬 MiniGame00은 성공을 집계하지 않으므로 실제 게임을 지정해 결과 UI를 검사합니다.
+            MainGameTestScenes.Load(manager,"MiniGame01");
+            while(Property<bool>(manager,"IsTransitioning")) yield return null;
             var game=Field<MiniGameController>(manager,"currentMiniGameController"); int cleared=Property<int>(manager,"CurrentClearedCount");
             game.StartGame(); Finish(game,MiniGameOutcome.Success); game.GetComponent<MiniGameArtworkUI>().Refresh();
             Assert.That(game.KeyboardInputEnabled,Is.False);
-            // 기존 0.8초보다 길게 유지되는지 확인하고, 표시 수에는 이번 성공이 이미 포함되어야 합니다.
-            yield return new WaitForSecondsRealtime(1.8f);
+            // 고정 2.4초 대신 실제 클리어음의 재생 중에 PASS와 이번 성공을 포함한 표시 수를 유지합니다.
+            var audio=Field<AudioSource>(manager,"miniGameClearSource");
+            yield return new WaitForSecondsRealtime(0.25f);
+            Assert.That(audio.isPlaying,Is.True);
             Assert.That(Field<TMP_Text>(game.GetComponent<MiniGameArtworkUI>(),"reason").text,Is.EqualTo($"CLEAR {cleared+1} / 18"));
             Assert.That(Field<MiniGameController>(manager,"currentMiniGameController"),Is.SameAs(game));
             Assert.That(Property<int>(manager,"CurrentClearedCount"),Is.EqualTo(cleared));
-            yield return new WaitForSecondsRealtime(1.2f);
+            while(audio.isPlaying) yield return null;
+            yield return null;
             Assert.That(Property<int>(manager,"CurrentClearedCount"),Is.EqualTo(cleared+1));
         }
         // 실제 UI 카메라에서 이미지 비율과 안내 문구를 확인할 수 있게 결과 화면을 저장합니다.

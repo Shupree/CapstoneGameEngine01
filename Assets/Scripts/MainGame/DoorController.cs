@@ -37,6 +37,8 @@ public class DoorController : MonoBehaviour
     // 구독한 쪽은 자신의 수명에 맞춰 구독을 해제해야 합니다.
     public event Action<bool> MovementStarted;
     public event Action<bool> MovementFinished;
+    // 즉시 초기화는 개폐 효과음을 재생하지 않으며, 예약된 음향 등의 부수 연출만 취소하게 알립니다.
+    public event Action StateSetImmediately;
 
     private void Awake()
     {
@@ -59,12 +61,13 @@ public class DoorController : MonoBehaviour
     public void Close() => SetTarget(0f);
     public void Toggle() => SetTarget(target > 0.5f ? 0f : 1f);
 
-    // 애니메이션 없이 즉시 상태를 맞춥니다. 재시작 직후 초기 배치 등에 사용하며 이벤트는 보내지 않습니다.
+    // 애니메이션 없이 상태를 맞춥니다. 이동 이벤트 대신 초기화 통지만 보내 취소·Retry에서 개폐음이 새로 나지 않게 합니다.
     public void SetOpenImmediate(bool open)
     {
         EnsureInitialized();
         openness = target = open ? 1f : 0f;
         ApplyRotation();
+        StateSetImmediately?.Invoke();
     }
 
     // 움직이는 도중 반대 명령이 오면 현재 위치에서 바로 방향을 바꿉니다.

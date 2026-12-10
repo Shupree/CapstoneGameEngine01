@@ -340,11 +340,11 @@ Shift를 놓으면 화면이 돌아오고 기존 Tab 상태를 유지한다. 숨
 
 | 출력 그룹 | 현재 음원·소스 | 기존 재생 책임 |
 | --- | --- | --- |
-| MainEvent | Step_Walk, Knock_Window, Closet_Sound, Computer_Noise / AudioSource 9개 | 각 엄마·안전 이벤트가 순서, 반복, 취소, 거리 감쇠, 돌아가는 발소리 페이드를 소유 |
+| MainEvent | Step_Walk, Knock_Window, Closet_Sound, Computer_Noise, Door_Open, Door_Close / AudioSource 10개 | 각 이벤트가 경고음·페이드를 소유하고 DoorMovementAudio가 방문 개폐음을 소유 |
 | Heartbeat | Heartbeat_Fast / PlayerHeartbeat 1개 | MainGameHeartbeat가 Shift와 안전·위험 배율을 소유 |
 | GameOver | 비명·잡음·쿵·문 충격·스위치 합성음, 목숨 소진 장면의 Step_Walk / 3개 | 기존 점프스케어·목숨 소진 연출이 실제 시간으로 재생 |
-| MiniGame | 현재 등록 음원 없음 | 새 미니게임 소스를 이 그룹에 등록하면 Tab 정지·재개를 따름 |
-| UI | 현재 등록 음원 없음 | 향후 버튼 음원을 분리할 출력 경로 |
+| MiniGame | Clear_8bit / MiniGameManager의 MiniGameClearAudio 1개 | 매니저가 성공음 전체 재생 동안 현재 PASS 화면을 유지한 뒤 다음 게임 또는 전체 완료 처리 |
+| UI | Click_8bit / Lobby의 ButtonClickAudio 1개 | TitleScreen이 버튼 클릭·패널 닫기·시작/종료 전 재생 구간을 제어 |
 
 - 음원 변경: `GameAudio.asset > Sounds`의 해당 `Clip`을 교체한다. 원래 기본 클립을 참조하던 이벤트는 공용 교체를 따른다. 이벤트 Inspector에 별도로 지정한 클립은 우선하므로 기존 개별 설정과 테스트 클립은 보존된다. 합성 음원은 Clip이 비어 있으면 기존 합성·캐시를 사용한다. `Heartbeat_Basic`, `Open_Window`는 미사용 보관 항목이며 자동 재생되지 않는다.
 - 기본 그룹 음량: `GameAudio.asset > Groups > 해당 Category > Default Volume`(선형 0~1, 초기값 1). 그룹별 저장 음량이 있을 때는 저장값이 우선한다. 플레이 중에는 DontDestroyOnLoad의 `SoundManager` Inspector에서 현재 음량을 임시로 조절할 수 있다.
@@ -354,6 +354,38 @@ Shift를 놓으면 화면이 돌아오고 기존 Tab 상태를 유지한다. 숨
 - 새 소스는 기존 AudioSource와 같은 오브젝트에 `SoundSource`를 추가하고 Category를 지정한다. 활성화 때 등록하고 비활성화·씬 언로드 때 해제한다. `SoundSource`는 출력 연결만 담당하고, 재생·정지·위치는 원래 소유자가 계속 제어한다. 여러 AudioSource를 같은 오브젝트에 쌓지 말고 각각 자식 오브젝트로 분리한다.
 - Tab은 `MiniGameManager`의 실제 미니게임 상태를 통해 MiniGame 그룹 소스만 Pause/UnPause한다. MainEvent·Heartbeat·GameOver 소스와 `AudioListener.pause`는 건드리지 않는다. Shift로 숨겨도 기존 Tab 상태를 유지한다.
 - 씬 빌더로 게임오버 연출을 다시 만들 때도 `GameAudioSetup.ConfigureSource`로 같은 그룹을 연결한다. `Tools > Audio > Configure Game Audio`는 열린 씬의 기존 소스 분류를 다시 연결하며, 저장은 별도로 한다. 믹서 구조나 사용자가 바꾼 음원 목록을 다시 만들지 않는다. Volume 파라미터 이름을 Mixer 창에서 변경했다면 `GameAudio.asset > Groups > Volume Parameter`도 맞춰야 한다.
+
+### 미니게임 클리어 효과음
+
+모든 미니게임의 공통 성공 결과를 `MiniGameManager.ShowPassThenContinue`에서 받아 `Clear_8bit`을 한 번 재생한다. 기존 `Succeeded` 상태와 PASS 화면·이번 성공을 포함한 `CLEAR n / 18`을 유지하고, 전용 AudioSource의 실제 재생이 끝나면 한 번만 집계·전환한다. 마지막 18번째 성공도 같은 재생을 마친 뒤 게임을 완료한다. 제공 파일은 약 1.31초이며 공용 클립 교체나 AudioSource의 Pitch 변경도 재생 완료 대기에 반영한다.
+
+- 음량은 `MainGame → MiniGameManager → MiniGameClearAudio → AudioSource → Volume`에서 조절한다(기본 0.7). 공통 미니게임 음량은 기존 `GameAudio.asset → Groups → MiniGame → Default Volume`을 사용한다.
+- 음원 교체는 `GameAudio.asset → Sounds → MiniGameClear → Clip`에서 한다. 별도 클리어 UI나 Image를 추가하지 않는다.
+- 성공 대기 중 R로 다시 시작하거나 중복 결과로 화면을 건너뛰지 않는다. Shift 숨김과 엄마 이벤트·발각은 계속 동작한다. 엄마에게 발각되거나 개발자 도구로 게임을 교체하거나 씬을 닫으면 이전 성공음과 지연 전환을 함께 취소한다.
+- 음량 0도 결과 화면의 재생 시간은 유지한다. 음원·소스가 누락되면 경고 후 기존 2.4초 유지로 진행 정지를 피한다. `Tools → Audio → Configure MiniGame Clear Audio`로 전용 소스와 참조를 보충할 수 있다.
+- PlayMode `GameAudioIntegrationTests.ClearAudio_…`가 전체 18개 씬의 실제 출력과 PASS 유지, 마지막 성공, Pitch·무음·timeScale 0, 강제 교체와 게임오버 취소를 검증한다.
+
+### 방문 열림·닫힘 효과음
+
+`MainGameEvents/DoorMovementAudio`의 전용 3D AudioSource가 `Door_7`의 실제 이동 시작·완료 신호를 받는다. 적용 대상은 MotherDoorVisit·MotherDoorRush·MotherClosetVisit·MotherComputerVisit·MotherCeilingVisit의 5종이다. `MotherComputerScare`는 기존 모니터·의자 안전 연출을 유지하며 방문 소리를 추가하지 않는다. 옷장 자체의 `Closet_Sound`도 그대로다.
+
+- **전체 개폐음 음량**: 기본 0.8. 방문 열림·닫힘에만 공통으로 곱한다.
+- **이벤트별 설정 → 해당 적용 이벤트 → 문 열림 소리 / 문 닫힘 소리 → 개별 음량 배율**: 기본 1. 전체 음량 × 이 배율 × SoundManager의 MainEvent·전체 음량으로 최종 크기가 결정된다. AudioSource의 Volume은 실행 중 컴포넌트가 제어하므로 이 설정을 사용한다.
+- **재생 기준**: `이동 시작`이면 Open/Close 명령이 실제 새 동작을 시작한 순간, `이동 완료`이면 문이 완전히 열리거나 닫힌 순간이다. 기본값은 양쪽 모두 이동 시작이다.
+- **기준 이후 지연 (초)**: 기본 0. `이동 시작 + 0.2`는 움직이기 시작하고 0.2초 뒤, `이동 완료 + 0`은 완전히 닫힌 순간 등에 맞춘다. 값은 다음 문 동작부터 반영하며 문 속도·발각 시간은 바꾸지 않는다. 음원 파일 자체에 포함된 앞부분의 무음은 별개다.
+- 음원 파일은 `GameAudio.asset > Sounds > DoorOpen / DoorClose > Clip`에서 교체한다. 그룹은 기존 MainEvent를 공유한다.
+- 다른 방향 이동·즉시 초기화·이벤트 취소·게임오버·목표 달성·씬 언로드에서는 재생 및 DSP 지연 예약을 취소한다. `SetOpenImmediate`는 개폐음을 새로 내지 않는다. 정상 닫힘 뒤의 잔향은 유지하며 다음 이벤트 초기화나 전체 게임 종료 시 정리한다.
+- 확장은 **이벤트별 설정**에 새 MainGameEventBase를 등록하면 된다. `Tools > Audio > Configure Door Movement Audio`는 누락된 기본 5종 연결만 보충하고 사용자가 조정한 기존 설정·소스 위치를 보존한다. 씬 저장은 별도로 한다.
+
+### Lobby 클릭 효과음
+
+`TitleCanvas/ButtonClickAudio`의 2D AudioSource와 SoundSource(UI)를 `TitleScreen`에 연결한다. 게임 시작·보통/어려움 확정·난이도 화살표·설정·닫기·크레딧·게임 종료의 유효한 클릭에서만 `UIClick`을 재생한다. 패널 내부가 아닌 Canvas의 별도 자식이므로 설정·크레딧을 닫아도 소리가 유지된다. 크레딧의 닫기 버튼도 같은 경로를 사용한다.
+
+- 음량은 `ButtonClickAudio > AudioSource > Volume`(기본 0.7), 공통 UI 그룹은 GameAudio의 UI 기본 음량, 전체 음량은 기존 로비 슬라이더로 조절한다. 음원 교체는 `GameAudio.asset > Sounds > UIClick`이다.
+- `TitleCanvas > TitleScreen > 클릭음 재생 시간`의 기본값은 0.25초다. 제공된 Click_8bit는 파일 길이가 약 5.1초이고 실제 소리는 앞 약 0.2초이므로 뒤의 무음은 재생하지 않는다. 더 긴 클릭음으로 바꾸면 이 시간도 함께 조절한다. 연속 클릭은 소스를 중첩하지 않고 처음부터 다시 재생한다.
+- 초기화·Esc·ShowPanel 내부의 정리는 `CloseAllPanels`로 무음 처리한다. 닫기 버튼은 `ClosePanelsFromButton`을 호출하여 한 번만 소리를 낸다. 슬라이더 값 변경에는 클릭음을 추가하지 않는다.
+- 시작 페이드를 0초로 줄여도 클릭 구간이 끝나기 전에는 씬을 바꾸지 않는다. 종료도 같은 구간 뒤에 실행하며 연속 요청을 막는다. 기본 시작 페이드에는 추가 대기가 없다.
+- `Tools > Audio > Configure Lobby Click Audio`는 기존 UI 배치를 유지하면서 연결만 보충한다. 타이틀 전체 재생성 도구도 같은 연결을 호출한다. 씬 저장은 별도로 한다.
 
 ## 발각 점프스케어
 

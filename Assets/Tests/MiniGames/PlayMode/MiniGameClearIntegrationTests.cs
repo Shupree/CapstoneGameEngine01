@@ -20,11 +20,14 @@ namespace GE.MiniGames.PlayModeTests
         private MethodInfo frame;
         private Type buttonsType;
         private float originalTimeScale;
+        private bool originalBackground;
 
         [UnitySetUp]
         public IEnumerator SetUp()
         {
             originalTimeScale = Time.timeScale;
+            originalBackground = Application.runInBackground;
+            Application.runInBackground = true;
             Time.timeScale = 1f;
             // 메인 개발자가 변경한 실제 매니저 타입 이름으로 기존 클리어 연결을 검증합니다.
             managerType = Type.GetType("MiniGameManager, Assembly-CSharp", true);
@@ -35,6 +38,8 @@ namespace GE.MiniGames.PlayModeTests
             manager = Object.FindFirstObjectByType(managerType) as MonoBehaviour;
             Assert.That(manager, Is.Not.Null, "MainGame must contain the existing mini-game manager.");
             yield return WaitFor(() => !Field<bool>("isLoading") && Field<string>("currentLoadedMiniGame") != string.Empty);
+            // 일차 연출이 끝나기 전에는 제품 코드가 씬 교체를 막으므로 입력 준비까지 기다립니다.
+            yield return WaitFor(() => !(bool)managerType.GetProperty("IsTransitioning").GetValue(manager));
             MainGameTestScenes.UseSnakeAndSecondGame(manager);
             if (Field<string>("currentLoadedMiniGame") != "MiniGame01")
             {
@@ -70,6 +75,7 @@ namespace GE.MiniGames.PlayModeTests
                 yield return SceneManager.UnloadSceneAsync(scene);
             }
             Time.timeScale = originalTimeScale;
+            Application.runInBackground = originalBackground;
             yield return null;
         }
 
@@ -85,9 +91,10 @@ namespace GE.MiniGames.PlayModeTests
             Assert.That(Field<int>("currentClearedCount"), Is.EqualTo(before));
 
             DriveSnakeToSuccess();
-            Assert.That(Field<int>("currentClearedCount"), Is.EqualTo(before + 1));
-            Call("OnMiniGameCleared"); // Same frame duplicate must not count or load twice.
-            Assert.That(Field<int>("currentClearedCount"), Is.EqualTo(before + 1));
+            // 성공음과 PASS를 유지하는 중에는 직접 중복 통지도 집계·전환을 앞당기지 않습니다.
+            Assert.That(Field<int>("currentClearedCount"), Is.EqualTo(before));
+            Call("OnMiniGameCleared");
+            Assert.That(Field<int>("currentClearedCount"), Is.EqualTo(before));
             yield return WaitFor(() => !Field<bool>("isLoading") && Field<string>("currentLoadedMiniGame") == "MiniGame02");
             Assert.That(SceneManager.GetSceneByName("MiniGame01").isLoaded, Is.False);
             // MiniGame02에도 공통 컨트롤러가 연결된 현재 씬을 검증합니다. 과거의 빈 씬 가정을 사용하지 않습니다.
@@ -149,21 +156,23 @@ namespace GE.MiniGames.PlayModeTests
             MiniGameResult? completion = null;
             snake.Completed += result => completion = result;
             Frame(0f);
-            for (int i = 0; i < 600 && snake.State == MiniGameState.Playing; i++)
+            // 현재 10×7 보드의 짝수 열 순환 경로를 따라 실제 목표 사과를 먹습니다. 과거 10×10·5개 목표를 가정하지 않습니다.
+            for (int i = 0; i < snake.Model.Width * snake.Model.Height * snake.Target && snake.State == MiniGameState.Playing; i++)
             {
                 Vector2Int head = snake.Model.Body[0];
                 int direction;
-                if (head.x == 0) direction = head.y < 9 ? 1 : 8;
+                if (head.x == 0) direction = head.y < snake.Model.Height - 1 ? 1 : 8;
                 else if (head.y == 0) direction = 2;
-                else if ((head.y & 1) == 1) direction = head.x < 9 ? 8 : 4;
-                else direction = head.x > 1 ? 2 : 4;
+                else if (head.x == snake.Model.Width - 1) direction = 4;
+                else if ((head.x & 1) == 0) direction = head.y < snake.Model.Height - 1 ? 1 : 8;
+                else direction = head.y > 1 ? 4 : 8;
                 Frame(0.1f, direction);
                 Frame(0.1f);
                 Frame(0.05f);
             }
-            Assert.That(completion.HasValue, Is.True, "Reach five real apples through production movement rules.");
+            Assert.That(completion.HasValue, Is.True, "현재 목표 사과를 실제 이동 규칙으로 모두 먹어야 합니다.");
             Assert.That(completion.Value.Outcome, Is.EqualTo(MiniGameOutcome.Success));
-            Assert.That(completion.Value.Progress, Is.EqualTo(5));
+            Assert.That(completion.Value.Progress, Is.EqualTo(snake.Target));
         }
 
         private void Frame(float seconds, int held = 0) => frame.Invoke(snake, new[] { (object)seconds, Enum.ToObject(buttonsType, held) });

@@ -102,6 +102,11 @@ public class MiniGameManager : SingletonMono<MiniGameManager>
     private System.Action<MiniGameResult> currentResultHandler;
     private bool currentClearHandled;
     private MiniGameController passSource;
+    private Coroutine passRoutine;
+
+    [Header("MiniGame Clear Audio")]
+    [Tooltip("하이어라키의 클리어음 전용 2D 소스입니다. 음량은 해당 AudioSource 또는 MiniGame 믹서 그룹에서 조절합니다.")]
+    [SerializeField] private AudioSource miniGameClearSource;
 
     protected override void Awake()
     {
@@ -435,10 +440,9 @@ public class MiniGameManager : SingletonMono<MiniGameManager>
         if (result.GameId != source.GameId || result.RunId != source.RunId) return;
         if (result.Outcome == MiniGameOutcome.Success && source.State == MiniGameState.Succeeded)
         {
-            // 그림 UI가 있는 씬은 PASS를 읽을 시간을 준 뒤 기존 클리어 경로로 한 번만 넘깁니다.
+            // 모든 공통 미니게임은 성공음을 끝까지 들려준 뒤 집계합니다. 그림 UI가 없어도 같은 전환 규칙을 씁니다.
             if (passSource == source) return;
-            if (source.GetComponent<MiniGameArtworkUI>() == null) OnMiniGameCleared();
-            else StartCoroutine(ShowPassThenContinue(source, result.RunId));
+            passRoutine = StartCoroutine(ShowPassThenContinue(source, result.RunId));
         }
         else if (result.Outcome == MiniGameOutcome.Failure && source.State == MiniGameState.Failed)
             OnMiniGameFailed();
@@ -448,14 +452,41 @@ public class MiniGameManager : SingletonMono<MiniGameManager>
     {
         passSource = source;
         source.KeyboardInputEnabled = false;
-        // 이번 성공을 포함한 전체 진행도를 보여 주고 기존 0.8초의 세 배 동안 PASS를 유지합니다.
-        source.GetComponent<MiniGameArtworkUI>().SetSessionProgress(currentClearedCount + 1, totalMiniGamesToClear);
-        yield return new WaitForSecondsRealtime(2.4f);
+        // Succeeded 상태와 현재 씬을 유지하면 기존 PASS UI가 계속 표시됩니다. Shift 숨김과 엄마 이벤트는 계속 동작합니다.
+        var artwork = source.GetComponent<MiniGameArtworkUI>();
+        if (artwork != null) artwork.SetSessionProgress(currentClearedCount + 1, totalMiniGamesToClear);
+        var clip = SoundManager.ResolveClip(SoundId.MiniGameClear);
+        if (miniGameClearSource != null && clip != null)
+        {
+            miniGameClearSource.Stop();
+            miniGameClearSource.clip = clip;
+            miniGameClearSource.loop = false;
+            miniGameClearSource.Play();
+            // 실제 재생 종료를 기다리므로 공용 음원 교체나 pitch 변경 후에도 성공음이 중간에 잘리지 않습니다.
+            // 최소 한 프레임은 결과를 그린 뒤 확인합니다. 음량 0도 재생 시간은 동일하게 유지합니다.
+            do { yield return null; } while (miniGameClearSource != null && miniGameClearSource.isPlaying);
+        }
+        else
+        {
+            // 누락된 연결 때문에 진행을 막지는 않습니다. 씬 설정 전에는 기존 PASS 유지 시간을 보존합니다.
+            Debug.LogWarning("[MiniGame] 클리어 음원 또는 전용 AudioSource가 없습니다.", this);
+            yield return new WaitForSecondsRealtime(2.4f);
+        }
+        passRoutine = null;
         if (passSource == source) passSource = null;
         // 대기 중 개발자 씬 교체나 게임오버가 발생하면 오래된 성공으로 다음 게임을 열지 않습니다.
         if (source != null && source == currentMiniGameController && source.RunId == runId &&
             source.State == MiniGameState.Succeeded && !isGameOver && !isRestarting && !isLoading)
             OnMiniGameCleared();
+    }
+
+    // 씬 교체·전체 패배·종료는 성공 연출보다 우선합니다. 이전 실행의 소리와 지연 전환을 함께 취소합니다.
+    private void CancelClearPresentation()
+    {
+        if (passRoutine != null) StopCoroutine(passRoutine);
+        passRoutine = null;
+        passSource = null;
+        if (miniGameClearSource != null) miniGameClearSource.Stop();
     }
 
     // 실패 결과의 공통 진입점입니다. 실행 번호로 중복 차감을 막고, 목숨이 남으면 같은 미니게임을 R로 재시도합니다.
@@ -491,6 +522,7 @@ public class MiniGameManager : SingletonMono<MiniGameManager>
         if (reason == EGameOverReason.None || isGameOver || isRestarting || IsGameFinished) return;
 
         isGameOver = true;
+        CancelClearPresentation();
         gameOverFrame = Time.frameCount;
         gameOverReason = reason;
         if (dayTransition != null) dayTransition.HideImmediately();
@@ -552,6 +584,7 @@ public class MiniGameManager : SingletonMono<MiniGameManager>
     // 씬 언로드 전에 구독을 먼저 해제합니다. StopGame은 로컬 정리만 하고 결과를 다시 보내지 않습니다.
     private void UnbindMiniGameResult(bool stopGame)
     {
+        CancelClearPresentation();
         RestoreDayIntroInput();
         MiniGameController controller = currentMiniGameController;
         var handler = currentResultHandler;
@@ -621,7 +654,8 @@ public class MiniGameManager : SingletonMono<MiniGameManager>
     {
         // 외부의 직접 클리어 호출도 안내 씬을 18개 목표에 포함할 수 없습니다.
         if (currentLoadedMiniGame == "MiniGame00") return;
-        if (isLoading || !IsMiniGameActive || currentClearHandled || isGameOver || isRestarting) return;
+        // 성공음 대기 중 직접 호출되어도 PASS를 건너뛰거나 중복 집계하지 않습니다.
+        if (passSource != null || isLoading || !IsMiniGameActive || currentClearHandled || isGameOver || isRestarting) return;
 
         currentClearHandled = true;
         currentClearedCount++;

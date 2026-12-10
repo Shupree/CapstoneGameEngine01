@@ -22,6 +22,9 @@ namespace GE.MiniGames.PlayModeTests
         private readonly Dictionary<string, float?> preferences = new Dictionary<string, float?>();
         private float timeScale, master;
         private bool background;
+#if UNITY_EDITOR
+        private bool editorMuted;
+#endif
         private static Type TypeOf(string name) => Type.GetType(name + ", Assembly-CSharp", true);
         private static object Bus(string name) => Enum.Parse(TypeOf("SoundBus"), name);
         private static object Id(string name) => Enum.Parse(TypeOf("SoundId"), name);
@@ -37,6 +40,11 @@ namespace GE.MiniGames.PlayModeTests
         {
             timeScale = Time.timeScale; master = AudioListener.volume; background = Application.runInBackground;
             Application.runInBackground = true; Time.timeScale = 1f;
+#if UNITY_EDITOR
+            // Editor 전체 음소거는 믹서가 정상이어도 최종 PCM을 0으로 만듭니다. 측정 중만 해제하고 원래 값을 복원합니다.
+            editorMuted = UnityEditor.EditorUtility.audioMasterMute;
+            UnityEditor.EditorUtility.audioMasterMute = false;
+#endif
             // 테스트 중 변경한 저장 설정은 종료 시 복원해 개발자의 기존 음량을 보존합니다.
             foreach (string key in new[] { "Settings.MasterVolume", "Settings.Audio.MainEvent", "Settings.Audio.Heartbeat", "Settings.Audio.MiniGame", "Settings.Audio.UI", "Settings.Audio.GameOver" })
                 preferences[key] = PlayerPrefs.HasKey(key) ? PlayerPrefs.GetFloat(key) : (float?)null;
@@ -80,6 +88,9 @@ namespace GE.MiniGames.PlayModeTests
                 if (item.Value.HasValue) PlayerPrefs.SetFloat(item.Key, item.Value.Value); else PlayerPrefs.DeleteKey(item.Key);
             preferences.Clear(); PlayerPrefs.Save();
             Time.timeScale = timeScale; Application.runInBackground = background;
+#if UNITY_EDITOR
+            UnityEditor.EditorUtility.audioMasterMute = editorMuted;
+#endif
             yield return null;
         }
 
@@ -87,15 +98,17 @@ namespace GE.MiniGames.PlayModeTests
         public IEnumerator AuthoredSourcesAndCatalog_PreserveDefaultClipsAndLocalOverrides()
         {
             var sources = Object.FindObjectsByType<AudioSource>(FindObjectsInactive.Include, FindObjectsSortMode.None);
-            Assert.That(sources.Length, Is.EqualTo(13));
-            Assert.That(sources.Count(s => s.outputAudioMixerGroup?.name == "MainEvent"), Is.EqualTo(9));
+            // 방문 개폐음과 미니게임 클리어 전용 소스를 기존 경고·심장·게임오버 소스와 분리합니다.
+            Assert.That(sources.Length, Is.EqualTo(15));
+            Assert.That(sources.Count(s => s.outputAudioMixerGroup?.name == "MainEvent"), Is.EqualTo(10));
             Assert.That(sources.Count(s => s.outputAudioMixerGroup?.name == "Heartbeat"), Is.EqualTo(1));
             Assert.That(sources.Count(s => s.outputAudioMixerGroup?.name == "GameOver"), Is.EqualTo(3));
+            Assert.That(sources.Count(s => s.outputAudioMixerGroup?.name == "MiniGame"), Is.EqualTo(1));
             Assert.That(sources.All(s => s.GetComponent(TypeOf("SoundSource")) != null), Is.True);
-            Assert.That(Property<int>(audio, "RegisteredSourceCount"), Is.EqualTo(13));
+            Assert.That(Property<int>(audio, "RegisteredSourceCount"), Is.EqualTo(15));
             var original = (ScriptableObject)Property<object>(audio, "Library");
             var library = Object.Instantiate(original); temporary.Add(library);
-            Assert.That(((IList)library.GetType().GetField("sounds").GetValue(library)).Count, Is.EqualTo(12));
+            Assert.That(((IList)library.GetType().GetField("sounds").GetValue(library)).Count, Is.EqualTo(16));
             var resolve = library.GetType().GetMethod("ResolveClip");
             var defaultClip = (AudioClip)resolve.Invoke(library, new[] { Id("Footsteps"), null });
             Assert.That(defaultClip.name, Is.EqualTo("Step_Walk"));
@@ -108,6 +121,134 @@ namespace GE.MiniGames.PlayModeTests
             Assert.That(resolve.Invoke(library, new object[] { Id("JumpscareScream"), null }), Is.Null, "기존 합성 비명 경로를 보존합니다.");
             yield return null;
         }
+
+        // 모든 실제 미니게임 씬의 공통 성공 콜백을 사용해 PASS·진행도·전체 종료까지 함께 검증합니다.
+        [UnityTest]
+        public IEnumerator ClearAudio_AllMiniGamesKeepPassUntilPlaybackEnds_IncludingFinalClear()
+        {
+            var scenes = new List<string>(Field<List<string>>(manager, "miniGameSceneNames"));
+            var source = Field<AudioSource>(manager, "miniGameClearSource");
+            Assert.That(scenes.Count, Is.EqualTo(18));
+            Assert.That(source.outputAudioMixerGroup.name, Is.EqualTo("MiniGame"));
+            OutputRms();
+            bool stereo = AudioSettings.speakerMode != AudioSpeakerMode.Mono;
+            if (stereo) OutputRms(1);
+            var report = new List<string> { "scene\tpeakRms\tsourcePeakRms\tplaybackSeconds\tmaster\tgroup\tpaused\tvirtual\tmutedDuringPlayback" };
+            var silentScenes = new List<string>();
+            var sourceSamples = new float[1024];
+            for (int i = 0; i < scenes.Count; i++)
+            {
+                MainGameTestScenes.Load(manager, scenes[i]);
+                yield return WaitFor(() => !Property<bool>(manager, "IsTransitioning"));
+                var game = Field<MiniGameController>(manager, "currentMiniGameController");
+                Assert.That(game.GameId, Is.EqualTo(scenes[i]));
+                game.KeyboardInputEnabled = false;
+                game.StartGame();
+                double playbackStarted = AudioSettings.dspTime;
+                FinishForAudioTest(game);
+                Assert.That(source.clip.name, Is.EqualTo("Clear_8bit"));
+                Assert.That(source.isPlaying, Is.True);
+                Assert.That(game.KeyboardInputEnabled, Is.False);
+                Assert.That(Property<int>(manager, "CurrentClearedCount"), Is.EqualTo(i));
+                // 직접 중복 호출도 재생 대기를 건너뛰지 않아야 합니다.
+                Call(manager, "OnMiniGameCleared");
+                yield return new WaitForSecondsRealtime(0.2f);
+                Assert.That(source.isPlaying, Is.True);
+                float peak = 0f;
+                float sourcePeak = 0f;
+                bool mutedDuringPlayback = false;
+                var artwork = game.GetComponent<MiniGameArtworkUI>();
+                Assert.That(artwork, Is.Not.Null);
+                artwork.Refresh();
+                Assert.That(Field<TMPro.TMP_Text>(artwork, "reason").text, Is.EqualTo($"CLEAR {i + 1} / 18"));
+                while (source.isPlaying)
+                {
+#if UNITY_EDITOR
+                    mutedDuringPlayback |= UnityEditor.EditorUtility.audioMasterMute;
+#endif
+                    // 출력 분석 버퍼의 갱신 시점과 한 프레임의 무음에 의존하지 않고 재생 구간 전체를 측정합니다.
+                    peak = Mathf.Max(peak, OutputRms());
+                    if (stereo) peak = Mathf.Max(peak, OutputRms(1));
+                    source.GetOutputData(sourceSamples, 0);
+                    sourcePeak = Mathf.Max(sourcePeak, Mathf.Sqrt(sourceSamples.Sum(sample => sample * sample) / sourceSamples.Length));
+                    Assert.That(Field<MiniGameController>(manager, "currentMiniGameController"), Is.SameAs(game));
+                    Assert.That(game.State, Is.EqualTo(MiniGameState.Succeeded));
+                    Assert.That(Property<int>(manager, "CurrentClearedCount"), Is.EqualTo(i));
+                    Assert.That(Property<bool>(manager, "IsGameFinished"), Is.False);
+                    yield return null;
+                }
+                report.Add($"{scenes[i]}\t{peak}\t{sourcePeak}\t{AudioSettings.dspTime - playbackStarted}\t{AudioListener.volume}\t{Call(audio, "GetCategoryVolume", Bus("MiniGame"))}\t{Property<bool>(audio, "IsMiniGamePaused")}\t{source.isVirtual}\t{mutedDuringPlayback}");
+                System.IO.Directory.CreateDirectory("Temp/ClearAudio-20261210");
+                System.IO.File.WriteAllLines("Temp/ClearAudio-20261210/clear-output.tsv", report);
+                if (peak <= 0.00001f) silentScenes.Add(scenes[i]);
+                yield return WaitFor(() => Property<int>(manager, "CurrentClearedCount") == i + 1 && !Property<bool>(manager, "IsTransitioning"));
+            }
+            Assert.That(Property<bool>(manager, "IsGameFinished"), Is.True);
+            Assert.That(Property<bool>(manager, "IsMiniGameActive"), Is.False);
+            Assert.That(silentScenes, Is.Empty, "실제 클리어음 출력이 없는 씬");
+        }
+
+        [UnityTest]
+        public IEnumerator ClearAudio_PitchAndMuteKeepFullPlaybackDuration_AtZeroTimeScale()
+        {
+            MainGameTestScenes.Load(manager, "MiniGame01");
+            yield return WaitFor(() => !Property<bool>(manager, "IsTransitioning"));
+            var game = Field<MiniGameController>(manager, "currentMiniGameController");
+            var source = Field<AudioSource>(manager, "miniGameClearSource");
+            source.pitch = 0.5f;
+            Call(audio, "SetCategoryVolume", Bus("MiniGame"), 0f, false);
+            game.StartGame(); FinishForAudioTest(game);
+            Time.timeScale = 0f;
+            // Shift에 해당하는 숨김은 성공음이나 재생 완료 대기를 멈추지 않습니다.
+            PrivateCall(manager, "SetMiniGameHidden", true);
+            // 기존 고정 대기 2.4초를 넘어도 감속한 음원이 끝나기 전에는 진행을 확정하지 않습니다.
+            yield return new WaitForSecondsRealtime(2.45f);
+            Assert.That(source.isPlaying, Is.True);
+            Assert.That(Field<MiniGameController>(manager, "currentMiniGameController"), Is.SameAs(game));
+            Assert.That(Property<int>(manager, "CurrentClearedCount"), Is.Zero);
+            PrivateCall(manager, "SetMiniGameHidden", false);
+            yield return WaitFor(() => Property<int>(manager, "CurrentClearedCount") == 1);
+            Time.timeScale = 1f;
+        }
+
+        [UnityTest]
+        public IEnumerator ClearAudio_DeveloperReplacementCancelsOldSoundAndPendingClear()
+        {
+            MainGameTestScenes.Load(manager, "MiniGame01");
+            yield return WaitFor(() => !Property<bool>(manager, "IsTransitioning"));
+            var game = Field<MiniGameController>(manager, "currentMiniGameController");
+            var source = Field<AudioSource>(manager, "miniGameClearSource");
+            game.StartGame(); FinishForAudioTest(game);
+            manager.enabled = true;
+            Assert.That(Call(manager, "TryLoadMiniGameForDevelopment", "MiniGame02"), Is.True);
+            manager.enabled = false;
+            Assert.That(source.isPlaying, Is.False);
+            yield return WaitFor(() => !Property<bool>(manager, "IsTransitioning"));
+            yield return new WaitForSecondsRealtime(1.5f);
+            Assert.That(Field<MiniGameController>(manager, "currentMiniGameController").GameId, Is.EqualTo("MiniGame02"));
+            Assert.That(Property<int>(manager, "CurrentClearedCount"), Is.Zero);
+            Assert.That(Property<int>(manager, "CurrentLives"), Is.EqualTo(3));
+        }
+
+        [UnityTest]
+        public IEnumerator ClearAudio_GameOverCancelsSoundAndNeverAdvances()
+        {
+            MainGameTestScenes.Load(manager, "MiniGame01");
+            yield return WaitFor(() => !Property<bool>(manager, "IsTransitioning"));
+            var game = Field<MiniGameController>(manager, "currentMiniGameController");
+            var source = Field<AudioSource>(manager, "miniGameClearSource");
+            game.StartGame(); FinishForAudioTest(game);
+            Assert.That(source.isPlaying, Is.True);
+            Call(manager, "TriggerGameOver", Enum.Parse(TypeOf("EGameOverReason"), "CaughtByMother"));
+            Assert.That(source.isPlaying, Is.False);
+            yield return new WaitForSecondsRealtime(1.5f);
+            Assert.That(Property<int>(manager, "CurrentClearedCount"), Is.Zero);
+            Assert.That(Property<bool>(manager, "IsGameOver"), Is.True);
+        }
+
+        // 개별 게임의 목표 구현을 우회하되 실제 공통 성공 통지·UI 상태·매니저 연결은 그대로 사용합니다.
+        private static void FinishForAudioTest(MiniGameController game) =>
+            typeof(MiniGameController).GetMethod("Finish", Fields).Invoke(game, new object[] { MiniGameOutcome.Success, "AUDIO TEST" });
 
         [UnityTest]
         public IEnumerator MixerVolume_ChangesGainWithoutChangingSourceVolumeOrMasterContract()
@@ -128,6 +269,103 @@ namespace GE.MiniGames.PlayModeTests
             Call(audio, "SetMasterVolume", 0f, false);
             Assert.That(AudioListener.volume, Is.Zero, "기존 전체 음량 0은 완전한 무음입니다.");
             yield return null;
+        }
+
+        [UnityTest]
+        public IEnumerator MixerOutput_DefaultGainMatchesBypass_AndEachBusControlsItsActualSignal()
+        {
+            // isPlaying만으로 무음을 놓치지 않도록 실제 Listener PCM을 측정합니다. 낮은 음량의 일정한 시험 신호만 사용합니다.
+            var clip = AudioClip.Create("Mixer signal audit", 48000, 1, 48000, false);
+            var samples = new float[48000];
+            for (int i = 0; i < samples.Length; i++) samples[i] = 0.1f * Mathf.Sin(2f * Mathf.PI * 1000f * i / 48000f);
+            clip.SetData(samples, 0); temporary.Add(clip);
+            var go = new GameObject("Mixer output audit"); temporary.Add(go);
+            var source = go.AddComponent<AudioSource>();
+            source.playOnAwake = false; source.loop = true; source.spatialBlend = 0f; source.volume = 0.1f; source.clip = clip;
+            var library = Property<object>(audio, "Library");
+            var report = new List<string> { "bus\tbypassRms\tfullRms\thalfRms\tmutedRms\trestoredRms" };
+            // 최종 출력의 분석 버퍼를 먼저 요청해 최초 요청 직후의 빈 버퍼를 측정값으로 사용하지 않습니다.
+            OutputRms();
+            System.IO.Directory.CreateDirectory("Temp/AudioAudit-20261210");
+            foreach (string name in Enum.GetNames(TypeOf("SoundBus")))
+            {
+                var binding = Call(library, "FindGroup", Bus(name));
+                var group = (AudioMixerGroup)binding.GetType().GetField("group").GetValue(binding);
+                source.outputAudioMixerGroup = null; source.Play();
+                yield return new WaitForSecondsRealtime(0.25f);
+                float bypass = OutputRms();
+                source.outputAudioMixerGroup = group;
+                yield return new WaitForSecondsRealtime(0.25f);
+                float full = OutputRms();
+                // 그룹 이름과 노출 파라미터가 잘못 짝지어져도 실제 신호의 절반 감쇠 검사에서 발견됩니다.
+                Call(audio, "SetCategoryVolume", Bus(name), 0.5f, false);
+                yield return new WaitForSecondsRealtime(0.25f);
+                float half = OutputRms();
+                Call(audio, "SetCategoryVolume", Bus(name), 0f, false);
+                yield return new WaitForSecondsRealtime(0.25f);
+                float muted = OutputRms();
+                Call(audio, "SetCategoryVolume", Bus(name), 1f, false);
+                yield return new WaitForSecondsRealtime(0.25f);
+                float restored = OutputRms();
+                report.Add(string.Join("\t", name, bypass, full, half, muted, restored));
+                System.IO.File.WriteAllLines("Temp/AudioAudit-20261210/mixer-output.tsv", report);
+                Assert.That(bypass, Is.GreaterThan(0.00001f), name + ": 실제 출력 신호가 필요합니다.");
+                Assert.That(full / bypass, Is.EqualTo(1f).Within(0.05f), name + ": 기본 믹서는 원래 출력 크기를 유지해야 합니다.");
+                Assert.That(half / full, Is.EqualTo(0.5f).Within(0.03f), name + ": 해당 그룹의 신호만 절반 크기로 줄어야 합니다.");
+                Assert.That(muted / full, Is.LessThan(0.002f), name + ": 그룹 무음이 실제 출력에 적용되어야 합니다.");
+                Assert.That(restored / full, Is.EqualTo(1f).Within(0.05f), name + ": 무음 해제 후 정상 출력이 돌아와야 합니다.");
+                source.Stop();
+            }
+            // 측정값은 임시 폴더에만 기록하고 씬·음원 에셋·사용자 저장 음량을 바꾸지 않습니다.
+            System.IO.Directory.CreateDirectory("Temp/AudioAudit-20261210");
+            System.IO.File.WriteAllLines("Temp/AudioAudit-20261210/mixer-output.tsv", report);
+        }
+
+        [UnityTest]
+        public IEnumerator EveryAuthoredEvent_EmitsItsWarningThroughTheRealListener()
+        {
+            // 공유 클립이 연결돼 있어도 잘못된 소스·3D 배치·그룹 무음으로 빠질 수 있어 실제 10종 경고를 각각 측정합니다.
+            string[] eventTypes = { "MotherDoorVisitEvent", "MotherDoorRushEvent", "MotherWindowPeekEvent", "MotherClosetVisitEvent",
+                "MotherComputerVisitEvent", "MotherCeilingVisitEvent", "MotherFootstepsOnlyEvent", "MotherClosetScareEvent",
+                "MotherComputerScareEvent", "MotherWindowScareEvent" };
+            bool stereo = AudioSettings.speakerMode != AudioSpeakerMode.Mono;
+            OutputRms(); if (stereo) OutputRms(1);
+            var report = new List<string> { "event\tsource\tpeakRms" };
+            System.IO.Directory.CreateDirectory("Temp/AudioAudit-20261210");
+            foreach (string eventType in eventTypes)
+            {
+                var behaviour = Find(eventType);
+                var source = (AudioSource)behaviour.GetType().GetFields(Fields).Single(f => f.FieldType == typeof(AudioSource)).GetValue(behaviour);
+                // 이전 경고의 출력 버퍼가 다음 경고를 정상으로 오인하게 하지 않도록 완전히 비운 뒤 시작합니다.
+                yield return new WaitForSecondsRealtime(0.2f);
+                Assert.That(Call(behaviour, "TryBegin"), Is.True, eventType + ": 저장된 이벤트 연결이 유효해야 합니다.");
+                float peak = 0f;
+                try
+                {
+                    float until = Time.realtimeSinceStartup + 0.75f;
+                    while (Time.realtimeSinceStartup < until)
+                    {
+                        peak = Mathf.Max(peak, OutputRms());
+                        if (stereo) peak = Mathf.Max(peak, OutputRms(1));
+                        yield return null;
+                    }
+                }
+                finally { Call(behaviour, "Cancel"); }
+                report.Add(string.Join("\t", eventType, source.name, peak));
+                System.IO.File.WriteAllLines("Temp/AudioAudit-20261210/event-warning-output.tsv", report);
+                Assert.That(peak, Is.GreaterThan(0.00001f), eventType + ": 실제 경고음 출력이 누락되어서는 안 됩니다.");
+                Assert.That(source.isPlaying, Is.False, eventType + ": 취소한 경고음이 남아서는 안 됩니다.");
+            }
+        }
+
+        private static float OutputRms(int channel = 0)
+        {
+            // 스피커를 듣는 대신 Unity의 최종 출력 버퍼를 수치로 비교합니다.
+            var data = new float[4096];
+            AudioListener.GetOutputData(data, channel);
+            double energy = 0d;
+            foreach (float value in data) energy += value * value;
+            return (float)Math.Sqrt(energy / data.Length);
         }
 
         [UnityTest]
@@ -155,7 +393,7 @@ namespace GE.MiniGames.PlayModeTests
             Assert.That(sources["MiniGame"].isPlaying, Is.False, "소유자가 직접 정지한 소리는 임의로 재개하지 않습니다.");
             foreach (var pair in sources) Object.Destroy(pair.Value.gameObject);
             yield return null;
-            Assert.That(Property<int>(audio, "RegisteredSourceCount"), Is.EqualTo(13));
+            Assert.That(Property<int>(audio, "RegisteredSourceCount"), Is.EqualTo(15));
         }
 
         [UnityTest]
@@ -220,7 +458,7 @@ namespace GE.MiniGames.PlayModeTests
             yield return WaitFor(() => !Property<bool>(manager, "IsTransitioning"), "Retry 일차 전환 완료");
             Assert.That(Find("SoundManager"), Is.SameAs(original));
             Assert.That(Object.FindObjectsByType(TypeOf("SoundManager"), FindObjectsInactive.Include, FindObjectsSortMode.None).Length, Is.EqualTo(1));
-            Assert.That(Property<int>(audio, "RegisteredSourceCount"), Is.EqualTo(13));
+            Assert.That(Property<int>(audio, "RegisteredSourceCount"), Is.EqualTo(15));
             Assert.That(AudioListener.volume, Is.EqualTo(0.37f));
             Assert.That(Call(audio, "GetCategoryVolume", Bus("Heartbeat")), Is.EqualTo(0.6f));
         }
@@ -250,7 +488,7 @@ namespace GE.MiniGames.PlayModeTests
             yield return WaitFor(() => !Property<bool>(manager, "IsTransitioning"));
             Assert.That(Find("SoundManager"), Is.SameAs(original));
             Assert.That(AudioListener.volume, Is.EqualTo(0.42f));
-            Assert.That(Property<int>(audio, "RegisteredSourceCount"), Is.EqualTo(13));
+            Assert.That(Property<int>(audio, "RegisteredSourceCount"), Is.EqualTo(15));
         }
 
         [UnityTest]
@@ -272,6 +510,145 @@ namespace GE.MiniGames.PlayModeTests
             Assert.That(room.isPlaying, Is.True);
             Assert.That(room.outputAudioMixerGroup.name, Is.EqualTo("GameOver"));
             Assert.That(door.outputAudioMixerGroup.name, Is.EqualTo("GameOver"));
+        }
+
+        [UnityTest]
+        public IEnumerator DoorCues_AllFiveVisitsUseCorrectClipsAndIndividualVolumes()
+        {
+            var sound = Find("DoorMovementAudio"); var door = Find("DoorController");
+            var source = sound.GetComponent<AudioSource>();
+            var entries = Field<IList>(sound, "events");
+            Assert.That(entries.Count, Is.EqualTo(5));
+            Set(sound, "volume", 0.6f);
+            foreach (object entry in entries)
+            {
+                var behaviour = (MonoBehaviour)entry.GetType().GetField("eventBehaviour").GetValue(entry);
+                var opening = entry.GetType().GetField("opening").GetValue(entry);
+                var closing = entry.GetType().GetField("closing").GetValue(entry);
+                opening.GetType().GetField("volume").SetValue(opening, 0.5f);
+                closing.GetType().GetField("volume").SetValue(closing, 0.25f);
+                PrepareFastDoorVisit(behaviour, door);
+                int opened = 0, closed = 0;
+                Action<bool> observer = isOpening =>
+                {
+                    Assert.That(source.clip?.name, Is.EqualTo(isOpening ? "Door_Open" : "Door_Close"), behaviour.GetType().Name);
+                    Assert.That(source.volume, Is.EqualTo(isOpening ? 0.3f : 0.15f).Within(0.0001f));
+                    if (isOpening) opened++; else closed++;
+                };
+                door.GetType().GetEvent("MovementStarted").AddEventHandler(door, observer);
+                try
+                {
+                    Assert.That(Call(behaviour, "TryBegin"), Is.True);
+                    yield return WaitFor(() => !Property<bool>(behaviour, "IsRunning"), behaviour.GetType().Name + " 개폐음");
+                    Assert.That(opened, Is.EqualTo(1)); Assert.That(closed, Is.EqualTo(1));
+                    Assert.That(source.clip.name, Is.EqualTo("Door_Close"));
+                    Assert.That(source.isPlaying, Is.True, "정상 닫힘 뒤 효과음의 잔향을 중간에 자르지 않습니다.");
+                    Assert.That(source.outputAudioMixerGroup.name, Is.EqualTo("MainEvent"));
+                }
+                finally
+                {
+                    door.GetType().GetEvent("MovementStarted").RemoveEventHandler(door, observer);
+                    Call(behaviour, "Cancel"); Call(door, "SetOpenImmediate", false);
+                }
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator DoorCues_StartAndFinishAnchorsRespectSeparateDelays()
+        {
+            var sound = Find("DoorMovementAudio"); var door = Find("DoorController"); var visit = Find("MotherDoorVisitEvent");
+            PrepareFastDoorVisit(visit, door); Set(visit, "afterFootstepsDelay", 10f);
+            Set(door, "openDuration", 0.2f); Set(door, "closeDuration", 0.2f);
+            var source = sound.GetComponent<AudioSource>();
+            object entry = Field<IList>(sound, "events")[0];
+            var open = entry.GetType().GetField("opening").GetValue(entry);
+            var close = entry.GetType().GetField("closing").GetValue(entry);
+            open.GetType().GetField("delaySeconds").SetValue(open, 0.12f);
+            close.GetType().GetField("moment").SetValue(close, Enum.ToObject(close.GetType().GetField("moment").FieldType, 1));
+            close.GetType().GetField("delaySeconds").SetValue(close, 0.12f);
+            Assert.That(Call(visit, "TryBegin"), Is.True);
+            try
+            {
+                float started = Time.realtimeSinceStartup; Call(door, "Open");
+                yield return new WaitForSecondsRealtime(0.04f);
+                Assert.That(source.timeSamples, Is.Zero, "시작 기준의 지연 전에는 재생 위치가 진행되면 안 됩니다.");
+                yield return WaitFor(() => source.timeSamples > 0, "열림 시작 기준 지연");
+                Assert.That(Time.realtimeSinceStartup - started, Is.InRange(0.1f, 0.35f));
+                yield return WaitFor(() => Property<bool>(door, "IsOpen"));
+                Call(door, "Close");
+                yield return new WaitForSecondsRealtime(0.05f);
+                Assert.That(source.clip, Is.Null, "완료 기준은 닫히는 도중에 예약하지 않습니다.");
+                yield return WaitFor(() => Property<bool>(door, "IsClosed"));
+                float finished = Time.realtimeSinceStartup;
+                yield return new WaitForSecondsRealtime(0.04f);
+                Assert.That(source.timeSamples, Is.Zero);
+                yield return WaitFor(() => source.timeSamples > 0, "닫힘 완료 기준 지연");
+                Assert.That(Time.realtimeSinceStartup - finished, Is.InRange(0.1f, 0.35f));
+                Assert.That(source.clip.name, Is.EqualTo("Door_Close"));
+            }
+            finally { Call(visit, "Cancel"); }
+        }
+
+        [UnityTest]
+        public IEnumerator DoorCues_CancelPendingAndGameOverAfterCompletionLeaveNoLateSound()
+        {
+            var sound = Find("DoorMovementAudio"); var door = Find("DoorController"); var visit = Find("MotherDoorVisitEvent");
+            PrepareFastDoorVisit(visit, door); Set(visit, "afterFootstepsDelay", 10f);
+            var source = sound.GetComponent<AudioSource>();
+            object entry = Field<IList>(sound, "events")[0];
+            var opening = entry.GetType().GetField("opening").GetValue(entry);
+            opening.GetType().GetField("delaySeconds").SetValue(opening, 0.3f);
+            Assert.That(Call(visit, "TryBegin"), Is.True); Call(door, "Open"); Call(visit, "Cancel");
+            yield return new WaitForSecondsRealtime(0.45f);
+            Assert.That(source.clip, Is.Null); Assert.That(source.isPlaying, Is.False);
+            // 이벤트가 끝난 뒤의 닫힘 잔향도 전체 게임오버가 즉시 정리하는지 검사합니다.
+            opening.GetType().GetField("delaySeconds").SetValue(opening, 0f);
+            Set(visit, "afterFootstepsDelay", 0.01f);
+            Assert.That(Call(visit, "TryBegin"), Is.True);
+            yield return WaitFor(() => !Property<bool>(visit, "IsRunning"));
+            Assert.That(source.isPlaying, Is.True);
+            Call(manager, "TriggerGameOver", Enum.Parse(TypeOf("EGameOverReason"), "CaughtByMother"));
+            Assert.That(source.clip, Is.Null); Assert.That(source.isPlaying, Is.False);
+            yield return new WaitForSecondsRealtime(0.4f);
+            Assert.That(source.isPlaying, Is.False);
+        }
+
+        [UnityTest]
+        public IEnumerator DoorCues_UnlistedComputerScareAndSilentResetsDoNotPlay()
+        {
+            var sound = Find("DoorMovementAudio"); var door = Find("DoorController"); var scare = Find("MotherComputerScareEvent");
+            var source = sound.GetComponent<AudioSource>(); Set(scare, "noiseSeconds", 3f);
+            Assert.That(Call(scare, "TryBegin"), Is.True); Call(door, "Open");
+            yield return new WaitForSecondsRealtime(0.1f);
+            Assert.That(source.clip, Is.Null); Assert.That(source.isPlaying, Is.False);
+            Assert.That(Field<AudioSource>(scare, "computerSource").isPlaying, Is.True, "기존 모니터 잡음은 계속 재생합니다.");
+            Call(door, "SetOpenImmediate", false); Call(scare, "Cancel");
+            yield return new WaitForSecondsRealtime(0.1f);
+            Assert.That(source.isPlaying, Is.False);
+        }
+
+        // 저장된 동작·경로는 그대로 사용하고 테스트 실행의 경고·관찰·이동 시간만 줄여 다섯 실제 퇴장을 검사합니다.
+        private void PrepareFastDoorVisit(MonoBehaviour behaviour, MonoBehaviour door)
+        {
+            Call(director, "StopEvents");
+            Set(manager, "isMiniGameHidden", true);
+            Set(door, "openDuration", 0.06f); Set(door, "closeDuration", 0.06f);
+            Set(Find("MotherActorController"), "moveSpeed", 100f);
+            var clip = AudioClip.Create("Door sequence short warning", 4410, 1, 44100, false); temporary.Add(clip);
+            foreach (string name in new[] { "footstepsClip", "closetClip" })
+            {
+                var field = behaviour.GetType().GetField(name, Fields); if (field != null) field.SetValue(behaviour, clip);
+            }
+            foreach (string name in new[] { "afterFootstepsDelay", "beforeRushDelay", "quietSoundInterval", "revealDelay", "noiseSeconds", "crawlSeconds", "standSeconds", "growSeconds", "descendSeconds" })
+            {
+                var field = behaviour.GetType().GetField(name, Fields); if (field != null) field.SetValue(behaviour, 0.02f);
+            }
+            foreach (string name in new[] { "rushMoveSpeed", "exitMoveSpeed" })
+            {
+                var field = behaviour.GetType().GetField(name, Fields); if (field != null) field.SetValue(behaviour, 100f);
+            }
+            var watch = behaviour.GetType().GetField("watchSeconds", Fields);
+            watch.SetValue(behaviour, watch.FieldType == typeof(Vector2) ? (object)Vector2.zero : 0f);
         }
 
         private static IEnumerator WaitFor(Func<bool> condition, string stage = "상태 전환")

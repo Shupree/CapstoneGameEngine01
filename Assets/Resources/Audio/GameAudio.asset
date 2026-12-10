@@ -120,3 +120,35 @@ MonoBehaviour:
       \uD604\uC7AC \uCC3D\uBB38 \uC774\uBCA4\uD2B8\uC5D0 \uC790\uB3D9 \uC5F0\uACB0\uD558\uC9C0
       \uC54A\uC2B5\uB2C8\uB2E4."
     legacyDefaultClip: {fileID: 8300000, guid: f25fca26ca86b8b4aa02daff794d0d58, type: 3}
+  - name: "\uBC29\uBB38 \uC5F4\uB9BC"
+    id: 12
+    defaultCategory: 0
+    clip: {fileID: 8300000, guid: 5474c9dec0d9ad249ac62fd996fa1c3d, type: 3}
+    usage: "DoorMovementAudio\uC5D0\uC11C \uC9C0\uC815\uD55C \uBC29\uBB38 \uC774\uBCA4\uD2B8\uC758
+      \uC2E4\uC81C \uBB38 \uC5F4\uB9BC \uC2E0\uD638\uC5D0 \uB9DE\uCDB0 \uC7AC\uC0DD\uD569\uB2C8\uB2E4."
+    legacyDefaultClip: {fileID: 8300000, guid: 5474c9dec0d9ad249ac62fd996fa1c3d, type: 3}
+  - name: "\uBC29\uBB38 \uB2EB\uD798"
+    id: 13
+    defaultCategory: 0
+    clip: {fileID: 8300000, guid: 077cecc9f8c35c3499a2228512cb34c3, type: 3}
+    usage: "DoorMovementAudio\uC5D0\uC11C \uC9C0\uC815\uD55C \uBC29\uBB38 \uC774\uBCA4\uD2B8\uC758
+      \uC2E4\uC81C \uBB38 \uB2EB\uD798 \uC2E0\uD638\uC5D0 \uB9DE\uCDB0 \uC7AC\uC0DD\uD569\uB2C8\uB2E4."
+    legacyDefaultClip: {fileID: 8300000, guid: 077cecc9f8c35c3499a2228512cb34c3, type: 3}
+  - name: "\uB85C\uBE44 \uBC84\uD2BC \uD074\uB9AD"
+    id: 14
+    defaultCategory: 3
+    clip: {fileID: 8300000, guid: 422345158bbd91f47984bae55874250c, type: 3}
+    usage: "TitleScreen\uC758 \uD074\uB9AD \uAC00\uB2A5\uD55C \uD14D\uC2A4\uD2B8
+      \uBC84\uD2BC\uC5D0\uC11C \uC7AC\uC0DD\uD569\uB2C8\uB2E4. \uC2E4\uC81C \uC18C\uB9AC\uAC00
+      \uC788\uB294 \uC55E\uBD80\uBD84\uC744 \uC7AC\uC0DD\uD558\uBA70 \uCD08\uAE30\uD654\xB7Esc\uC5D0\uB294
+      \uC18C\uB9AC\uB97C \uB0B4\uC9C0 \uC54A\uC2B5\uB2C8\uB2E4."
+    legacyDefaultClip: {fileID: 8300000, guid: 422345158bbd91f47984bae55874250c, type: 3}
+  - name: "\uBBF8\uB2C8\uAC8C\uC784 \uD074\uB9AC\uC5B4"
+    id: 15
+    defaultCategory: 2
+    clip: {fileID: 8300000, guid: b92fbda5221975b4caf7c244f8c01bef, type: 3}
+    usage: "\uBAA8\uB4E0 \uBBF8\uB2C8\uAC8C\uC784 \uC131\uACF5 \uC2DC \uD55C \uBC88
+      \uC7AC\uC0DD\uD569\uB2C8\uB2E4. MiniGameManager\uAC00 \uC7AC\uC0DD \uC644\uB8CC\uAE4C\uC9C0
+      PASS\uB97C \uC720\uC9C0\uD558\uBA70 \uB9C8\uC9C0\uB9C9 \uD074\uB9AC\uC5B4\uC5D0\uB3C4
+      \uC801\uC6A9\uD569\uB2C8\uB2E4."
+    legacyDefaultClip: {fileID: 8300000, guid: b92fbda5221975b4caf7c244f8c01bef, type: 3}

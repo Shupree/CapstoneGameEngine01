@@ -25,6 +25,14 @@ public sealed class TitleScreen : MonoBehaviour
     [SerializeField] private Slider masterVolumeSlider;
     [SerializeField] private TMP_Text masterVolumeValue;
 
+    [Header("버튼 클릭음")]
+    [SerializeField, InspectorName("클릭음 전용 소스")] private AudioSource buttonClickSource;
+    [Tooltip("Click_8bit의 실제 클릭 구간은 약 0.2초입니다. 뒤쪽 무음 때문에 종료가 지연되지 않도록 이 구간까지만 재생합니다.")]
+    [SerializeField, Min(0.01f), InspectorName("클릭음 재생 시간 (초)")] private float clickPlaybackSeconds = 0.25f;
+    private float clickSoundEndsAt;
+    private bool quitting;
+    private bool InputLocked => starting || quitting;
+
     [Header("시작 전환")]
     [Tooltip("게임 시작을 누른 뒤 검은 화면으로 덮는 시간입니다. MainGame은 검은 일차 화면으로 시작하므로 끊기지 않게 이어집니다.")]
     [SerializeField, Min(0f)] private float startFadeSeconds = 0.8f;
@@ -67,6 +75,9 @@ public sealed class TitleScreen : MonoBehaviour
 
     private void Update()
     {
+        // 클릭을 연속해서 해도 전용 소스 하나를 다시 재생하며 파일 뒤쪽의 긴 무음은 남기지 않습니다.
+        if (buttonClickSource != null && buttonClickSource.isPlaying && Time.realtimeSinceStartup >= clickSoundEndsAt)
+            buttonClickSource.Stop();
         if (consoleGlow != null && glowFlicker > 0f)
         {
             float noise = Mathf.PerlinNoise(Time.unscaledTime * glowFlickerSpeed, 0.37f);
@@ -74,20 +85,22 @@ public sealed class TitleScreen : MonoBehaviour
         }
 
         // 난이도 선택도 Esc로 접습니다. 게임을 끄는 동작은 '게임 종료' 버튼으로만 합니다.
-        if (!starting && Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame)
+        if (!InputLocked && Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame)
             CloseAllPanels();
     }
 
     // 첫 버튼은 선택 UI만 펼칩니다. 기존 페이드·씬 전환은 난이도 버튼을 눌러 확정한 뒤 실행합니다.
     public void StartGame()
     {
-        if (starting) return;
+        if (InputLocked) return;
+        PlayClickSound();
         if (difficultySelector != null) difficultySelector.SetActive(true);
     }
 
     public void ToggleDifficulty()
     {
-        if (starting) return;
+        if (InputLocked) return;
+        PlayClickSound();
         selectedDifficulty = selectedDifficulty == MainGameDifficulty.Normal ? MainGameDifficulty.Hard : MainGameDifficulty.Normal;
         UpdateDifficultyLabel();
     }
@@ -95,7 +108,8 @@ public sealed class TitleScreen : MonoBehaviour
     // 이 시점에만 세션 난이도를 확정합니다. Retry는 이 경로를 거치지 않아 선택값을 그대로 유지합니다.
     public void StartSelectedDifficulty()
     {
-        if (starting || difficultySelector == null || !difficultySelector.activeSelf) return;
+        if (InputLocked || difficultySelector == null || !difficultySelector.activeSelf) return;
+        PlayClickSound();
         starting = true;
         MainGameDifficultySession.Select(selectedDifficulty);
         SetMenuInteractable(false);
@@ -122,21 +136,41 @@ public sealed class TitleScreen : MonoBehaviour
             }
             fadeOverlay.alpha = 1f;
         }
+        // 페이드를 0초로 조정해도 클릭 구간은 재생한 뒤 씬을 넘깁니다. 기본 0.8초 페이드에는 추가 지연이 없습니다.
+        while (Time.realtimeSinceStartup < clickSoundEndsAt) yield return null;
         MenuManager.Singleton.currentScene = ESceneType.Lobby;
         MenuManager.Singleton.NextScene();
     }
 
-    public void OpenSettings() => ShowPanel(settingsPanel);
+    public void OpenSettings()
+    {
+        if (InputLocked || settingsPanel == null) return;
+        PlayClickSound();
+        ShowPanel(settingsPanel);
+    }
 
-    public void OpenCredits() => ShowPanel(creditsPanel);
+    public void OpenCredits()
+    {
+        if (InputLocked || creditsPanel == null) return;
+        PlayClickSound();
+        ShowPanel(creditsPanel);
+    }
 
-    // 패널의 '닫기' 버튼과 Esc가 함께 사용합니다.
+    // 닫기 버튼만 소리를 냅니다. Awake·Esc·패널 전환의 내부 정리는 기존 무음 메서드를 계속 사용합니다.
+    public void ClosePanelsFromButton()
+    {
+        if (InputLocked) return;
+        PlayClickSound();
+        CloseAllPanels();
+    }
+
+    // 초기화·Esc·패널 전환의 공통 무음 정리입니다. 닫기 버튼은 ClosePanelsFromButton을 통해 호출합니다.
     public void CloseAllPanels()
     {
         if (difficultySelector != null) difficultySelector.SetActive(false);
         if (settingsPanel != null) settingsPanel.SetActive(false);
         if (creditsPanel != null) creditsPanel.SetActive(false);
-        if (!starting) SetMenuInteractable(true);
+        if (!InputLocked) SetMenuInteractable(true);
     }
 
     // 설정 패널의 전체 음량 슬라이더(0~1).
@@ -147,10 +181,19 @@ public sealed class TitleScreen : MonoBehaviour
         UpdateVolumeLabel(value);
     }
 
-    // '게임 종료' 버튼. Editor에서는 Play 모드를 끝냅니다.
+    // 종료 클릭도 같은 UI 그룹을 사용합니다. 재생 중 중복 클릭은 막고 실제 클릭 구간 뒤에 종료합니다.
     public void QuitGame()
     {
-        if (starting) return;
+        if (InputLocked) return;
+        PlayClickSound();
+        quitting = true;
+        SetMenuInteractable(false);
+        StartCoroutine(QuitRoutine());
+    }
+
+    private IEnumerator QuitRoutine()
+    {
+        while (Time.realtimeSinceStartup < clickSoundEndsAt) yield return null;
 #if UNITY_EDITOR
         UnityEditor.EditorApplication.isPlaying = false;
 #else
@@ -160,11 +203,26 @@ public sealed class TitleScreen : MonoBehaviour
 
     private void ShowPanel(GameObject panel)
     {
-        if (starting || panel == null) return;
+        if (InputLocked || panel == null) return;
         CloseAllPanels();
         panel.SetActive(true);
         // 패널이 열려 있는 동안 뒤의 메뉴가 클릭되지 않게 합니다.
         SetMenuInteractable(false);
+    }
+
+    // 재생 위치와 음량은 로비의 전용 2D AudioSource, 음원 교체·UI 그룹 음량은 기존 SoundManager가 담당합니다.
+    private void PlayClickSound()
+    {
+        if (buttonClickSource == null || !buttonClickSource.isActiveAndEnabled) return;
+        var clip = SoundManager.ResolveClip(SoundId.UIClick);
+        if (clip == null) return;
+        buttonClickSource.Stop();
+        buttonClickSource.clip = clip;
+        buttonClickSource.loop = false;
+        float duration = clip.length / Mathf.Max(0.01f, Mathf.Abs(buttonClickSource.pitch));
+        // 긴 프레임의 뒤쪽에서 클릭해도 재생 구간이 짧아지지 않도록 프레임 고정 시각 대신 실제 시각으로 셉니다.
+        clickSoundEndsAt = Time.realtimeSinceStartup + Mathf.Min(Mathf.Max(0.01f, clickPlaybackSeconds), duration);
+        buttonClickSource.Play();
     }
 
     private void SetMenuInteractable(bool interactable)
