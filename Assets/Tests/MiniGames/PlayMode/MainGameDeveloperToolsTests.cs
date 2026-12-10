@@ -29,6 +29,7 @@ namespace GE.MiniGames.PlayModeTests
         private InputSettings.EditorInputBehaviorInPlayMode originalEditorInputBehavior;
 #endif
         private readonly List<InputDevice> disabledDevices = new List<InputDevice>();
+        private bool inputRestorePending;
 
         [SetUp]
         public void Setup()
@@ -36,11 +37,19 @@ namespace GE.MiniGames.PlayModeTests
             originalTimeScale = Time.timeScale;
             originalRunInBackground = Application.runInBackground;
             originalBackgroundBehavior = InputSystem.settings.backgroundBehavior;
+#if UNITY_EDITOR
+            originalEditorInputBehavior = InputSystem.settings.editorInputBehaviorInPlayMode;
+#endif
+            inputRestorePending = true;
+#if UNITY_EDITOR
+            // CancelTestRun은 NUnit TearDown을 건너뛸 수 있습니다. 편집 모드 복귀·스크립트 리로드에서도 실제 장치를 복구합니다.
+            UnityEditor.EditorApplication.playModeStateChanged += RestoreInputWhenLeavingPlayMode;
+            UnityEditor.AssemblyReloadEvents.beforeAssemblyReload += RestoreInputState;
+#endif
             // Game 뷰가 비활성일 때도 등록 순간부터 테스트 장치가 입력을 받을 수 있도록 포커스 정책을 먼저 적용합니다.
             Application.runInBackground = true;
             InputSystem.settings.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus;
 #if UNITY_EDITOR
-            originalEditorInputBehavior = InputSystem.settings.editorInputBehaviorInPlayMode;
             InputSystem.settings.editorInputBehaviorInPlayMode = InputSettings.EditorInputBehaviorInPlayMode.AllDeviceInputAlwaysGoesToGameView;
 #endif
             // 실행 중인 입력 시스템과 UI 액션을 유지하면서 실제 장치만 잠시 테스트 장치로 교체합니다.
@@ -56,8 +65,26 @@ namespace GE.MiniGames.PlayModeTests
         }
 
         [TearDown]
-        public void TearDown()
+        public void TearDown() => RestoreInputState();
+
+#if UNITY_EDITOR
+        // 정상 종료와 강제 중단이 같은 복원 경로를 사용하며, 도메인이 사라지기 전에 장치를 돌려놓습니다.
+        private void RestoreInputWhenLeavingPlayMode(UnityEditor.PlayModeStateChange state)
         {
+            if (state == UnityEditor.PlayModeStateChange.ExitingPlayMode || state == UnityEditor.PlayModeStateChange.EnteredEditMode)
+                RestoreInputState();
+        }
+#endif
+
+        private void RestoreInputState()
+        {
+            // TearDown과 Editor 콜백이 함께 호출돼도 가상 장치 제거·정책 복원은 한 번만 수행합니다.
+            if (!inputRestorePending) return;
+            inputRestorePending = false;
+#if UNITY_EDITOR
+            UnityEditor.EditorApplication.playModeStateChanged -= RestoreInputWhenLeavingPlayMode;
+            UnityEditor.AssemblyReloadEvents.beforeAssemblyReload -= RestoreInputState;
+#endif
             Time.timeScale = originalTimeScale;
             // 공유 액션의 바인딩/활성 상태를 수정하지 않고 장치만 교체·복원하여 UI 입력 수명까지 그대로 검증합니다.
             if (mouse != null && mouse.added) InputSystem.RemoveDevice(mouse);
@@ -84,6 +111,13 @@ namespace GE.MiniGames.PlayModeTests
             MainGameTestEvents.UseOnly(director, visit);
             tools = Find("MainGameDeveloperTools");
             Assert.That(tools, Is.Not.Null, "저장된 MainGame에 개발자 도구가 필요합니다.");
+            // 시작·Retry 모두 UI와 클릭 영역은 숨기고, P 입력을 받는 루트만 활성 상태로 둡니다.
+            Assert.That(tools.gameObject.activeInHierarchy, Is.True);
+            Assert.That(Field<GameObject>(tools, "toolsPanel").activeSelf, Is.False);
+            Assert.That(Field<UnityEngine.UI.Button>(tools, "menuButton").gameObject.activeSelf, Is.False);
+            // 텍스트 바깥의 배경도 그려지지 않고, 보이지 않는 Image가 다른 클릭을 가로채지 않아야 합니다.
+            Assert.That(tools.GetComponent<Canvas>().enabled, Is.False);
+            Assert.That(tools.GetComponent<UnityEngine.UI.GraphicRaycaster>().enabled, Is.False);
             yield return WaitFor(() => !Property<bool>(manager, "IsTransitioning"));
             // 일차 전환 완료 뒤 개발자 UI의 다음 갱신까지 기다려 실제 클릭 가능한 상태에서 시작합니다.
             yield return WaitFor(() => Field<UnityEngine.UI.Button>(tools, "menuButton").interactable);
@@ -182,7 +216,7 @@ namespace GE.MiniGames.PlayModeTests
         {
             // 저장된 18개 버튼을 실제 포인터로 눌러 씬 인자와 전환 중 잠금, 진행도 보존을 함께 검증합니다.
             Call(director, "StopEvents");
-            Click("menuButton");
+            yield return ToggleToolsWithKeyboard();
             yield return null;
             var shortcuts = Field<IEnumerable>(tools, "miniGameShortcuts").Cast<object>().ToArray();
             Assert.That(shortcuts.Length, Is.EqualTo(18));
@@ -192,7 +226,9 @@ namespace GE.MiniGames.PlayModeTests
             Assert.That(games, Is.Not.Null);
             Assert.That(events, Is.Not.Null);
             Assert.That(games.GetComponentsInChildren<UnityEngine.UI.Button>().Length, Is.EqualTo(18));
-            Assert.That(events.GetComponentsInChildren<UnityEngine.UI.Button>().Length, Is.EqualTo(10));
+            // 지정 이벤트 추가 시에도 Inspector에 연결한 버튼 수와 무작위 실행 버튼 한 개를 기준으로 검사합니다.
+            int eventShortcutCount = Field<IEnumerable>(tools, "eventShortcuts").Cast<object>().Count();
+            Assert.That(events.GetComponentsInChildren<UnityEngine.UI.Button>().Length, Is.EqualTo(eventShortcutCount + 1));
             int lives = Property<int>(manager, "CurrentLives");
             int cleared = Property<int>(manager, "CurrentClearedCount");
             for (int i = 0; i < shortcuts.Length; i++)
@@ -217,9 +253,12 @@ namespace GE.MiniGames.PlayModeTests
         [UnityTest]
         public IEnumerator OpenDeveloperPanel_ReleasesCursorAndBlocksMouseLookUntilClosed()
         {
-            // 게임기를 든 상태에서 메뉴를 연 뒤 숨겨도 개발자 버튼은 계속 마우스로 조작할 수 있습니다.
-            yield return PointerClick(Field<UnityEngine.UI.Button>(tools, "menuButton"));
+            // 게임기를 내리고 커서가 잠긴 상태에서도 P로 열면 실제 마우스 버튼 조작이 가능해야 합니다.
             yield return Keys(Key.LeftShift);
+            Assert.That(Cursor.lockState, Is.EqualTo(CursorLockMode.Locked));
+            yield return ToggleToolsWithKeyboard();
+            Assert.That(tools.GetComponent<Canvas>().enabled, Is.True);
+            Assert.That(tools.GetComponent<UnityEngine.UI.GraphicRaycaster>().enabled, Is.True);
             var look = Find("MainGameCameraLookController");
             Assert.That(Property<bool>(look, "CanLook"), Is.True);
             Assert.That(Cursor.lockState, Is.EqualTo(CursorLockMode.None));
@@ -244,6 +283,9 @@ namespace GE.MiniGames.PlayModeTests
             yield return null;
             yield return null;
             yield return PointerClick(menu);
+            Assert.That(menu.gameObject.activeSelf, Is.False, "닫은 뒤 상단 버튼도 클릭 영역을 남기지 않아야 합니다.");
+            Assert.That(tools.GetComponent<Canvas>().enabled, Is.False);
+            Assert.That(tools.GetComponent<UnityEngine.UI.GraphicRaycaster>().enabled, Is.False);
             Assert.That(Cursor.lockState, Is.EqualTo(CursorLockMode.Locked));
             Assert.That(Cursor.visible, Is.False);
         }
@@ -251,7 +293,7 @@ namespace GE.MiniGames.PlayModeTests
         [UnityTest]
         public IEnumerator SpecificEventButtons_UseMouse_IgnoreWeights_AndPreserveMiniGameProgress()
         {
-            yield return PointerClick(Field<UnityEngine.UI.Button>(tools, "menuButton"));
+            yield return ToggleToolsWithKeyboard();
             yield return Keys(Key.LeftShift);
             var shortcuts = Field<IEnumerable>(tools, "eventShortcuts").Cast<object>().ToArray();
             // 천장 등장을 포함한 모든 이벤트를 실제 패널에서 클릭할 수 있어야 합니다.
@@ -293,7 +335,7 @@ namespace GE.MiniGames.PlayModeTests
         [UnityTest]
         public IEnumerator SpecificEventSwitches_RejectInvalidTargets_AndCleanUpMovingMotherAndOpenWindow()
         {
-            yield return PointerClick(Field<UnityEngine.UI.Button>(tools, "menuButton"));
+            yield return ToggleToolsWithKeyboard();
             yield return Keys(Key.LeftShift);
             var shortcuts = Field<IEnumerable>(tools, "eventShortcuts").Cast<object>().ToArray();
             var rushShortcut = shortcuts.First(item => Field<MonoBehaviour>(item, "eventBehaviour").GetType().Name == "MotherDoorRushEvent");
@@ -364,13 +406,13 @@ namespace GE.MiniGames.PlayModeTests
             Assert.That(Object.FindObjectsByType<EventSystem>(FindObjectsSortMode.None).Count(system => system.isActiveAndEnabled), Is.EqualTo(1));
 
             var panel = Field<GameObject>(tools, "toolsPanel");
-            yield return PointerClick(Field<UnityEngine.UI.Button>(tools, "menuButton"));
-            Assert.That(panel.activeSelf, Is.True, "마우스 클릭으로 개발자 메뉴가 열려야 합니다.");
+            yield return ToggleToolsWithKeyboard();
+            Assert.That(panel.activeSelf, Is.True, "P 입력으로 개발자 메뉴가 열려야 합니다.");
             yield return PointerClick(Field<UnityEngine.UI.Button>(tools, "snakeButton"));
             yield return WaitFor(() => !Property<bool>(manager, "IsTransitioning"));
             Assert.That(Field<MiniGameController>(manager, "currentMiniGameController").GameId, Is.EqualTo("MiniGame01"));
             Assert.That(Field<MiniGameController>(manager, "currentMiniGameController").State, Is.EqualTo(MiniGameState.Ready));
-            yield return PointerClick(Field<UnityEngine.UI.Button>(tools, "menuButton"));
+            yield return ToggleToolsWithKeyboard();
             Assert.That(panel.activeSelf, Is.False);
 
             // 기존 테스트 Canvas를 잠깐 켜도 같은 EventSystem으로 그 안의 버튼을 처리해야 합니다.
@@ -378,13 +420,19 @@ namespace GE.MiniGames.PlayModeTests
             page.GetType().GetField("_fakeLoadDuration", BindingFlags.NonPublic | BindingFlags.Instance).SetValue(page, 0f);
             // 보관된 테스트 Canvas는 Raycaster도 꺼져 있으므로, 입력 수명을 검사할 실행 인스턴스에서만 수신을 활성화합니다.
             legacy.GetComponent<UnityEngine.UI.GraphicRaycaster>().enabled = true;
+            // 입력 수명 검사는 보관 Canvas가 다른 게임 UI 뒤에 가려지는 배치에 의존하지 않게 합니다.
+            // 테스트 실행 인스턴스만 최상단 Overlay로 준비하며 저장된 MainGame의 UI·카메라는 바꾸지 않습니다.
+            var legacyCanvas = legacy.GetComponent<Canvas>();
+            legacyCanvas.renderMode = RenderMode.ScreenSpaceOverlay;
+            legacyCanvas.worldCamera = null;
+            legacyCanvas.sortingOrder = short.MaxValue;
+            legacy.transform.localScale = Vector3.one;
             legacy.SetActive(true);
             yield return null;
             yield return null;
             var legacyButton = legacy.GetComponentsInChildren<UnityEngine.UI.Button>().First();
             // 숨겨 둔 과거 테스트 화면의 버튼은 화면 밖에 배치되어 있습니다. 입력 수명 검증에서는 실행 인스턴스만 빈 화면 모서리로 옮깁니다.
             Canvas.ForceUpdateCanvases();
-            var legacyCanvas = legacy.GetComponent<Canvas>();
             Assert.That(RectTransformUtility.ScreenPointToWorldPointInRectangle((RectTransform)legacyCanvas.transform,
                 new Vector2(Screen.width * 0.9f, Screen.height * 0.1f), legacyCanvas.worldCamera, out var legacyPosition), Is.True);
             legacyButton.transform.position = legacyPosition;
@@ -393,7 +441,7 @@ namespace GE.MiniGames.PlayModeTests
             yield return PointerClick(legacyButton);
             Assert.That(legacyClicks, Is.EqualTo(1), "기존 테스트 UI도 실제 마우스 입력을 받아야 합니다.");
             legacy.SetActive(false);
-            yield return PointerClick(Field<UnityEngine.UI.Button>(tools, "menuButton"));
+            yield return ToggleToolsWithKeyboard();
             Assert.That(panel.activeSelf, Is.True, "Canvas를 다시 숨겨도 개발자 도구 입력은 유지되어야 합니다.");
         }
 
@@ -427,7 +475,7 @@ namespace GE.MiniGames.PlayModeTests
             }
             Assert.That(Object.FindObjectsByType<EventSystem>(FindObjectsSortMode.None).Count(system => system.isActiveAndEnabled), Is.EqualTo(1));
             yield return WaitFor(() => Field<UnityEngine.UI.Button>(tools, "menuButton").interactable);
-            yield return PointerClick(Field<UnityEngine.UI.Button>(tools, "menuButton"));
+            yield return ToggleToolsWithKeyboard();
             Assert.That(Field<GameObject>(tools, "toolsPanel").activeSelf, Is.True);
         }
 
@@ -437,7 +485,7 @@ namespace GE.MiniGames.PlayModeTests
             var panel = Field<GameObject>(tools, "toolsPanel");
             Assert.That(panel.activeSelf, Is.False);
             Assert.That((bool)tools.GetType().GetProperty("IsAvailableInThisBuild").GetValue(null), Is.True);
-            Click("menuButton");
+            yield return ToggleToolsWithKeyboard();
             // 실제 마우스의 다음 클릭처럼 펼친 TMP 그래픽이 Canvas에 등록될 프레임을 기다립니다.
             yield return null;
             Assert.That(panel.activeInHierarchy, Is.True);
@@ -478,7 +526,7 @@ namespace GE.MiniGames.PlayModeTests
             yield return Keys();
             yield return Keys(Key.R);
             Assert.That(snake.State, Is.EqualTo(MiniGameState.Playing));
-            Click("menuButton");
+            yield return ToggleToolsWithKeyboard();
             Assert.That(panel.activeSelf, Is.False);
         }
 
@@ -486,7 +534,7 @@ namespace GE.MiniGames.PlayModeTests
         public IEnumerator DinoAndSortingButtons_OpenReadyGames_AndPreserveMainGameProgress()
         {
             // 패널이 열린 뒤 텍스트가 렌더링될 프레임을 거쳐 실제 포인터로 이벤트를 실행합니다.
-            yield return PointerClick(Field<UnityEngine.UI.Button>(tools, "menuButton"));
+            yield return ToggleToolsWithKeyboard();
             Set(manager, "currentLives", 2);
             Set(manager, "currentClearedCount", 6);
             yield return PointerClick(Field<UnityEngine.UI.Button>(tools, "nextEventButton"));
@@ -520,7 +568,7 @@ namespace GE.MiniGames.PlayModeTests
         public IEnumerator ImmediateEvent_CancelsCurrentMovementAndRestartsWithoutOverlap()
         {
             yield return Keys(Key.LeftShift);
-            Click("menuButton");
+            yield return ToggleToolsWithKeyboard();
             yield return null;
             Set(visit, "afterFootstepsDelay", 0f);
             Set(visit, "detectionDelay", 30f);
@@ -547,7 +595,7 @@ namespace GE.MiniGames.PlayModeTests
         [UnityTest]
         public IEnumerator GameOver_DisablesToolsAndRejectsDirectRequests()
         {
-            Click("menuButton");
+            yield return ToggleToolsWithKeyboard();
             var reason = Type.GetType("EGameOverReason, Assembly-CSharp", true);
             Call(manager, "TriggerGameOver", Enum.Parse(reason, "CaughtByMother"));
             yield return null;
@@ -631,6 +679,15 @@ namespace GE.MiniGames.PlayModeTests
             EventSystem.current.RaycastAll(data, hits);
             Assert.That(hits.Any(hit => hit.gameObject == button.gameObject), Is.True, "텍스트 버튼이 실제 UI Raycaster에 잡혀야 합니다.");
             ExecuteEvents.Execute(button.gameObject, data, ExecuteEvents.pointerClickHandler);
+        }
+
+        // 실제 P 입력으로 UI 진입을 검증하며, Shift 등 이미 누른 키는 유지해 커서·발각 상태를 바꾸지 않습니다.
+        private IEnumerator ToggleToolsWithKeyboard()
+        {
+            var held = keyboard.allKeys.Where(key => key.isPressed && key.keyCode != Key.P).Select(key => key.keyCode).ToArray();
+            yield return Keys(held);
+            yield return Keys(held.Concat(new[] { Key.P }).ToArray());
+            yield return Keys(held);
         }
 
         private IEnumerator Keys(params Key[] held)

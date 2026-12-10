@@ -56,7 +56,11 @@ public static class GameAudioSetup
         // BGM도 공용 목록에서 교체하되, 게임별 선택과 낮은 음량은 전용 컨트롤러에서 관리합니다.
         AddBgmClip(library, SoundId.MiniGameBgmPlayful, "BGM: Playful", "Minigame_Bgm_Playful.wav");
         AddBgmClip(library, SoundId.MiniGameBgmTension, "BGM: Tension", "Minigame_Bgm_Tension.wav");
-        AddBgmClip(library, SoundId.MiniGameBgm02, "BGM: 02", "Minigame_Bgm02.mp3");
+        // 02는 긴 후행 무음을 제거한 WAV를 사용합니다. 기존 에셋 GUID는 유지합니다.
+        AddBgmClip(library, SoundId.MiniGameBgm02, "BGM: 02", "Minigame_Bgm02.wav");
+        AddBgmClip(library, SoundId.MiniGameBgmDanceDrive, "BGM: Dance Drive", "Minigame_Bgm_DanceDrive.wav");
+        AddBgmClip(library, SoundId.MiniGameBgmBubbleCircuit, "BGM: Bubble Circuit", "Minigame_Bgm_BubbleCircuit.wav");
+        AddBgmClip(library, SoundId.MiniGameBgmNeonSwitch, "BGM: Neon Switch", "Minigame_Bgm_NeonSwitch.wav");
         library.mixer = mixer;
         // 재실행해도 사용자가 조정한 기본 음량과 노출 파라미터 이름은 보존하고 출력 그룹만 재연결합니다.
         foreach (SoundBus bus in Enum.GetValues(typeof(SoundBus)))
@@ -116,7 +120,7 @@ public static class GameAudioSetup
     [MenuItem("Tools/Audio/Configure MiniGame Clear Audio")]
     private static void ConfigureMiniGameClearMenu() => Debug.Log(ConfigureMiniGameClearAudio());
 
-    // 기존 효과음과 사용자가 교체한 BGM을 덮어쓰지 않고 미등록 상태인 세 곡만 보충합니다.
+    // 기존 효과음과 사용자가 교체한 BGM을 덮어쓰지 않고 미등록 곡만 보충합니다.
     private static void AddBgmClip(SoundLibrary library, SoundId id, string name, string file)
     {
         if (library.sounds.Exists(entry => entry != null && entry.id == id)) return;
@@ -127,6 +131,21 @@ public static class GameAudioSetup
 
     [MenuItem("Tools/Audio/Configure MiniGame BGM")]
     private static void ConfigureBgmMenu() => Debug.Log(ConfigureMiniGameBgm());
+
+    // 새 씬을 구성할 때의 기본 배정입니다. 기존 씬의 사용자 배정은 Configure 호출로 덮어쓰지 않습니다.
+    public static MiniGameBgmController.Track GetDefaultMiniGameBgmTrack(int index)
+    {
+        switch (index)
+        {
+            case 3: case 15: case 17: return MiniGameBgmController.Track.BubbleCircuit;
+            case 4: case 6: case 16: return MiniGameBgmController.Track.NeonSwitch;
+            case 8: case 13: return MiniGameBgmController.Track.DanceDrive;
+            case 7: case 12: return MiniGameBgmController.Track.Tension;
+            case 2: case 9: case 10: case 11: case 18: return MiniGameBgmController.Track.Bgm02;
+            case 1: case 5: case 14: return MiniGameBgmController.Track.Playful;
+            default: return MiniGameBgmController.Track.None;
+        }
+    }
 
     // 씬을 재구성하지 않고 매니저 아래의 소스 하나와 연결만 추가합니다. 재실행해도 기존 배정·음량을 보존합니다.
     public static string ConfigureMiniGameBgm()
@@ -150,7 +169,8 @@ public static class GameAudioSetup
         if (created)
         {
             source.playOnAwake = false; source.loop = true; source.spatialBlend = 0f;
-            source.priority = 200; source.volume = 0.08f;
+            // 새로 배치하는 BGM도 컨트롤러의 기본 음량과 맞추며, 기존 소스의 사용자 설정은 유지합니다.
+            source.priority = 200; source.volume = 0.096f;
         }
         ConfigureSource(source, SoundBus.MiniGame);
         var setup = new SerializedObject(controller);
@@ -166,9 +186,7 @@ public static class GameAudioSetup
             int slot = assignments.arraySize; assignments.arraySize++;
             var item = assignments.GetArrayElementAtIndex(slot);
             item.FindPropertyRelative("sceneName").stringValue = scene;
-            bool tension = index == 4 || index == 6 || index == 7 || index == 12 || index == 13 || index == 16;
-            bool second = index == 2 || index == 9 || index == 10 || index == 11 || index == 14 || index == 18;
-            item.FindPropertyRelative("track").enumValueIndex = (int)(tension ? MiniGameBgmController.Track.Tension : second ? MiniGameBgmController.Track.Bgm02 : MiniGameBgmController.Track.Playful);
+            item.FindPropertyRelative("track").enumValueIndex = (int)GetDefaultMiniGameBgmTrack(index);
             item.FindPropertyRelative("volumeMultiplier").floatValue = 1f;
         }
         setup.ApplyModifiedProperties();

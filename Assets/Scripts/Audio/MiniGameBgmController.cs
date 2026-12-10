@@ -12,7 +12,11 @@ public sealed class MiniGameBgmController : MonoBehaviour
         [InspectorName("재생 안 함")] None,
         [InspectorName("Playful — 경쾌함")] Playful,
         [InspectorName("Tension — 긴장감")] Tension,
-        [InspectorName("Minigame Bgm 02")] Bgm02
+        [InspectorName("Minigame Bgm 02")] Bgm02,
+        // 기존 씬에 저장된 선택 번호를 보존하고 승인된 새 곡은 끝에 추가합니다.
+        [InspectorName("Dance Drive — 댄스")] DanceDrive,
+        [InspectorName("Bubble Circuit — 경쾌한 바운스")] BubbleCircuit,
+        [InspectorName("Neon Switch — 빠른 액션")] NeonSwitch
     }
 
     [Serializable]
@@ -25,7 +29,8 @@ public sealed class MiniGameBgmController : MonoBehaviour
 
     [Header("BGM 음량")]
     [Tooltip("BGM 전용 음량입니다. 클리어음·엄마 효과음은 변경하지 않습니다. 플레이 중에도 바로 반영됩니다.")]
-    [SerializeField, Range(0f, 1f), InspectorName("BGM 기본 음량")] private float volume = 0.08f;
+    // 효과음과 별도로 기존 BGM 0.08에서 20% 높입니다. 이벤트 중에는 아래 감쇠 배율을 그대로 적용합니다.
+    [SerializeField, Range(0f, 1f), InspectorName("BGM 기본 음량")] private float volume = 0.096f;
     [Tooltip("발소리만 나는 안전 이벤트를 포함해 엄마 이벤트가 진행 중일 때 BGM에 추가로 곱합니다.")]
     [SerializeField, Range(0f, 1f), InspectorName("엄마 이벤트 중 음량 배율")] private float eventVolumeMultiplier = 0.25f;
     [SerializeField, Min(0f), InspectorName("감쇠 전환 시간 (초)")] private float duckSeconds = 0.15f;
@@ -57,6 +62,9 @@ public sealed class MiniGameBgmController : MonoBehaviour
             case Track.Playful: id = SoundId.MiniGameBgmPlayful; break;
             case Track.Tension: id = SoundId.MiniGameBgmTension; break;
             case Track.Bgm02: id = SoundId.MiniGameBgm02; break;
+            case Track.DanceDrive: id = SoundId.MiniGameBgmDanceDrive; break;
+            case Track.BubbleCircuit: id = SoundId.MiniGameBgmBubbleCircuit; break;
+            case Track.NeonSwitch: id = SoundId.MiniGameBgmNeonSwitch; break;
             default: return;
         }
         var clip = SoundManager.ResolveClip(id);

@@ -1,66 +1,89 @@
 {
-  "revision": 2,
-  "method": "새 음표·화성·반주를 합성한 전자음악 편곡 시안. 기존 오디오의 템포·피치 변형 방식은 사용하지 않음.",
-  "source02_preserved": true,
-  "variants": [
+  "schema": 3,
+  "purpose": "BGM 제작·배정 기록. 게임 재생 코드는 이 JSON을 읽지 않음.",
+  "active_tracks": [
     {
-      "name": "Playful",
-      "file": "Assets/Audio/MiniGameBgm/Minigame_Bgm_Playful.wav",
+      "track": "Playful",
+      "file": "Minigame_Bgm_Playful.wav",
+      "scenes": [
+        "MiniGame01",
+        "MiniGame05",
+        "MiniGame14"
+      ],
+      "games": "스네이크·길 건너기·블록 쌓기",
       "bpm": 112,
-      "meter": "4/4",
-      "bars": 16,
-      "duration_seconds": 34.285714285714285,
-      "new_score_note_count": 270,
-      "peak": 0.19147596696418917,
-      "sha256": "67efaa373c6509dce5fe3799c3407573efa090d2c3dd542df5ba3add241c6b8e",
-      "sample_rate": 44100,
-      "channels": 2,
-      "integrated_lufs": -25.0,
-      "true_peak_dbfs": -14.36,
-      "loop_seam_max_step": 0.0
+      "sha256": "67efaa373c6509dce5fe3799c3407573efa090d2c3dd542df5ba3add241c6b8e"
     },
     {
-      "name": "Focus",
-      "file": "Assets/Audio/MiniGameBgm/Minigame_Bgm_Focus.wav",
-      "bpm": 72,
-      "meter": "3/4",
-      "bars": 16,
-      "duration_seconds": 40.0,
-      "new_score_note_count": 212,
-      "peak": 0.21844837404884931,
-      "sha256": "d7a1f5e471e2de323a88a1dc70db6e42223c950767a1200a615a3ff3e1db6ab9",
-      "sample_rate": 44100,
-      "channels": 2,
-      "integrated_lufs": -25.0,
-      "true_peak_dbfs": -13.21,
-      "loop_seam_max_step": 0.0
-    },
-    {
-      "name": "Tension",
-      "file": "Assets/Audio/MiniGameBgm/Minigame_Bgm_Tension.wav",
+      "track": "Tension",
+      "file": "Minigame_Bgm_Tension.wav",
+      "scenes": [
+        "MiniGame07",
+        "MiniGame12"
+      ],
+      "games": "폭탄 해체·안전 구역",
       "bpm": 132,
-      "meter": "4/4",
-      "bars": 16,
-      "duration_seconds": 29.09090702947846,
-      "new_score_note_count": 370,
-      "peak": 0.26839671664912546,
-      "sha256": "9f12f77e6163d03d6a8b7b2a6bfe6437740aba5a9d40b8f2c413c65c97ecad1e",
-      "sample_rate": 44100,
-      "channels": 2,
-      "integrated_lufs": -25.0,
-      "true_peak_dbfs": -11.42,
-      "loop_seam_max_step": 0.0
+      "sha256": "9f12f77e6163d03d6a8b7b2a6bfe6437740aba5a9d40b8f2c413c65c97ecad1e"
+    },
+    {
+      "track": "Bgm02",
+      "file": "Minigame_Bgm02.wav",
+      "scenes": [
+        "MiniGame02",
+        "MiniGame09",
+        "MiniGame10",
+        "MiniGame11",
+        "MiniGame18"
+      ],
+      "games": "플래피/물고기·2048·외줄타기·낚시·색이 다른 칸 찾기",
+      "bpm": null,
+      "sha256": "d90039f32d7690ef66a3a617a9addfdbdc9a450a7a3fc13bde0577c89cf337db"
+    },
+    {
+      "track": "DanceDrive",
+      "file": "Minigame_Bgm_DanceDrive.wav",
+      "scenes": [
+        "MiniGame08",
+        "MiniGame13"
+      ],
+      "games": "DANCE/구애의 춤·야구",
+      "bpm": 144,
+      "sha256": "90f564655fe829ad758e8982f2156f6dfe8b847cc0bc6331be3ffc2ab727d140"
+    },
+    {
+      "track": "BubbleCircuit",
+      "file": "Minigame_Bgm_BubbleCircuit.wav",
+      "scenes": [
+        "MiniGame03",
+        "MiniGame15",
+        "MiniGame17"
+      ],
+      "games": "좌우 분류·토마토 받기·파리 잡기",
+      "bpm": 138,
+      "sha256": "f2482c5ae6b567c14635da90950882eeabf95897285143575f6877e09bce6be8"
+    },
+    {
+      "track": "NeonSwitch",
+      "file": "Minigame_Bgm_NeonSwitch.wav",
+      "scenes": [
+        "MiniGame04",
+        "MiniGame06",
+        "MiniGame16"
+      ],
+      "games": "공룡·인베이더·강풍 버티기",
+      "bpm": 156,
+      "sha256": "9f385ebddcba8bc54b14563957e8fb484a3ba6f7f042c900761141f1bca48c9f"
     }
   ],
-  "originals": [
-    {
-      "file": "Minigame_Bgm01.wav",
-      "kind": "이전 원곡의 디코딩 버퍼에서 복구한 PCM16 WAV. 원곡 선율·음색·속도는 변경하지 않음."
-    },
-    {
-      "file": "Minigame_Bgm02.mp3",
-      "kind": "사용자가 추가한 파일 그대로 보존",
-      "sha256": "8ea60644ba22191517bae012e34028a0910aa9a3fdcee9e50d09e693d24b6a37"
-    }
+  "loop_fix": {
+    "old_seconds": 73.752,
+    "new_seconds": 38.487291666666664,
+    "removed_silence_seconds": 35.26470833333333,
+    "sample_rate": 24000,
+    "gain_changed": false
+  },
+  "removed_unused_audio": [
+    "Minigame_Bgm_Focus.wav",
+    "Minigame_Bgm01.wav"
   ]
 }

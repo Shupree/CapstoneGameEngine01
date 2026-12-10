@@ -1,4 +1,5 @@
 using UnityEngine;
+using UnityEngine.InputSystem;
 
 // 하이어라키에 미리 배치한 텍스트 버튼만 제어합니다. 씬·이벤트의 실제 진행은 각 매니저에 맡깁니다.
 [DefaultExecutionOrder(-200)]
@@ -61,16 +62,37 @@ public sealed class MainGameDeveloperTools : MonoBehaviour
 
     private void Awake()
     {
+        // UI 표시와 클릭 수신만 끕니다. 루트는 활성 상태를 유지해야 P 입력을 계속 받을 수 있습니다.
+        SetPanelVisible(false);
         if (!IsAvailableInThisBuild)
         {
             gameObject.SetActive(false);
             return;
         }
-        if (toolsPanel != null) toolsPanel.SetActive(false);
         RefreshButtons();
     }
 
-    private void Update() => RefreshButtons();
+    private void Update()
+    {
+        // MainGame에서 새로 누른 P만 처리합니다. 키를 누른 채 유지해도 반복해서 열리고 닫히지 않습니다.
+        var keyboard = Keyboard.current;
+        if (gameObject.scene.name == "MainGame" && keyboard != null && keyboard.pKey.wasPressedThisFrame)
+            TogglePanel();
+        RefreshButtons();
+    }
+
+    // 버튼 텍스트와 형제인 배경 Image도 포함하도록 전용 Canvas와 클릭 수신을 함께 전환합니다.
+    // 루트 GameObject는 P 입력을 위해 계속 활성 상태로 두고, 카메라는 IsPanelOpen으로 커서를 해제합니다.
+    private void SetPanelVisible(bool visible)
+    {
+        if (TryGetComponent<Canvas>(out var canvas)) canvas.enabled = visible;
+        if (TryGetComponent<UnityEngine.UI.GraphicRaycaster>(out var raycaster)) raycaster.enabled = visible;
+        if (toolsPanel != null) toolsPanel.SetActive(visible);
+        if (menuButton != null) menuButton.gameObject.SetActive(visible);
+    }
+
+    // 컴포넌트가 꺼져 P를 받을 수 없을 때 조작 가능한 UI만 남지 않도록 정리합니다.
+    private void OnDisable() => SetPanelVisible(false);
 
     // 게임오버·전환 중의 연속 클릭을 막습니다. 패널을 열어도 게임 시간이나 엄마 이벤트를 정지하지 않습니다.
     private void RefreshButtons()
@@ -90,13 +112,14 @@ public sealed class MainGameDeveloperTools : MonoBehaviour
         if (snakeButton != null) snakeButton.interactable = canSwitch;
         if (dinoButton != null) dinoButton.interactable = canSwitch;
         if (sortingButton != null) sortingButton.interactable = canSwitch;
-        if (!usable && toolsPanel != null) toolsPanel.SetActive(false);
+        if (!usable) SetPanelVisible(false);
     }
 
-    // 각 메서드는 Inspector에 저장한 Button OnClick에서 호출합니다. 일반 빌드의 수동 호출도 차단합니다.
+    // P와 기존 메뉴 버튼이 같은 경로를 사용합니다. 버튼을 누르거나 P를 다시 누르면 UI 전체를 감춥니다.
+    // 일차 도입·게임오버 중에는 기존 CanUse 정책을 유지하며 일반 배포 빌드에서도 열 수 없습니다.
     public void TogglePanel()
     {
-        if (CanUse && toolsPanel != null) toolsPanel.SetActive(!toolsPanel.activeSelf);
+        if (CanUse && toolsPanel != null) SetPanelVisible(!toolsPanel.activeSelf);
     }
 
     public void RunNextEventImmediately()

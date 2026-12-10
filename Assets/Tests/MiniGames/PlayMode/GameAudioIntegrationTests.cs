@@ -128,7 +128,7 @@ namespace GE.MiniGames.PlayModeTests
             Assert.That(Property<int>(audio, "RegisteredSourceCount"), Is.EqualTo(24));
             var original = (ScriptableObject)Property<object>(audio, "Library");
             var library = Object.Instantiate(original); temporary.Add(library);
-            Assert.That(((IList)library.GetType().GetField("sounds").GetValue(library)).Count, Is.EqualTo(31));
+            Assert.That(((IList)library.GetType().GetField("sounds").GetValue(library)).Count, Is.EqualTo(34));
             var resolve = library.GetType().GetMethod("ResolveClip");
             var defaultClip = (AudioClip)resolve.Invoke(library, new[] { Id("Footsteps"), null });
             Assert.That(defaultClip.name, Is.EqualTo("Step_Walk"));
@@ -162,7 +162,7 @@ namespace GE.MiniGames.PlayModeTests
                 var entry = entries.Cast<object>().Single(e => (string)e.GetType().GetField("sceneName").GetValue(e) == scene);
                 string track = entry.GetType().GetField("track").GetValue(entry).ToString();
                 string expected = track == "Bgm02" ? "Minigame_Bgm02" : "Minigame_Bgm_" + track;
-                Assert.That(new[] { "Playful", "Tension", "Bgm02" }, Does.Contain(track));
+                Assert.That(new[] { "Playful", "Tension", "Bgm02", "DanceDrive", "BubbleCircuit", "NeonSwitch" }, Does.Contain(track));
                 Assert.That(source.clip.name, Is.EqualTo(expected));
                 Assert.That(source.loop, Is.True);
                 Assert.That(source.outputAudioMixerGroup.name, Is.EqualTo("MiniGame"));
@@ -178,6 +178,68 @@ namespace GE.MiniGames.PlayModeTests
                 Assert.That(source.isPlaying, Is.True);
                 Assert.That(source.timeSamples, Is.GreaterThan(0));
                 Assert.That(peak, Is.GreaterThan(0.000001f), scene + ": 실제 BGM 소스 출력");
+                game.StopGame();
+                Assert.That(source.isPlaying, Is.False);
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator Bgm_ActiveClipsHaveNoLongTrailingSilence()
+        {
+            // Loop가 켜져 있어도 파일 뒤의 무음은 재생됩니다. 이번 02의 35초 무음 회귀를 실제 PCM으로 검사합니다.
+            foreach (string id in new[] { "MiniGameBgmPlayful", "MiniGameBgmTension", "MiniGameBgm02",
+                "MiniGameBgmDanceDrive", "MiniGameBgmBubbleCircuit", "MiniGameBgmNeonSwitch" })
+            {
+                var clip = (AudioClip)Call(Property<object>(audio, "Library"), "ResolveClip", Id(id), null);
+                Assert.That(clip, Is.Not.Null, id);
+                clip.LoadAudioData(); var samples = new float[clip.samples * clip.channels];
+                Assert.That(clip.GetData(samples, 0), Is.True, id + ": PCM을 읽을 수 있어야 합니다.");
+                int last = samples.Length - 1;
+                while (last >= 0 && Mathf.Abs(samples[last]) < 0.0001f) last--;
+                Assert.That(last, Is.GreaterThanOrEqualTo(0));
+                float trailing = (samples.Length - 1 - last) / (float)(clip.frequency * clip.channels);
+                Assert.That(trailing, Is.LessThan(0.25f), id + ": 긴 후행 무음이 반복 중단처럼 들리면 안 됩니다.");
+            }
+            yield return null;
+        }
+
+        [UnityTest]
+        public IEnumerator Bgm_AllSixTracksContinueBeyondTwoCompleteLoops()
+        {
+            // 곡 전체를 건너뛰지 않고 실제 오디오 시계가 두 번 되감기는지 봅니다. 테스트만 3배속·전체 음소거로 실행합니다.
+            Call(audio, "SetMasterVolume", 0f, false);
+            var bgm = Find("MiniGameBgmController"); var source = Property<AudioSource>(bgm, "Source");
+            var entries = Field<IList>(bgm, "assignments").Cast<object>()
+                .GroupBy(item => item.GetType().GetField("track").GetValue(item).ToString())
+                .Select(group => group.First()).ToArray();
+            Assert.That(entries.Length, Is.EqualTo(6), "실제 씬 배정에서 여섯 곡을 모두 검사합니다.");
+            var report = new List<string> { "scene\tclip\tclipSeconds\tloopCount\telapsedSeconds" };
+            foreach (var entry in entries)
+            {
+                string scene = (string)entry.GetType().GetField("sceneName").GetValue(entry);
+                MainGameTestScenes.Load(manager, scene);
+                yield return WaitFor(() => !Property<bool>(manager, "IsTransitioning"));
+                var game = Field<MiniGameController>(manager, "currentMiniGameController");
+                game.KeyboardInputEnabled = false; game.StartGame();
+                // 게임의 성공·실패 및 창 포커스 전환을 제외하고 재생 수명만 검증합니다. 제품 코드는 바꾸지 않습니다.
+                game.gameObject.SetActive(false);
+                var clip = source.clip; source.pitch = 3f;
+                int previous = source.timeSamples; int loops = 0;
+                float started = Time.realtimeSinceStartup; float deadline = started + clip.length / 3f * 2.6f + 3f;
+                while (loops < 2)
+                {
+                    yield return null;
+                    Assert.That(source.isPlaying, Is.True, scene + ": 곡이 끝나도 Playing 중 재생을 유지해야 합니다.");
+                    Assert.That(source.loop, Is.True);
+                    Assert.That(source.clip, Is.SameAs(clip));
+                    int now = source.timeSamples;
+                    if (now + 1024 < previous) loops++;
+                    previous = now;
+                    Assert.That(Time.realtimeSinceStartup, Is.LessThan(deadline), scene + ": 반복 재생 시간 초과");
+                }
+                report.Add($"{scene}\t{clip.name}\t{clip.length}\t{loops}\t{Time.realtimeSinceStartup - started}");
+                System.IO.Directory.CreateDirectory("Temp/BgmLibraryUpdate-20261210");
+                System.IO.File.WriteAllLines("Temp/BgmLibraryUpdate-20261210/loop-playback.tsv", report);
                 game.StopGame();
                 Assert.That(source.isPlaying, Is.False);
             }

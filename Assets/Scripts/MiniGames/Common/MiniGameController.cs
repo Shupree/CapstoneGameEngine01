@@ -220,7 +220,7 @@ namespace GE.MiniGames
             sfxSource.playOnAwake = false;
             sfxSource.spatialBlend = 0f;
             sfxSource.dopplerLevel = 0f;
-            sfxSource.volume = 0.4f; // 씬 MiniGameSfx와 같은 기본 음량(BGM과의 균형으로 0.5에서 낮춤)
+            sfxSource.volume = 0.26f; // 씬 MiniGameSfx와 같은 기본 음량을 사용하며, BGM·클리어음은 별도 소스가 담당합니다.
             SfxSourceCreated?.Invoke(sfxSource);
             child.SetActive(true);
             return sfxSource;

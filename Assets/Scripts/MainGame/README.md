@@ -281,7 +281,7 @@ Inspector의 `Interval Seconds`와 **문 방문 이벤트의** `Watch Seconds`�
 
 ## 개발자 도구
 
-MainGame의 `DeveloperToolsCanvas`에 미리 배치한 텍스트 버튼 UI다. 사용자가 추가한 배경 스타일을 유지하며, `[개발자 도구]`를 누르면 열한 개 버튼을 펼치거나 접는다. UI를 열어도 게임은 계속 진행된다. 새 버튼도 기존 텍스트 버튼을 복제하며 별도 Image는 사용하지 않는다.
+MainGame의 `DeveloperToolsCanvas`에 미리 배치한 텍스트 버튼 UI다. 사용자가 추가한 배경 스타일을 유지하며, 실행·Retry 직후에는 상단 버튼과 패널을 모두 숨긴다. MainGame에서 `P`를 누르면 UI 전체가 열리고, 다시 `P` 또는 `[개발자 도구]` 버튼을 누르면 숨겨진다. 루트는 활성 상태여서 숨긴 뒤에도 P 입력을 받는다. 패널이 열린 동안 커서를 풀어 클릭할 수 있으며, UI를 열어도 게임과 엄마 이벤트는 계속 진행된다. 새 버튼도 기존 텍스트 버튼을 복제하며 별도 Image는 사용하지 않는다.
 
 MainGame의 기존 `EventSystem`은 **씬 최상위**에 둔다. 숨길 수 있는 테스트 Canvas `UIsRoot` 아래에 두면 Canvas 비활성화와 함께 입력 모듈도 꺼져, 다른 Canvas의 개발자 도구·Retry 버튼까지 클릭되지 않는다. Canvas의 표시 상태와 입력 시스템 수명을 분리하고, Additive 미니게임의 EventSystem은 기존 매니저 정책대로 비활성화해 활성 시스템을 하나로 유지한다.
 
@@ -343,7 +343,7 @@ Shift를 놓으면 화면이 돌아오고 기존 Tab 상태를 유지한다. 숨
 | MainEvent | Step_Walk, Knock_Window, Closet_Sound, Computer_Noise, Door_Open, Door_Close, 방 환경음 4종, 주인공 동작음 3종 / AudioSource 16개, 로비 배경음 Lobby_DarkDrone·Lobby_MusicBox / Lobby의 LobbyMusic 2개 | 각 이벤트가 경고음·페이드를 소유하고 DoorMovementAudio가 방문 개폐음, MainGameAmbience가 환경음 루프, PlayerFoley가 이불·숨소리를 소유, LobbyMusic이 로비 배경음을 소유 |
 | Heartbeat | Heartbeat_Fast / PlayerHeartbeat 1개 | MainGameHeartbeat가 Shift와 안전·위험 배율을 소유 |
 | GameOver | 비명(합성), GameOver_Static·GameOver_ConsoleSlam·GameOver_DoorBang, 목숨 소진 장면의 Step_Walk·이명(합성), Transition_GameOverStinger / 4개 | 기존 점프스케어·목숨 소진 연출이 실제 시간으로 재생하고, ScreenTransitionAudio가 연출 종료 뒤 스팅어를 재생 |
-| MiniGame | Clear_8bit와 BGM Playful·Tension·02 / MiniGameClearAudio·MiniGameBgmAudio 2개, 미니게임 동작 효과음(코드 합성) / 각 MiniGame01~18 씬의 MiniGameSfx 1개씩 | 성공음 전체 재생 동안 PASS 유지, BGM은 실제 Playing에서만 반복하고 Tab 정지·재개를 따름. 동작 효과음은 각 게임 컨트롤러가 `PlaySfx`로 재생 |
+| MiniGame | Clear_8bit와 BGM 여섯 곡 / MiniGameClearAudio·MiniGameBgmAudio 2개, 미니게임 동작 효과음(코드 합성) / 각 MiniGame01~18 씬의 MiniGameSfx 1개씩 | 성공음 전체 재생 동안 PASS 유지, BGM은 실제 Playing에서만 반복하고 Tab 정지·재개를 따름. 동작 효과음은 각 게임 컨트롤러가 `PlaySfx`로 재생 |
 | UI | Click_8bit / Lobby의 ButtonClickAudio 1개, Transition_DayClock / MainGame의 DayClock 1개 | TitleScreen이 버튼 클릭·패널 닫기·시작/종료 전 재생 구간을 제어하고, ScreenTransitionAudio가 일차 화면의 시계 소리를 제어 |
 
 - 음원 변경: `GameAudio.asset > Sounds`의 해당 `Clip`을 교체한다. 원래 기본 클립을 참조하던 이벤트는 공용 교체를 따른다. 이벤트 Inspector에 별도로 지정한 클립은 우선하므로 기존 개별 설정과 테스트 클립은 보존된다. 합성 음원은 Clip이 비어 있으면 기존 합성·캐시를 사용한다. `Heartbeat_Basic`, `Open_Window`는 미사용 보관 항목이며 자동 재생되지 않는다.
@@ -419,15 +419,17 @@ Lobby의 `TitleCanvas/LobbyMusic`의 `LobbyMusic`이 두 2D 소스(MainEvent)를
 
 `MainGame → Manager → MiniGameManager → MiniGameBgmAudio`의 `MiniGameBgmController`에서 조절한다. UI나 개별 미니게임 씬에는 소스를 추가하지 않는다. 실제 음원은 기존 `SoundManager`의 공용 목록과 MiniGame 믹서 그룹을 사용한다.
 
-- **BGM 기본 음량**: 초기 `0.08`. BGM만 조절하며 플레이 중에도 바로 반영한다. AudioSource의 Volume은 컨트롤러가 계산하므로 이 값을 수정한다. 클리어음 음량 `0.205`와 엄마 효과음은 그대로다.
-- **엄마 이벤트 중 음량 배율**: 초기 `0.25`. 발소리만 나는 안전 연출을 포함해 이벤트가 진행 중이면 BGM이 기본 음량의 25%로 줄어든다(기본 설정에서 `0.02`). **감쇠 전환 시간**은 `0.15초`다.
-- **Assignments → 해당 sceneName → 사용할 BGM**: Playful·Tension·02 중 곡을 바꾸거나 `재생 안 함`을 선택한다. **개별 음량 배율**로 특정 미니게임만 더 낮출 수 있다. 곡 배정 변경은 다음 시작·재도전부터 반영한다.
+- **BGM 기본 음량**: 초기 `0.096`. BGM만 조절하며 플레이 중에도 바로 반영한다. AudioSource의 Volume은 컨트롤러가 계산하므로 이 값을 수정한다. 클리어음은 별도 AudioSource의 음량 `0.12`로 조절하며 엄마 효과음은 변경하지 않는다.
+- **엄마 이벤트 중 음량 배율**: 초기 `0.25`. 발소리만 나는 안전 연출을 포함해 이벤트가 진행 중이면 BGM이 기본 음량의 25%로 줄어든다(기본 설정에서 `0.024`). **감쇠 전환 시간**은 `0.15초`다.
+- **Assignments → 해당 sceneName → 사용할 BGM**: Playful·Tension·02·Dance Drive·Bubble Circuit·Neon Switch 중 곡을 바꾸거나 `재생 안 함`을 선택한다. **개별 음량 배율**로 특정 미니게임만 더 낮출 수 있다. 곡 배정 변경은 다음 시작·재도전부터 반영한다.
 - 준비 화면과 1일차 연출·MiniGame00에는 BGM이 없다. R로 시작하거나 실패 후 R로 재도전하면 곡을 처음부터 재생한다. Tab은 기존 위치에서 정지·재개하고 Shift만 누르면 게임 진행과 함께 BGM도 계속된다.
 - 성공·실패·게임오버·개발자 도구의 씬 교체·전체 Retry에서는 이전 곡을 즉시 정리한다. 성공 시에는 BGM을 멈춘 뒤 Clear_8bit를 끝까지 재생해 PASS를 유지한다.
-- 공용 음원 교체는 `GameAudio.asset → Sounds → MiniGameBgmPlayful / MiniGameBgmTension / MiniGameBgm02 → Clip`에서 한다. Focus와 원곡 01은 현재 배정하지 않는다.
+- 공용 음원 교체는 `GameAudio.asset → Sounds → 해당 MiniGameBgm 항목 → Clip`에서 한다. 참조가 없는 Focus와 원곡 01은 제거했다. 새 세 곡은 승인된 최종 WAV를 그대로 사용한다.
 - `Tools → Audio → Configure MiniGame BGM`은 누락된 기본 배정과 참조만 보충한다. 이미 설정한 곡·음량은 보존하고 씬 저장은 별도로 한다.
 
-초기 배정은 Playful=01·03·05·08·15·17, Tension=04·06·07·12·13·16, 02=02·09·10·11·14·18이다. PlayMode `GameAudioIntegrationTests.Bgm_…`가 18개 씬의 곡·출력, Tab·Shift·재도전·결과, 이벤트 감쇠, 강제 교체·게임오버·Retry를 검증한다.
+초기 배정은 Playful=01·05·14, Tension=07·12, 02=02·09·10·11·18, Dance Drive=08·13, Bubble Circuit=03·15·17, Neon Switch=04·06·16이다. PlayMode `GameAudioIntegrationTests.Bgm_…`가 18개 씬의 곡·출력, Tab·Shift·재도전·결과, 이벤트 감쇠, 강제 교체·게임오버·Retry를 검증한다.
+
+BGM02의 기존 MP3에는 음악 뒤 약 35.27초의 무음이 있어 Loop가 켜져도 멈춘 것처럼 들렸다. 같은 GUID를 유지한 `Minigame_Bgm02.wav`로 바꾸고 무음을 제거해 길이를 73.752초에서 약 38.487초로 줄였다. 음악 구간의 게인은 유지한다. `Bgm_ActiveClipsHaveNoLongTrailingSilence`와 `Bgm_AllSixTracksContinueBeyondTwoCompleteLoops`가 실제 PCM의 후행 무음과 여섯 곡의 두 차례 반복을 검증한다.
 
 ### 미니게임 클리어 효과음
 
@@ -444,7 +446,7 @@ Lobby의 `TitleCanvas/LobbyMusic`의 `LobbyMusic`이 두 2D 소스(MainEvent)를
 먹기·점프·충돌 같은 게임 안 동작 소리는 파일 없이 `GE.MiniGames`의 `RetroSfx`(`Assets/Scripts/MiniGames/Common/RetroSfx.cs`)가 코드로 합성한다. 사각파·삼각파·잡음의 음높이 스윕·떨림과 짧은 음 나열만 쓰고 진폭을 16단계로 깎은 71종(`RetroSound`)이며, (소리, 반음) 조합마다 처음 요청할 때 한 번 만들어 캐시한다.
 
 - 재생: 각 게임 컨트롤러가 공통 `MiniGameController.PlaySfx(RetroSound, 음량 배율)`를 부른다. 모델에 이벤트가 없으므로 모델 호출 전후의 공개 값(점수·개수·위치·상태) 변화를 비교해 소리를 고른다. 미니게임 어셈블리는 `SoundManager`를 참조하지 않는다.
-- 소스: 각 MiniGame01~18 씬의 대표 컨트롤러 아래 `MiniGameSfx`(2D AudioSource, Volume 0.4, `SoundSource` MiniGame)를 컨트롤러의 `Sfx Source`에 연결했다. MiniGame 그룹이라 Tab 정지·그룹 음량을 그대로 따른다.
+- 소스: 각 MiniGame01~18 씬의 대표 컨트롤러 아래 `MiniGameSfx`(2D AudioSource, Volume 0.26, `SoundSource` MiniGame)를 컨트롤러의 `Sfx Source`에 연결했다. MiniGame 그룹이라 Tab 정지·그룹 음량을 그대로 따른다.
 - 소스가 없는 씬: `Sfx Source`가 비어 있고 `Auto Create Sfx Source`(기본 켬)이면 처음 소리를 낼 때 컨트롤러가 같은 설정의 자식 `MiniGameSfx`를 실행 중에 만든다. 미니게임 어셈블리는 메인 타입을 모르므로 `MiniGameController.SfxSourceCreated` 연결 지점으로 알리고, 메인 쪽 `Assets/Scripts/Audio/MiniGameSfxRouting.cs`가 `SoundSource`(MiniGame)를 붙인다. 편집 모드에서는 만들지 않는다. 단독 실행의 Tab 정지·재시작에서도 컨트롤러가 남은 효과음을 멈추거나 끊는다.
 - 게임별 연결이 없는 미니게임(새로 추가한 게임 등)은 공통 기본 소리를 낸다: 결과가 나지 않은 새 조작 입력(Tab 제외)에 짧은 삑(Blip), 진행도(`Progress`)가 오른 프레임에 득점음(Score), 실패 순간 오답음(Wrong). 게임별 소리를 붙이면 그 컨트롤러에서 `protected override bool UseDefaultSfx => false;`로 끈다(현재 18개 게임과 시작 안내 화면 MiniGame00은 끔).
 - 공통 시작·클리어·실패 알림음은 내지 않는다. 마지막 득점(성공)은 매니저의 `Clear_8bit`이 맡으므로 중간 득점에만 소리를 낸다. 실패는 충돌·오답 소리를 한 번 낸 뒤 기존 `Finish`를 호출한다.

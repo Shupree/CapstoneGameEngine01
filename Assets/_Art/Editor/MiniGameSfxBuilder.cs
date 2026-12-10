@@ -49,7 +49,7 @@ public static class MiniGameSfxBuilder
                 source.playOnAwake = false;
                 source.loop = false;
                 source.spatialBlend = 0f;
-                source.volume = 0.4f; // BGM과의 균형으로 0.5에서 낮춘 기본 음량
+                source.volume = 0.26f; // 새로 배치하는 효과음 소스도 실행 중 자동 생성 소스와 같은 기본 음량을 사용합니다.
                 source.dopplerLevel = 0f;
             }
             GameAudioSetup.ConfigureSource(source, SoundBus.MiniGame);

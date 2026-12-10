@@ -262,3 +262,27 @@ MonoBehaviour:
       \uC774\uBA85(\uC090\uC774\uC789)\uC744 \uC0AC\uC6A9\uD569\uB2C8\uB2E4. \uBB38\uC774
       \uC5F4\uB9B0 \uB4A4 \uC90C\uC778\uACFC \uD568\uAED8 \uCEE4\uC9D1\uB2C8\uB2E4."
     legacyDefaultClip: {fileID: 0}
+  - name: 'BGM: Dance Drive'
+    id: 31
+    defaultCategory: 2
+    clip: {fileID: 8300000, guid: 9a22e240409d01c4493fc6a529015626, type: 3}
+    usage: "\uBBF8\uB2C8\uAC8C\uC784 Playing \uC0C1\uD0DC\uC5D0\uC11C \uB0AE\uAC8C
+      \uBC18\uBCF5\uD569\uB2C8\uB2E4. \uACE1 \uBC30\uC815\uACFC \uC74C\uB7C9\uC740
+      MiniGameBgmController\uC5D0\uC11C \uC870\uC808\uD569\uB2C8\uB2E4."
+    legacyDefaultClip: {fileID: 8300000, guid: 9a22e240409d01c4493fc6a529015626, type: 3}
+  - name: 'BGM: Bubble Circuit'
+    id: 32
+    defaultCategory: 2
+    clip: {fileID: 8300000, guid: ad808d83e67ef8947aedcb854339cbab, type: 3}
+    usage: "\uBBF8\uB2C8\uAC8C\uC784 Playing \uC0C1\uD0DC\uC5D0\uC11C \uB0AE\uAC8C
+      \uBC18\uBCF5\uD569\uB2C8\uB2E4. \uACE1 \uBC30\uC815\uACFC \uC74C\uB7C9\uC740
+      MiniGameBgmController\uC5D0\uC11C \uC870\uC808\uD569\uB2C8\uB2E4."
+    legacyDefaultClip: {fileID: 8300000, guid: ad808d83e67ef8947aedcb854339cbab, type: 3}
+  - name: 'BGM: Neon Switch'
+    id: 33
+    defaultCategory: 2
+    clip: {fileID: 8300000, guid: 25e2c8c79139f2d4ea7e96d39c5132ae, type: 3}
+    usage: "\uBBF8\uB2C8\uAC8C\uC784 Playing \uC0C1\uD0DC\uC5D0\uC11C \uB0AE\uAC8C
+      \uBC18\uBCF5\uD569\uB2C8\uB2E4. \uACE1 \uBC30\uC815\uACFC \uC74C\uB7C9\uC740
+      MiniGameBgmController\uC5D0\uC11C \uC870\uC808\uD569\uB2C8\uB2E4."
+    legacyDefaultClip: {fileID: 8300000, guid: 25e2c8c79139f2d4ea7e96d39c5132ae, type: 3}

@@ -33,5 +33,7 @@ public enum SoundId
     // 로비(타이틀 화면) 배경음입니다. LobbyMusic이 어두운 드론 루프와 간격을 두고 반복하는 오르골을 재생합니다.
     LobbyDrone, LobbyMusicBox,
     // 목숨 소진 장면에서 문이 열린 뒤 커지는 이명입니다. 비어 있으면 MotherLivesDepletedScene의 합성을 사용합니다.
-    LivesDepletedRinging
+    LivesDepletedRinging,
+    // 다른 팀원이 추가한 환경음·동작음·전환음 번호도 유지하면서 승인된 BGM을 뒤에 추가합니다.
+    MiniGameBgmDanceDrive, MiniGameBgmBubbleCircuit, MiniGameBgmNeonSwitch
 }
