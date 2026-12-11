@@ -15,7 +15,6 @@ namespace GE.MiniGames.Fly
 
         // 이미지의 좌상단에서 파리채 머리 중심까지의 거리를 모델의 타격 중심에 맞춥니다.
         private static readonly Vector2 SwatterCenterOffset = new Vector2(4.5f,-8.5f);
-        private static readonly Vector2 ShadowOffset = new Vector2(2,-2);
 
         public void Configure(FlyGame owner, Image liveFly, Image tool, Image toolShadow, Sprite openWings,
             Sprite closedWings, Image[] bodies, Image[] spirits, TMP_Text label)
@@ -33,10 +32,10 @@ namespace GE.MiniGames.Fly
             fly.enabled=!model.Success;
             fly.rectTransform.anchoredPosition=ToCanvas(model.Position);
             fly.sprite=model.Sitting || (int)(model.Elapsed*14)%2==0 ? wingUp : wingDown;
-            // 파리채가 축소되어도 머리와 그림자 사이 간격은 타격 중심을 기준으로 유지합니다.
-            Vector2 tool=ToCanvas(model.Swatter)+SwatterCenterOffset*FlyModel.ArtScale;
-            swatter.rectTransform.anchoredPosition=tool;
-            shadow.rectTransform.anchoredPosition=tool+ShadowOffset*FlyModel.ArtScale;
+            // 같은 원화 기준점을 사용해 내려찍는 동안 파리채 머리와 그림자가 판정 위치에 겹칩니다.
+            Vector2 offset = SwatterCenterOffset * FlyModel.ArtScale;
+            swatter.rectTransform.anchoredPosition = ToCanvas(model.HeadCenter) + offset;
+            shadow.rectTransform.anchoredPosition = ToCanvas(model.StrikeCenter) + offset;
             score.text=$"{model.Hits}/{game.Target}";
 
             for(int i=0;i<ghosts.Length;i++)

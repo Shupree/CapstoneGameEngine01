@@ -11,7 +11,8 @@ using Object=UnityEngine.Object;
 // 프로젝트의 4:3(960×720) 디자인에 맞춰 기존 필드와 View 참조를 유지하고 표시 배치를 통일합니다. 게임 규칙/목록은 변경하지 않습니다.
 public static class MiniGameScreenInstaller
 {
-    const string Art="Assets/_Art/Sprites/2d_ui/ui_2d_";
+    // 공통 HUD와 중심잡기 카운트다운이 같은 숫자 텍스처를 사용합니다.
+    const string Art="Assets/_Art/Sprites/Common/ui_2d_";
     static Texture Tex(string name)=>AssetDatabase.LoadAssetAtPath<Texture>(Art+name+".png");
     static RectTransform Rect(string name,Transform parent,Vector2 size)
     {
@@ -40,9 +41,9 @@ public static class MiniGameScreenInstaller
         string[] lines={"",$"WASD 방향 전환 · 사과 {target}개 먹기",$"SPACE 헤엄 · 해초 {target}쌍 통과",$"A 곰 / D 로봇 / SPACE 기타 · 곰·로봇 {target}개",
             $"SPACE 점프 / S 숙이기 · {target} 거리 달리기",$"WASD 이동 · {target}개 차선 건너기",$"A/D 이동 · SPACE 발사 · 적 {target}기 처치",
             $"A/D 선택 · SPACE 절단 · 순서대로 전선 {target}개 자르기",$"WASD 순서대로 입력 · {target}라운드 완료",$"WASD 합치기 · {target} 타일 만들기",
-            $"A/D 균형 조절 · 물건 유지 · {target}초 버티기",$"SPACE 연타로 상승 · 중력 하강 · 물고기 포획 {target}%",$"WASD 이동 · 공격 {target}회 피하기",
+            $"A/D 균형 조절 · 물건 {target}개 · {GE.MiniGames.Rope.RopeModel.HoldSeconds}초 버티기",$"SPACE 연타로 상승 · 중력 하강 · 물고기 포획 {target}%",$"WASD 이동 · 공격 {target}회 피하기",
             $"SPACE 타격 · 초록 원에 맞춰 {target}번 치기",$"WASD 또는 SPACE 쌓기 · 블록 {target}개 쌓기",$"A/D 이동 · 돌을 피해 토마토 {target}개 받기",
-            $"A/D 연타 · STOP 바람 확인 · {target}초 생존",$"WASD 이동 · SPACE 잡기 · 파리 {target}마리 잡기",$"WASD 선택 · SPACE 확인 · 다른 색 {target}개 찾기"};
+            $"A/D 연타 · STOP 시 바람 0 · {target}초 생존",$"WASD 이동 · SPACE 잡기 · 파리 {target}마리 잡기",$"WASD 선택 · SPACE 확인 · 다른 색 {target}개 찾기"};
         return lines[n];
     }
     [MenuItem("Tools/Mini Games/Unify screen layout")]

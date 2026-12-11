@@ -79,7 +79,7 @@ namespace GE.MiniGames.Editor
             var prompt = Label("State prompt", overlay.transform, font, "R로 시작", new Vector2(0, -108), new Vector2(380, 38), 20, new Color32(230, 126, 34, 255));
             var ui = owner.AddComponent<MiniGameTestUI>(); ui.Configure(game, overlay.gameObject, title, body, prompt, game.StartInstructions);
             var fields = new SerializedObject(ui); fields.FindProperty("gameTitle").stringValue = titleText;
-            fields.FindProperty("progressLabel").stringValue = rope ? "버틴 시간" : "잡은 파리"; fields.ApplyModifiedPropertiesWithoutUndo();
+            fields.FindProperty("progressLabel").stringValue = rope ? "생성한 상자" : "잡은 파리"; fields.ApplyModifiedPropertiesWithoutUndo();
             game.ResetGame();
             if (rope) owner.GetComponent<RopeView>().Refresh(); else owner.GetComponent<FlyView>().Refresh();
             EditorSceneManager.SaveScene(scene, path); Debug.Log("ROPE_FLY_SCENE_BUILT " + path);
@@ -96,11 +96,14 @@ namespace GE.MiniGames.Editor
             var plank=Load("bar");
             Panel("Board",pivot,Vector2.zero,plank.rect.size,Color.white).sprite=plank;
             var sprites=Enumerable.Range(1,8).Select(i=>Load("bar_box_"+i)).ToArray();
-            var clock=Label("Balance time",field,font,"18.0",new Vector2(40,33),new Vector2(18,8),5,Ink);
+            // 단독 씬을 생성해도 중앙 카운트다운이 공통 숫자 원화를 참조하도록 연결합니다.
+            game.GetComponent<MiniGameScreenUI>().numbers = Enumerable.Range(0, 10)
+                .Select(i => AssetDatabase.LoadAssetAtPath<Texture>($"Assets/_Art/Sprites/Common/ui_2d_{i}.png"))
+                .ToArray();
             var view=game.GetComponent<RopeView>();
             if(view==null) view=game.gameObject.AddComponent<RopeView>();
             // 낙하 경로는 좌우 테두리를 지정한 슬라이스 스프라이트를 공유합니다.
-            view.Configure(game,field,pivot,sprites,Load("box_indicator"),clock);
+            view.Configure(game,field,pivot,sprites,Load("box_indicator"));
         }
 
         // 그림자·바닥의 파리·파리채 위에 유령을 그려 파리채와 겹쳐도 상승 연출이 보입니다.
@@ -145,7 +148,7 @@ namespace GE.MiniGames.Editor
             var source = AssetDatabase.LoadAssetAtPath<Font>("Assets/TextMesh Pro/Resources/SpoqaHanSansNeo-Regular.ttf");
             var font = TMP_FontAsset.CreateFontAsset(source, 64, 6, GlyphRenderMode.SDFAA, 1024, 1024, AtlasPopulationMode.Dynamic, false);
             string chars = new string(Enumerable.Range(32, 95).Select(x => (char)x).ToArray()) + instructions +
-                "중심잡기 외줄타기 파리잡기 남은 시간 초 잡은 파리 버틴 시간 관성이 큽니다 반대 키로 중심을 잡으세요 정지한 파리에 접근해 휘두르세요 5초 동안 균형을 지켰습니다! 판이 너무 기울었습니다. 공이 떨어졌습니다. 파리 5마리를 모두 잡았습니다!" +
+                "중심잡기 외줄타기 파리잡기 남은 시간 초 잡은 파리 생성한 상자 관성이 큽니다 반대 키로 중심을 잡으세요 정지한 파리에 접근해 휘두르세요 상자 18개를 모두 지켰습니다! 판이 너무 기울었습니다. 공이 떨어졌습니다. 파리 5마리를 모두 잡았습니다!" +
                 "로 시작 대기 중 일시정지 으로 재개 현재 위치와 진행도는 유지됩니다 다시 도전! 를 놓고 다시 눌러 재시도 진행 대기 중 성공!";
             chars = new string(chars.Where(c => !char.IsControl(c)).Distinct().ToArray());
             if (!font.TryAddCharacters(chars, out string missing)) throw new InvalidOperationException("Missing glyphs: " + missing);

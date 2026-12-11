@@ -38,21 +38,35 @@ namespace GE.MiniGames.Gust
         {
             var model = game.Model;
             if (model == null) return;
+            // 예고 구간에도 약한 바람이 남아 있으므로 실제 이동에 쓰이는 바람 값으로 표시를 결정합니다.
             int direction = Math.Sign(model.WindForce);
-            player.anchoredPosition = new Vector2((float)(model.PlayerX / GustModel.UnitsPerPixel)-50,7);
+            // 게임 시간으로 높이만 바꿔 STOP 중에도 떠 있고, 일시정지와 재시작은 모델을 따릅니다.
+            double elapsed = GustModel.Duration - model.TimeLeft;
+            float playerX = (float)(model.PlayerX / GustModel.UnitsPerPixel) - 50;
+            player.anchoredPosition = new Vector2(playerX, PlaneHeight((float)elapsed));
             // 원화가 바라보는 오른쪽으로 기수를 고정하고 풍향은 화살표와 바람 결로 표시합니다.
             player.localScale = Vector3.one;
             timer.text = $"{model.TimeLeft:F1}";
+            directionArrow.enabled = direction != 0;
             directionArrow.sprite = direction > 0 ? rightArrow : leftArrow;
             directionArrow.rectTransform.sizeDelta = directionArrow.sprite.rect.size;
-            directionArrow.rectTransform.anchoredPosition = new Vector2(-44+directionArrow.sprite.rect.width/2,-29);
-            warning.text = model.Warning ? "STOP?" : model.StopActive ? "STOP" : "";
-            UpdateStreaks(model, model.StopActive ? 0 : direction);
+            directionArrow.rectTransform.anchoredPosition = new Vector2(-44 + directionArrow.sprite.rect.width / 2, -29);
+            // 좌측 하단의 한 자리에 화살표와 STOP을 번갈아 표시합니다.
+            warning.rectTransform.anchoredPosition = directionArrow.rectTransform.anchoredPosition;
+            warning.text = direction == 0 ? "STOP" : string.Empty;
+            UpdateStreaks(model, direction, elapsed);
         }
 
-        private void UpdateStreaks(GustModel model, int direction)
+        // 원래 높이 7을 중심으로 천천히 오르내리며, 진폭을 더 긴 주기로 바꿔 반복감을 줄입니다.
+        private static float PlaneHeight(float seconds)
         {
-            double now = GustModel.Duration - model.TimeLeft;
+            const float cycle = 2.2f;
+            float amplitude = 1.6f + .3f * Mathf.Sin(2 * Mathf.PI * seconds / 5.6f);
+            return 7f + amplitude * Mathf.Sin(2 * Mathf.PI * seconds / cycle);
+        }
+
+        private void UpdateStreaks(GustModel model, int direction, double now)
+        {
             if (streaks == null) streaks = new WindStreak[windImages.Length];
             // STOP에 진입하는 프레임에 잔상을 지웁니다. 해제 시 바뀐 풍향으로 새 흐름을 시작합니다.
             if (direction == 0)

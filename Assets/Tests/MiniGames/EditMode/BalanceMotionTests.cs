@@ -15,7 +15,9 @@ namespace GE.MiniGames.Tests
         public void Rope_DroppedBlockCannotWinAtDeadline()
         {
             var model=new RopeModel(1);
-            typeof(RopeModel).GetField("ticks",BindingFlags.NonPublic|BindingFlags.Instance).SetValue(model,1079);
+            // 마지막 상자 생성 후 5초가 끝나는 바로 그 틱에 낙하가 확정되는 상황입니다.
+            typeof(RopeModel).GetProperty("SpawnedCount").SetValue(model, 18);
+            typeof(RopeModel).GetField("holdTicksLeft", BindingFlags.NonPublic | BindingFlags.Instance).SetValue(model, 1);
             var blocks=(System.Collections.Generic.List<RopeBlock>)typeof(RopeModel).GetField("falling",BindingFlags.NonPublic|BindingFlags.Instance).GetValue(model);
             blocks.Add(new RopeBlock(0) {X=140,Y=309,Dropped=true});
             model.Step(1d/60,0);Assert.That(model.Result,Is.EqualTo(RopeStep.BallDropped));

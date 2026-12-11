@@ -2,7 +2,7 @@ using System;
 namespace GE.MiniGames.Gust
 {
     public enum GustStep { Running, Success, WallHit }
-    // A/D 한 번의 이동 구간을 받아 맞바람→예고→STOP을 고정 시간으로 진행합니다.
+    // A/D 이동 입력을 받아 일반 바람, 예고, STOP 구간을 순서대로 진행합니다.
     public sealed class GustModel
     {
         public const int Duration = 18;
@@ -10,13 +10,13 @@ namespace GE.MiniGames.Gust
         public const double UnitsPerPixel = 4;
         public const double LeftWallContact = (12 + 5.5) * UnitsPerPixel;
         public const double RightWallContact = 100 * UnitsPerPixel - LeftWallContact;
-        // 연타 조작력과 전환 시간은 유지하고 맞바람·예고·역풍만 이전 대비 10% 강화합니다.
         private const double WindScale = .88;
+        private const double InitialWindStrength = 165 * WindScale;
         private readonly Random random;
-        private double accumulator, phaseTimer = 1.9;
+        private double accumulator, phaseTimer = 3;
         private int ticks;
         public double PlayerX { get; private set; } = 200;
-        public double WindForce { get; private set; } = -165 * WindScale;
+        public double WindForce { get; private set; } = -InitialWindStrength;
         public int WindDirection { get; private set; } = -1;
         public bool Warning { get; private set; }
         public bool StopActive { get; private set; }
@@ -38,19 +38,31 @@ namespace GE.MiniGames.Gust
                 accumulator -= step; ticks++; phaseTimer -= step;
                 if (phaseTimer <= 1e-10)
                 {
-                    if (StopActive) { StopActive = false; WindDirection = -1; phaseTimer = 1.5 + random.NextDouble() * .7; }
+                    if (StopActive)
+                    {
+                        StopActive = false;
+                        WindDirection = -1;
+                        phaseTimer = 1.5 + random.NextDouble() * 2.5;
+                    }
                     else if (!Warning) { Warning = true; phaseTimer = .45; }
                     else
                     {
-                        // STOP 진입마다 독립 추첨합니다. 33%는 맞바람을 유지하고 나머지는 역풍으로 바뀝니다.
+                        // STOP은 33% 확률로 1.5~3초, 나머지는 1.5초간 유지합니다. 두 경우 모두 무풍입니다.
                         Warning = false; StopActive = true;
                         WindDirection = random.NextDouble() < .33 ? -1 : 1;
-                        // 실제 역풍만 0.65초의 1.6배로 연장하고 반전 없는 STOP은 기존 길이를 유지합니다.
-                        phaseTimer = WindDirection > 0 ? .65 * 1.6 : .65;
+                        phaseTimer = WindDirection > 0 ? 1.5 : 1.5 + random.NextDouble() * 1.5;
                     }
                 }
-                double elapsed = ticks / 120.0;
-                WindForce = (Warning ? -55 : WindDirection < 0 ? -(165 + elapsed * 5.5 + Math.Sin(elapsed * 5) * 20) : 55) * WindScale;
+                // STOP에서는 위치 계산에 A/D 입력만 반영합니다. 화면도 WindForce가 0일 때만 STOP을 표시합니다.
+                if (StopActive) WindForce = 0;
+                else if (Warning) WindForce = -55 * WindScale;
+                else
+                {
+                    double elapsed = ticks / 120.0;
+                    double strength = (165 + elapsed * 5.5 + Math.Sin(elapsed * 5) * 20) * WindScale;
+                    // 시작 세기를 넘는 부분만 72% 늘려 최솟값을 유지하고 18초 내 최고 세기를 약 30% 높입니다.
+                    WindForce = -(strength + Math.Max(0, strength - InitialWindStrength) * .72);
+                }
                 PlayerX += (WindForce + Math.Sign(direction) * MoveSpeed) * step; CheckWall();
                 if (ticks >= Duration * 120 && Result == GustStep.Running) Result = GustStep.Success;
             }

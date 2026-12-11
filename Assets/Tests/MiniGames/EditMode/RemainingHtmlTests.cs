@@ -80,10 +80,11 @@ namespace GE.MiniGames.Tests
         {
             var model=new GustModel(1);
             // 다음 틱이 끝날 때 기체 끝이 원본 벽 안쪽 경계에 있는 위치를 설정합니다.
-            double force=-(165+5.5/120+Math.Sin(5d/120)*20)*.8;
-            Set(model,"PlayerX",x-force/120);
             model.Step(1d/120);
-            Assert.That(model.Result,Is.EqualTo(hit ? GustStep.WallHit : GustStep.Running));
+            var nextTick = new GustModel(1);
+            Set(nextTick,"PlayerX",x-model.WindForce/120);
+            nextTick.Step(1d/120);
+            Assert.That(nextTick.Result,Is.EqualTo(hit ? GustStep.WallHit : GustStep.Running));
         }
 
         [Test]
@@ -113,22 +114,83 @@ namespace GE.MiniGames.Tests
             }
             Assert.That(unchanged/1200d,Is.InRange(.30,.36));
         }
-        // 입력 속도는 그대로이며 모든 바람에 88%가 적용되고 실제 역풍만 1.04초로 늘어납니다.
+        // 실제 18초 계산 구간을 훑어 최솟값 유지와 최고 강도 증가를 확인합니다.
         [Test]
-        public void Gust_WindUsesSharedScale_AndReverseLastsOnePointZeroFour()
+        public void Gust_NormalWindKeepsMinimumAndIncreasesPeak()
         {
-            var normal=new GustModel(0);Assert.That(normal.WindForce,Is.EqualTo(-145.2).Within(1e-8));normal.Step(.1);
-            Assert.That(normal.WindForce,Is.EqualTo(-(165+.1*5.5+Math.Sin(.5)*20)*.88).Within(1e-8));
-            var warning=new GustModel(0);Set(warning,"Warning",true);Field(warning,"phaseTimer",10d);warning.Step(.1);
-            Assert.That(warning.WindForce,Is.EqualTo(-48.4).Within(1e-8));
-            var reverse=new GustModel(0);Set(reverse,"Warning",true);Field(reverse,"phaseTimer",0d);reverse.Step(1d/120);
-            Assert.That(reverse.WindDirection,Is.EqualTo(1));Assert.That(reverse.WindForce,Is.EqualTo(48.4).Within(1e-8));
-            reverse.Step(124d/120);Assert.That(reverse.StopActive,Is.True);
-            reverse.Step(1d/120);Assert.That(reverse.StopActive,Is.False);
-            var unchanged=new GustModel(1);Set(unchanged,"Warning",true);Field(unchanged,"phaseTimer",0d);unchanged.Step(1d/120);
-            Assert.That(unchanged.WindDirection,Is.EqualTo(-1));
-            unchanged.Step(77d/120);Assert.That(unchanged.StopActive,Is.True);
-            unchanged.Step(1d/120);Assert.That(unchanged.StopActive,Is.False);
+            var model = new GustModel(0);
+            Assert.That(model.WindForce, Is.EqualTo(-145.2).Within(1e-8));
+            Field(model, "phaseTimer", 19d);
+            double minimum = double.MaxValue, maximum = 0;
+            for (int i = 0; i < GustModel.Duration * 120; i++)
+            {
+                Set(model, "PlayerX", 200d);
+                model.Step(1d/120);
+                minimum = Math.Min(minimum, -model.WindForce);
+                maximum = Math.Max(maximum, -model.WindForce);
+            }
+            Assert.That(minimum, Is.EqualTo(132.136).Within(.001));
+            Assert.That(maximum / 249.496, Is.EqualTo(1.3).Within(.002));
+        }
+
+        [Test]
+        public void Gust_WindStartsWithThreeSecondsThenResumesForRandomDuration()
+        {
+            var model = new GustModel(0);
+            // 위치를 중앙으로 되돌려 벽 충돌 없이 첫 예고와 다음 일반 바람을 관찰합니다.
+            int ticks = 0;
+            while (!model.Warning && ticks < 360)
+            {
+                Set(model, "PlayerX", 200d);
+                model.Step(1d/120);
+                ticks++;
+            }
+            Assert.That(ticks, Is.EqualTo(360));
+            Assert.That(model.Warning, Is.True);
+            Assert.That(model.WindForce, Is.EqualTo(-48.4).Within(1e-8));
+            model.Step(.45);
+            Assert.That(model.StopActive, Is.True);
+            model.Step(1.5);
+            Assert.That(model.StopActive, Is.False);
+            int normalTicks = 0;
+            while (!model.Warning && normalTicks <= 480)
+            {
+                Set(model, "PlayerX", 200d);
+                model.Step(1d/120);
+                normalTicks++;
+            }
+            Assert.That(normalTicks, Is.InRange(180, 480));
+            Assert.That(model.Warning, Is.True);
+        }
+
+        // 두 방향 모두 무입력 때 정지하며, A/D 이동은 STOP 중에도 적용됩니다.
+        [TestCase(0, 1, 180, 180)]
+        [TestCase(1, -1, 180, 360)]
+        public void Gust_StopDurationDependsOnDirectionAndWindDoesNotMovePlayer(
+            int seed, int direction, int minimumTicks, int maximumTicks)
+        {
+            var model = new GustModel(seed);
+            Set(model, "Warning", true);
+            Field(model, "phaseTimer", 0d);
+            model.Step(1d/120);
+            Assert.That(model.StopActive, Is.True);
+            Assert.That(model.WindDirection, Is.EqualTo(direction));
+            Assert.That(model.WindForce, Is.Zero);
+            Assert.That(model.PlayerX, Is.EqualTo(200));
+            model.Step(1d/120, 1);
+            double position = model.PlayerX;
+            Assert.That(position, Is.EqualTo(200 + GustModel.MoveSpeed / 120).Within(1e-8));
+
+            int ticks = 1;
+            while (model.StopActive && ticks <= maximumTicks)
+            {
+                model.Step(1d/120);
+                ticks++;
+                if (model.StopActive) Assert.That(model.PlayerX, Is.EqualTo(position));
+            }
+            Assert.That(ticks, Is.InRange(minimumTicks, maximumTicks));
+            Assert.That(model.StopActive, Is.False);
+            Assert.That(model.WindForce, Is.LessThan(0));
         }
         private static List<FallingItem> Items(TomatoModel model) => Get<List<FallingItem>>(model,"items");
         // 생성 순서에서 토마토 최대 3연속·돌 최대 4연속 제한과 강제 전환을 검사합니다.

@@ -186,16 +186,75 @@ namespace GE.MiniGames.PlayModeTests
             yield return Keys();Set(game.Model,"PlayerX",200d);yield return Keys(Key.D);yield return new WaitForSeconds(.05f);
             Assert.That(game.Model.PlayerX,Is.GreaterThan(200));
         }
-        // 예고 뒤 STOP과 실제 바람 방향을 표시하며 A/D 이동량이 모델에 반영되는지 검사합니다.
-        [UnityTest] public IEnumerator Gust_WarningThenReverseShowsStop()
+        // 약풍이 끝나는 순간에만 같은 자리에서 화살표가 STOP으로 바뀌는지 확인합니다.
+        [UnityTest] public IEnumerator Gust_WarningShowsArrowUntilWindStops()
         {
-            yield return Load(16);var game=Object.FindFirstObjectByType<GustGame>();game.StartGame();game.enabled=false;
-            for(int i=0;i<228;i++){Set(game.Model,"PlayerX",200d);game.Model.Step(1d/120);}
-            Assert.That(game.Model.Warning,Is.True);game.GetComponent<GustView>().Refresh();yield return null;Capture(game,"Warning");
-            game.Model.Step(.45);Assert.That(game.Model.Warning,Is.False);Assert.That(game.Model.StopActive,Is.True);
-            double x=game.Model.PlayerX;game.Model.Step(.05,-1);Assert.That(game.Model.PlayerX,Is.LessThan(x));
-            game.GetComponent<GustView>().Refresh();yield return null;Capture(game,"Reverse");
+            yield return Load(16);
+            var game = Object.FindFirstObjectByType<GustGame>();
+            game.StartGame();
+            game.enabled = false;
+            var view = game.GetComponent<GustView>();
+            var field = game.GetComponent<MiniGameScreenUI>().field;
+            var arrow = field.Find("Wind direction").GetComponent<Image>();
+            var label = field.Find("Gust warning").GetComponent<TMP_Text>();
+            for (int i = 0; i < 360; i++)
+            {
+                Set(game.Model, "PlayerX", 200d);
+                game.Model.Step(1d / 120);
+            }
+            view.Refresh();
+            Assert.That(game.Model.Warning, Is.True);
+            Assert.That(arrow.enabled, Is.True);
+            Assert.That(label.text, Is.Empty);
+            Vector2 arrowPosition = arrow.rectTransform.anchoredPosition;
+            yield return null;
+            Capture(game, "Warning");
+
+            game.Model.Step(.45);
+            view.Refresh();
+            Assert.That(game.Model.StopActive, Is.True);
+            Assert.That(arrow.enabled, Is.False);
+            Assert.That(label.text, Is.EqualTo("STOP"));
+            Assert.That(label.rectTransform.anchoredPosition, Is.EqualTo(arrowPosition));
+            double x = game.Model.PlayerX;
+            game.Model.Step(.05, -1);
+            Assert.That(game.Model.PlayerX, Is.LessThan(x));
+            yield return null;
+            Capture(game, "Stop");
         }
+        // 무풍 구간에서 좌우 이동 없이 위아래로 떠 있는지, 일시정지와 재시작이 표시에도 반영되는지 확인합니다.
+        [UnityTest]
+        public IEnumerator Gust_PlaneFloatsDuringStopAndFreezesOnPause()
+        {
+            yield return Load(16);
+            var game = Object.FindFirstObjectByType<GustGame>();
+            game.StartGame();
+            game.enabled = false;
+            var view = game.GetComponent<GustView>();
+            var plane = (RectTransform)game.GetComponent<MiniGameScreenUI>().field.Find("Paper plane");
+            view.Refresh();
+            Vector2 start = plane.anchoredPosition;
+            Set(game.Model, "StopActive", true);
+            Field(game.Model, "phaseTimer", 3d);
+            game.Model.Step(.55);
+            view.Refresh();
+            Assert.That(plane.anchoredPosition.y, Is.GreaterThan(start.y));
+            Assert.That(plane.anchoredPosition.x, Is.EqualTo(start.x));
+            game.Model.Step(1.1);
+            view.Refresh();
+            Assert.That(plane.anchoredPosition.y, Is.LessThan(start.y));
+            Assert.That(plane.anchoredPosition.x, Is.EqualTo(start.x));
+
+            game.PauseGame();
+            Vector2 paused = plane.anchoredPosition;
+            yield return new WaitForSeconds(.1f);
+            Assert.That(plane.anchoredPosition, Is.EqualTo(paused));
+            game.ResetGame();
+            game.StartGame();
+            view.Refresh();
+            Assert.That(plane.anchoredPosition, Is.EqualTo(start));
+        }
+
         [UnityTest]
         public IEnumerator Gust_WindStreaksFollowActualDirectionAndPause()
         {
@@ -218,18 +277,31 @@ namespace GE.MiniGames.PlayModeTests
             Assert.That(streak.rectTransform.localScale.x,Is.EqualTo(-1));
             Assert.That(arrow.sprite.name,Is.EqualTo("16_wind_left_alert"));
 
-            // STOP 프레임에 모든 줄기가 끊기고, 해제되면 실제 풍향으로 새 줄기가 움직입니다.
-            Set(game.Model,"StopActive",true); Set(game.Model,"WindDirection",1);
-            Field(game.Model,"phaseTimer",1d); game.Model.Step(.05); view.Refresh();
-            Assert.That(field.GetComponentsInChildren<Image>().Where(i=>i.name.StartsWith("Wind streak")).All(i=>!i.enabled),Is.True);
-            Assert.That(field.Find("Paper plane").localScale.x,Is.EqualTo(1));
-            Assert.That(arrow.sprite.name,Is.EqualTo("16_wind_right_alert"));
-            Set(game.Model,"StopActive",false); view.Refresh();
+            // 두 STOP 분기 모두 풍향을 숨기고, 무풍이 끝나는 프레임에 화살표와 바람 줄기를 복원합니다.
+            var label = field.Find("Gust warning").GetComponent<TMP_Text>();
+            Assert.That(label.text, Is.Empty);
+            foreach (int direction in new[] { -1, 1 })
+            {
+                Set(game.Model, "StopActive", true);
+                Set(game.Model, "WindDirection", direction);
+                Field(game.Model, "phaseTimer", 1d);
+                game.Model.Step(.05);
+                view.Refresh();
+                Assert.That(arrow.enabled, Is.False);
+                Assert.That(label.text, Is.EqualTo("STOP"));
+                Assert.That(field.GetComponentsInChildren<Image>().Where(i=>i.name.StartsWith("Wind streak")).All(i=>!i.enabled),Is.True);
+                Assert.That(field.Find("Paper plane").localScale.x, Is.EqualTo(1));
+                Field(game.Model, "phaseTimer", 0d);
+                game.Model.Step(1d / 120);
+                view.Refresh();
+                Assert.That(arrow.enabled, Is.True);
+                Assert.That(label.text, Is.Empty);
+            }
             Assert.That(streak.enabled,Is.True);
-            Assert.That(streak.rectTransform.localScale.x,Is.EqualTo(1));
+            Assert.That(streak.rectTransform.localScale.x,Is.EqualTo(-1));
             x=streak.rectTransform.anchoredPosition.x;
             game.Model.Step(.1); view.Refresh();
-            Assert.That(streak.rectTransform.anchoredPosition.x,Is.GreaterThan(x));
+            Assert.That(streak.rectTransform.anchoredPosition.x,Is.LessThan(x));
             Capture(game,"WindPixel");
             game.PauseGame();
             var paused=streak.rectTransform.anchoredPosition;

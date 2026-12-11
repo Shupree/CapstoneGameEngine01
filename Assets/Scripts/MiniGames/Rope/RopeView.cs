@@ -1,5 +1,4 @@
 using System.Collections.Generic;
-using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -12,12 +11,13 @@ namespace GE.MiniGames.Rope
         [SerializeField] private Sprite[] blockArt;
         [SerializeField] private Sprite indicatorArt;
         private readonly List<Image> indicators = new List<Image>();
-        [SerializeField] private TMP_Text timer;
+        private RawImage countdown;
+        private Texture[] numbers;
         private readonly List<Image> blocks = new List<Image>();
 
         // 씬의 스프라이트 순서는 모델의 박스 번호 1~8과 같습니다.
-        public void Configure(RopeGame owner, RectTransform playfield, RectTransform board, Sprite[] sprites, Sprite indicator, TMP_Text clock)
-        { game=owner; field=playfield; pivot=board; blockArt=sprites; indicatorArt=indicator; timer=clock; }
+        public void Configure(RopeGame owner, RectTransform playfield, RectTransform board, Sprite[] sprites, Sprite indicator)
+        { game=owner; field=playfield; pivot=board; blockArt=sprites; indicatorArt=indicator; }
 
         private void LateUpdate() => Refresh();
         public void Refresh()
@@ -43,7 +43,38 @@ namespace GE.MiniGames.Rope
                 Draw(index++,pivot,b,pos,0);
             }
             for(int i=index;i<blocks.Count;i++) blocks[i].gameObject.SetActive(false);
-            timer.text = $"{model.TimeLeft:F1}";
+            DrawCountdown(model);
+        }
+
+        // 마지막 상자가 나온 뒤 매초 공통 숫자 원화를 화면 가운데에 그대로 표시합니다.
+        private void DrawCountdown(RopeModel model)
+        {
+            if (model.HoldTimeLeft <= 0 || model.Result != RopeStep.Running)
+            {
+                if (countdown != null) countdown.gameObject.SetActive(false);
+                return;
+            }
+
+            if (countdown == null)
+            {
+                numbers = game.GetComponent<MiniGameScreenUI>().numbers;
+                var digit = new GameObject("Balance countdown", typeof(RectTransform), typeof(RawImage));
+                digit.layer = field.gameObject.layer;
+                digit.transform.SetParent(field, false);
+                countdown = digit.GetComponent<RawImage>();
+                countdown.raycastTarget = false;
+                countdown.rectTransform.anchoredPosition = Vector2.zero;
+            }
+
+            int seconds = Mathf.CeilToInt((float)model.HoldTimeLeft);
+            var texture = numbers[seconds];
+            if (countdown.texture != texture)
+            {
+                countdown.texture = texture;
+                countdown.rectTransform.sizeDelta = new Vector2(texture.width, texture.height) * 3;
+            }
+            countdown.gameObject.SetActive(true);
+            countdown.transform.SetAsLastSibling();
         }
 
         // 좌우 1픽셀 점선은 슬라이스로 보호하고, 원본 높이는 필드 마스크로 잘라냅니다.

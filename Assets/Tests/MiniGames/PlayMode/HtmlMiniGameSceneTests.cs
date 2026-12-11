@@ -45,12 +45,69 @@ namespace GE.MiniGames.PlayModeTests
         private static void Field(object model, string name, object value) => model.GetType().GetField(name, BindingFlags.Instance | BindingFlags.NonPublic).SetValue(model, value);
         private static object Snapshot(MiniGameController game)
         {
-            if (game is RopeGame rope) return rope.Model.TimeLeft;
+            if (game is RopeGame rope) return (rope.Model.Angle, rope.Progress, rope.Model.HoldTimeLeft);
             if (game is FlyGame fly) return fly.Model.Position;
             if (game is SafeZoneGame safe) return (safe.Model.Player, safe.Model.Dodged); // 정지 중 이동과 회피 집계가 함께 멈추는지 확인합니다.
             return ((StackGame)game).Model.Current;
         }
         [UnityTest] public IEnumerator Rope_CommonLifecycleAndViewport() { yield return Common(10); }
+        // 실제 씬에서 마지막 상자의 생성, 정지/재개, 성공 통지와 재시도 표시를 함께 확인합니다.
+        [UnityTest]
+        public IEnumerator Rope_FinalCountdownStartsOnLastSpawn()
+        {
+            yield return Load(10);
+            var game = Object.FindFirstObjectByType<RopeGame>();
+            var view = game.GetComponent<RopeView>();
+            var screen = game.GetComponent<MiniGameScreenUI>();
+            game.StartGame();
+            int results = 0;
+            game.Completed += _ => results++;
+            view.Refresh();
+            Assert.That(game.Progress, Is.Zero);
+            Assert.That(screen.field.Find("Balance countdown"), Is.Null);
+            // 생성과 착지는 모델에서 진행하고, 판만 고정해 마지막 생성 틱까지 이동합니다.
+            for (int tick = 0; tick < 1600 && game.Progress < 18; tick++)
+            {
+                Set(game.Model, "Angle", 0d);
+                Field(game.Model, "velocity", 0d);
+                game.Model.Step(1d / 60, 0);
+            }
+            view.Refresh();
+            Assert.That(game.Progress, Is.EqualTo(18));
+            Assert.That(game.State, Is.EqualTo(MiniGameState.Playing));
+            var clock = screen.field.Find("Balance countdown").GetComponent<RawImage>();
+            Assert.That(clock.gameObject.activeSelf, Is.True);
+            Assert.That(clock.rectTransform.anchoredPosition, Is.EqualTo(Vector2.zero));
+            Assert.That(clock.texture, Is.SameAs(screen.numbers[5]));
+            Assert.That(clock.texture.name, Is.EqualTo("ui_2d_5"));
+            // 화면 중앙에는 외곽선 없이 공통 숫자 원화만 표시합니다.
+            Assert.That(clock.GetComponent<Outline>(), Is.Null);
+            Capture(game, "FinalHold");
+            game.PauseGame();
+            yield return new WaitForSeconds(.1f);
+            Assert.That(game.Model.HoldTimeLeft, Is.EqualTo(5));
+            game.ResumeGame();
+            // 일시정지 후 재개해도 정확히 60틱마다 5부터 1까지 공통 원화를 차례로 사용합니다.
+            for (int tick = 1; tick <= 299; tick++)
+            {
+                Set(game.Model, "Angle", 0d);
+                Field(game.Model, "velocity", 0d);
+                game.Model.Step(1d / 60, 0);
+                view.Refresh();
+                Assert.That(clock.texture, Is.SameAs(screen.numbers[5 - tick / 60]));
+                Assert.That(game.Progress, Is.EqualTo(18));
+            }
+            Assert.That(results, Is.Zero);
+            yield return new WaitForSeconds(.2f);
+            Assert.That(game.State, Is.EqualTo(MiniGameState.Succeeded));
+            Assert.That(clock.gameObject.activeSelf, Is.False);
+            Assert.That(results, Is.EqualTo(1));
+            game.StartGame();
+            view.Refresh();
+            Assert.That(game.Progress, Is.Zero);
+            Assert.That(clock.gameObject.activeSelf, Is.False);
+        }
+
         // 낙하와 적재가 실제 씬의 교체 View에도 표시되는 시점을 캡처합니다.
         // 기울어진 판 위에서도 경로 폭과 상자 폭이 같고 낙하 중에는 높이만 변해야 합니다.
         [UnityTest] public IEnumerator Rope_SlicedIndicatorMatchesVerticalDrop()
@@ -190,15 +247,48 @@ namespace GE.MiniGames.PlayModeTests
             yield return Keys(Key.R); yield return Keys(); int results = 0; game.Completed += _ => results++;
             for (int i = 1; i <= 5; i++)
             {
-                yield return Keys(); Set(game.Model, "Position", game.Model.Swatter);
+                yield return Keys(); Set(game.Model, "Position", game.Model.StrikeCenter);
                 yield return Keys(Key.Space); Assert.That(game.Model.Hits, Is.EqualTo(i));
-                Set(game.Model, "Position", game.Model.Swatter); yield return Keys(Key.Space); Assert.That(game.Model.Hits, Is.EqualTo(i));
+                // 후딜레이가 끝나도 Space를 계속 누르면 새 타격이 발생하지 않습니다.
+                game.Model.Step(.5f, 0, 0);
+                Set(game.Model, "Position", game.Model.StrikeCenter);
+                yield return Keys(Key.Space); Assert.That(game.Model.Hits, Is.EqualTo(i));
             }
             Assert.That(game.State, Is.EqualTo(MiniGameState.Succeeded)); Assert.That(results, Is.EqualTo(1));
             // 다섯 번째 파리도 성공 화면이 열린 뒤 모델 시간에 맞춰 떠오릅니다.
             yield return new WaitForSeconds(.2f);
             Assert.That(game.GetComponent<MiniGameScreenUI>().field.Find("Ghost 4").GetComponent<Image>().enabled,Is.True);
         }
+        // 씬의 실제 그림자 자리에 내려찍고 일시정지 동안 고정한 뒤 원래 높이로 복귀합니다.
+        [UnityTest]
+        public IEnumerator Fly_SpaceLandsOnShadowAndPauseFreezesRecovery()
+        {
+            yield return Load(17);
+            var game = Object.FindFirstObjectByType<FlyGame>();
+            var field = game.GetComponent<MiniGameScreenUI>().field;
+            var tool = (RectTransform)field.Find("Swatter");
+            var shadow = (RectTransform)field.Find("Swatter shadow");
+            yield return Keys(Key.R);
+            yield return Keys();
+            Vector2 raised = tool.anchoredPosition;
+            Vector2 landing = shadow.anchoredPosition;
+            Assert.That(landing.y, Is.LessThan(raised.y));
+            Set(game.Model, "Position", new Vector2(40, 40));
+            yield return Keys(Key.Space, Key.D);
+            Assert.That(tool.anchoredPosition, Is.EqualTo(landing));
+            Assert.That(shadow.anchoredPosition, Is.EqualTo(landing));
+            Assert.That(game.Model.Hits, Is.Zero);
+            game.PauseGame();
+            yield return Keys();
+            yield return new WaitForSeconds(.55f);
+            Assert.That(tool.anchoredPosition, Is.EqualTo(landing));
+            game.ResumeGame();
+            game.Model.Step(.5f, 0, 0);
+            game.GetComponent<FlyView>().Refresh();
+            Assert.That(tool.anchoredPosition, Is.EqualTo(raised));
+            Assert.That(shadow.anchoredPosition, Is.EqualTo(landing));
+        }
+
         [UnityTest]
         public IEnumerator Fly_GhostRisesAndFadesFromTheCatchPoint()
         {
@@ -219,7 +309,7 @@ namespace GE.MiniGames.PlayModeTests
                 Assert.That(image.rectTransform.rect.size,Is.EqualTo(image.sprite.rect.size*.7f));
 
             // 타격 원점은 파리채 머리와 정렬되며 새 파리 위치가 아니라 잡힌 파리 위치에서 연출을 시작합니다.
-            Set(model,"Swatter",new Vector2(264,120)); Set(model,"Position",new Vector2(260,116));
+            Set(model,"Swatter",new Vector2(254,105)); Set(model,"Position",new Vector2(260,116));
             Assert.That(model.Swing(),Is.True);
             view.Refresh();
             Assert.That(corpse.sprite.name,Is.EqualTo("17_fly_death"));

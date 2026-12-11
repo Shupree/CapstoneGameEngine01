@@ -496,10 +496,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: "A / D\uB97C \uB20C\uB7EC \uD310\uC758 \uADE0\uD615\uC744 \uC870\uC808\uD558\uC138\uC694.\n\uACF5\uC744
-    \uD310 \uC704\uC5D0 \uC62C\uB9B0 \uCC44 5\uCD08 \uBC84\uD2F0\uBA74 \uC131\uACF5!\n\uACF5\uC774
-    \uB5A8\uC5B4\uC9C0\uAC70\uB098 \uD310\uC774 48\uB3C4 \uC774\uC0C1 \uAE30\uC6B8\uBA74
-    \uC2E4\uD328\uD569\uB2C8\uB2E4."
+  m_text: "A / D를 눌러 판의 균형을 조절하세요.\n상자 18개가 모두 나오면 5초 더 버티세요!\n물건이 떨어지거나 판이 46도 이상 기울면 실패합니다."
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: f8782cba8b704ed49bf435c8253a11cb, type: 2}
   m_sharedMaterial: {fileID: -2973578631793493199, guid: f8782cba8b704ed49bf435c8253a11cb, type: 2}
@@ -1290,11 +1287,8 @@ MonoBehaviour:
   keyboardStartAndRetry: 1
   showOverlays: 1
   gameTitle: "\uC911\uC2EC\uC7A1\uAE30"
-  progressLabel: "\uBC84\uD2F4 \uC2DC\uAC04"
-  instructions: "A / D\uB97C \uB20C\uB7EC \uD310\uC758 \uADE0\uD615\uC744 \uC870\uC808\uD558\uC138\uC694.\n\uACF5\uC744
-    \uD310 \uC704\uC5D0 \uC62C\uB9B0 \uCC44 5\uCD08 \uBC84\uD2F0\uBA74 \uC131\uACF5!\n\uACF5\uC774
-    \uB5A8\uC5B4\uC9C0\uAC70\uB098 \uD310\uC774 48\uB3C4 \uC774\uC0C1 \uAE30\uC6B8\uBA74
-    \uC2E4\uD328\uD569\uB2C8\uB2E4."
+  progressLabel: "생성한 상자"
+  instructions: "A / D를 눌러 판의 균형을 조절하세요.\n상자 18개가 모두 나오면 5초 더 버티세요!\n물건이 떨어지거나 판이 46도 이상 기울면 실패합니다."
 --- !u!114 &961013719
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -1320,7 +1314,6 @@ MonoBehaviour:
   - {fileID: 21300000, guid: 54ef693337331ca4c864c37cb6f1552d, type: 3}
   - {fileID: 21300000, guid: 4e801ea7042da35478cf7875d24d7b0e, type: 3}
   - {fileID: 21300000, guid: f5de363aaab38804faddbee4bc36b428, type: 3}
-  timer: {fileID: 1479586540}
 --- !u!114 &961013720
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -1431,8 +1424,7 @@ MonoBehaviour:
   ready: {fileID: 1573846058}
   timer: {fileID: 1184258985}
   startTitle: "\uC911\uC2EC\uC7A1\uAE30"
-  startGoal: "\uBB3C\uAC74\uC744 \uB5A8\uC5B4\uB728\uB9AC\uC9C0 \uC54A\uACE0 {0}\uCD08
-    \uBC84\uD2F0\uAE30"
+  startGoal: "물건 {0}개 생성, 5초 버티기"
   startControls: "A/D \uADE0\uD615 \uC870\uC808"
   startPanel: {fileID: 1576072788}
   externalLives: 0
@@ -3475,143 +3467,6 @@ CanvasGroup:
   m_Interactable: 1
   m_BlocksRaycasts: 1
   m_IgnoreParentGroups: 0
---- !u!1 &1479586538
-GameObject:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  serializedVersion: 6
-  m_Component:
-  - component: {fileID: 1479586539}
-  - component: {fileID: 1479586541}
-  - component: {fileID: 1479586540}
-  m_Layer: 5
-  m_Name: Balance time
-  m_TagString: Untagged
-  m_Icon: {fileID: 0}
-  m_NavMeshLayer: 0
-  m_StaticEditorFlags: 0
-  m_IsActive: 0
---- !u!224 &1479586539
-RectTransform:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1479586538}
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: 0}
-  m_LocalScale: {x: 1, y: 1, z: 1}
-  m_ConstrainProportionsScale: 0
-  m_Children: []
-  m_Father: {fileID: 1944956654}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
-  m_AnchorMin: {x: 0.5, y: 0.5}
-  m_AnchorMax: {x: 0.5, y: 0.5}
-  m_AnchoredPosition: {x: 40, y: 33}
-  m_SizeDelta: {x: 18, y: 8}
-  m_Pivot: {x: 0.5, y: 0.5}
---- !u!114 &1479586540
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1479586538}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: f4688fdb7df04437aeb418b961361dc5, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Unity.TextMeshPro::TMPro.TextMeshProUGUI
-  m_Material: {fileID: 0}
-  m_Color: {r: 1, g: 1, b: 1, a: 1}
-  m_RaycastTarget: 0
-  m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
-  m_Maskable: 1
-  m_OnCullStateChanged:
-    m_PersistentCalls:
-      m_Calls: []
-  m_text: 18.0
-  m_isRightToLeft: 0
-  m_fontAsset: {fileID: 11400000, guid: f8782cba8b704ed49bf435c8253a11cb, type: 2}
-  m_sharedMaterial: {fileID: -2973578631793493199, guid: f8782cba8b704ed49bf435c8253a11cb, type: 2}
-  m_fontSharedMaterials: []
-  m_fontMaterial: {fileID: 0}
-  m_fontMaterials: []
-  m_fontColor32:
-    serializedVersion: 2
-    rgba: 4283448876
-  m_fontColor: {r: 0.17254902, g: 0.24313726, b: 0.3137255, a: 1}
-  m_enableVertexGradient: 0
-  m_colorMode: 3
-  m_fontColorGradient:
-    topLeft: {r: 1, g: 1, b: 1, a: 1}
-    topRight: {r: 1, g: 1, b: 1, a: 1}
-    bottomLeft: {r: 1, g: 1, b: 1, a: 1}
-    bottomRight: {r: 1, g: 1, b: 1, a: 1}
-  m_fontColorGradientPreset: {fileID: 0}
-  m_spriteAsset: {fileID: 0}
-  m_tintAllSprites: 0
-  m_StyleSheet: {fileID: 0}
-  m_TextStyleHashCode: -1183493901
-  m_overrideHtmlColors: 0
-  m_faceColor:
-    serializedVersion: 2
-    rgba: 4294967295
-  m_fontSize: 5
-  m_fontSizeBase: 5
-  m_fontWeight: 400
-  m_enableAutoSizing: 0
-  m_fontSizeMin: 18
-  m_fontSizeMax: 72
-  m_fontStyle: 0
-  m_HorizontalAlignment: 2
-  m_VerticalAlignment: 512
-  m_textAlignment: 65535
-  m_characterSpacing: 0
-  m_characterHorizontalScale: 1
-  m_wordSpacing: 0
-  m_lineSpacing: 0
-  m_lineSpacingMax: 0
-  m_paragraphSpacing: 0
-  m_charWidthMaxAdj: 0
-  m_TextWrappingMode: 1
-  m_wordWrappingRatios: 0.4
-  m_overflowMode: 0
-  m_linkedTextComponent: {fileID: 0}
-  parentLinkedComponent: {fileID: 0}
-  m_enableKerning: 0
-  m_ActiveFontFeatures: 6e72656b
-  m_enableExtraPadding: 0
-  checkPaddingRequired: 0
-  m_isRichText: 1
-  m_EmojiFallbackSupport: 1
-  m_parseCtrlCharacters: 1
-  m_isOrthographic: 1
-  m_isCullingEnabled: 0
-  m_horizontalMapping: 0
-  m_verticalMapping: 0
-  m_uvLineOffset: 0
-  m_geometrySortingOrder: 0
-  m_IsTextObjectScaleStatic: 0
-  m_VertexBufferAutoSizeReduction: 0
-  m_useMaxVisibleDescender: 1
-  m_pageToDisplay: 1
-  m_margin: {x: 0, y: 0, z: 0, w: 0}
-  m_isUsingLegacyAnimationComponent: 0
-  m_isVolumetricText: 0
-  m_hasFontAssetChanged: 0
-  m_baseMaterial: {fileID: 0}
-  m_maskOffset: {x: 0, y: 0, z: 0, w: 0}
---- !u!222 &1479586541
-CanvasRenderer:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1479586538}
-  m_CullTransparentMesh: 1
 --- !u!1 &1481595264
 GameObject:
   m_ObjectHideFlags: 0
@@ -3866,9 +3721,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: "\uC911\uC2EC\uC7A1\uAE30\n\uBAA9\uD45C: \uBB3C\uAC74\uC744 \uB5A8\uC5B4\uB728\uB9AC\uC9C0
-    \uC54A\uACE0 18\uCD08 \uBC84\uD2F0\uAE30\n\uC870\uC791: A/D \uADE0\uD615 \uC870\uC808
-    \xB7 R \uC2DC\uC791"
+  m_text: "중심잡기\n목표: 물건 18개 생성, 5초 버티기\n조작: A/D 균형 조절 · R 시작"
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: 69666f9ff15e30b42bd607938e3cdc96, type: 2}
   m_sharedMaterial: {fileID: 4344454410503692825, guid: 69666f9ff15e30b42bd607938e3cdc96, type: 2}
@@ -4114,8 +3967,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: "A/D \uADE0\uD615 \uC870\uC808 \xB7 \uBB3C\uAC74 \uC720\uC9C0 \xB7 18\uCD08
-    \uBC84\uD2F0\uAE30"
+  m_text: "A/D 균형 조절 · 물건 18개 · 5초 버티기"
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: 6c368e90ed3d69c4e948e9a37b3d5b79, type: 2}
   m_sharedMaterial: {fileID: -2519454883644831193, guid: 6c368e90ed3d69c4e948e9a37b3d5b79, type: 2}
@@ -4784,7 +4636,6 @@ RectTransform:
   m_Children:
   - {fileID: 1414065842}
   - {fileID: 223736157}
-  - {fileID: 1479586539}
   m_Father: {fileID: 1122983425}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0.5, y: 0.5}
