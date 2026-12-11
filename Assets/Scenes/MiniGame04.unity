@@ -176,7 +176,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: "SPACE \uC810\uD504 / S \uC219\uC774\uAE30 \xB7 12600 \uAC70\uB9AC \uB2EC\uB9AC\uAE30"
+  m_text: "SPACE \uC810\uD504 / S \uC219\uC774\uAE30 \u00B7 \uAE43\uBC1C\uAE4C\uC9C0 \uB2EC\uB9AC\uAE30"
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: 6c368e90ed3d69c4e948e9a37b3d5b79, type: 2}
   m_sharedMaterial: {fileID: -2519454883644831193, guid: 6c368e90ed3d69c4e948e9a37b3d5b79, type: 2}
@@ -934,9 +934,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: "\uD06C\uB86C \uACF5\uB8E1\n\uBAA9\uD45C: \uAC70\uB9AC 12600\uAE4C\uC9C0
-    \uB2EC\uB9AC\uAE30\n\uC870\uC791: SPACE \uC810\uD504 / S \uC219\uC774\uAE30 \xB7
-    R \uC2DC\uC791"
+  m_text: "\uC7A5\uC560\uBB3C \uB2EC\uB9AC\uAE30\n\uBAA9\uD45C: \uBC14\uC704\uC640 \uC0C8\uB97C \uD53C\uD574 \uAE43\uBC1C\uAE4C\uC9C0 \uB2EC\uB9AC\uAE30\n\uC870\uC791: SPACE \uC810\uD504 / S \uC219\uC774\uAE30 \u00B7 R \uC2DC\uC791"
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: 32c3129482ec3f94fb48e248d9e7730e, type: 2}
   m_sharedMaterial: {fileID: -3701708108301646497, guid: 32c3129482ec3f94fb48e248d9e7730e, type: 2}
@@ -1769,12 +1767,9 @@ MonoBehaviour:
   prompt: {fileID: 1155764241}
   keyboardStartAndRetry: 1
   showOverlays: 1
-  gameTitle: "\uD06C\uB86C \uACF5\uB8E1 \uAC8C\uC784"
+  gameTitle: "\uC7A5\uC560\uBB3C \uB2EC\uB9AC\uAE30"
   progressLabel: "\uAC70\uB9AC"
-  instructions: "SPACE  \uC810\uD504\n\uC7A5\uC560\uBB3C\uC744 \uD53C\uD574 \uBAA9\uD45C
-    \uAE43\uBC1C\uAE4C\uC9C0 \uB2EC\uB9AC\uC138\uC694.\n\uB0AE\uC740 \uC0C8\uB294
-    \uC810\uD504\uD558\uACE0 \uB192\uC740 \uC0C8\uB294 \uC544\uB798\uB85C \uD1B5\uACFC\uD558\uC138\uC694.\n\uC7A5\uC560\uBB3C\uC5D0
-    \uB2FF\uC73C\uBA74 \uC2E4\uD328\uD569\uB2C8\uB2E4."
+  instructions: "SPACE \uC810\uD504 / S \uB204\uB974\uB294 \uB3D9\uC548 \uC219\uC774\uAE30\n\uBC14\uC704\uC640 \uC0C8\uB97C \uD53C\uD574 \uAE43\uBC1C\uAE4C\uC9C0 \uB2EC\uB9AC\uC138\uC694.\n\uB0AE\uC740 \uC0C8\uB294 \uC810\uD504, \uC911\uAC04 \uC0C8\uB294 \uC810\uD504 \uB610\uB294 \uC219\uC774\uAE30, \uB192\uC740 \uC0C8\uB294 \uADF8\uB300\uB85C \uD1B5\uACFC\uD558\uC138\uC694.\n\uC7A5\uC560\uBB3C\uC5D0 \uB2FF\uC73C\uBA74 \uC2E4\uD328\uD569\uB2C8\uB2E4."
 --- !u!114 &616645153
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -1914,8 +1909,8 @@ MonoBehaviour:
   - {fileID: 1423270054}
   ready: {fileID: 499686379}
   timer: {fileID: 1912341610}
-  startTitle: "\uD06C\uB86C \uACF5\uB8E1"
-  startGoal: "\uAC70\uB9AC {0}\uAE4C\uC9C0 \uB2EC\uB9AC\uAE30"
+  startTitle: "\uC7A5\uC560\uBB3C \uB2EC\uB9AC\uAE30"
+  startGoal: "\uBC14\uC704\uC640 \uC0C8\uB97C \uD53C\uD574 \uAE43\uBC1C\uAE4C\uC9C0 \uB2EC\uB9AC\uAE30"
   startControls: "SPACE \uC810\uD504 / S \uC219\uC774\uAE30"
   startPanel: {fileID: 500403030}
   externalLives: 0
@@ -3312,7 +3307,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: "Spacebar\uB85C \uC2DC\uC791"
+  m_text: "R\uB85C \uC2DC\uC791"
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: f8782cba8b704ed49bf435c8253a11cb, type: 2}
   m_sharedMaterial: {fileID: -2973578631793493199, guid: f8782cba8b704ed49bf435c8253a11cb, type: 2}
@@ -4126,7 +4121,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: "\uD06C\uB86C \uACF5\uB8E1 \uAC8C\uC784"
+  m_text: "\uC7A5\uC560\uBB3C \uB2EC\uB9AC\uAE30"
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: f8782cba8b704ed49bf435c8253a11cb, type: 2}
   m_sharedMaterial: {fileID: -2973578631793493199, guid: f8782cba8b704ed49bf435c8253a11cb, type: 2}
@@ -5308,10 +5303,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: "SPACE  \uC810\uD504\n\uC7A5\uC560\uBB3C\uC744 \uD53C\uD574 \uBAA9\uD45C
-    \uAE43\uBC1C\uAE4C\uC9C0 \uB2EC\uB9AC\uC138\uC694.\n\uB0AE\uC740 \uC0C8\uB294
-    \uC810\uD504\uD558\uACE0 \uB192\uC740 \uC0C8\uB294 \uC544\uB798\uB85C \uD1B5\uACFC\uD558\uC138\uC694.\n\uC7A5\uC560\uBB3C\uC5D0
-    \uB2FF\uC73C\uBA74 \uC2E4\uD328\uD569\uB2C8\uB2E4."
+  m_text: "SPACE \uC810\uD504 / S \uB204\uB974\uB294 \uB3D9\uC548 \uC219\uC774\uAE30\n\uBC14\uC704\uC640 \uC0C8\uB97C \uD53C\uD574 \uAE43\uBC1C\uAE4C\uC9C0 \uB2EC\uB9AC\uC138\uC694.\n\uB0AE\uC740 \uC0C8\uB294 \uC810\uD504, \uC911\uAC04 \uC0C8\uB294 \uC810\uD504 \uB610\uB294 \uC219\uC774\uAE30, \uB192\uC740 \uC0C8\uB294 \uADF8\uB300\uB85C \uD1B5\uACFC\uD558\uC138\uC694.\n\uC7A5\uC560\uBB3C\uC5D0 \uB2FF\uC73C\uBA74 \uC2E4\uD328\uD569\uB2C8\uB2E4."
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: f8782cba8b704ed49bf435c8253a11cb, type: 2}
   m_sharedMaterial: {fileID: -2973578631793493199, guid: f8782cba8b704ed49bf435c8253a11cb, type: 2}
@@ -5463,7 +5455,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: DINO RUN
+  m_text: "RUN"
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: f8782cba8b704ed49bf435c8253a11cb, type: 2}
   m_sharedMaterial: {fileID: -2973578631793493199, guid: f8782cba8b704ed49bf435c8253a11cb, type: 2}

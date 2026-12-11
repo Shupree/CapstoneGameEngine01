@@ -50,7 +50,7 @@ namespace GE.MiniGames.Editor
                 case 11: kind = "Fishing"; titleText = "낚시"; controls = "SPACE  연타     TAB  일시정지"; hint = "영역 안에 물고기를 유지하세요."; progressLabel = "포획"; break;
                 case 16: kind = "Gust"; titleText = "강풍 버티기"; controls = "A / D  연타     TAB  일시정지"; hint = "바람 방향을 보고 양쪽 벽을 피하세요."; progressLabel = "버틴 시간"; break;
                 case 15: kind = "Tomato"; titleText = "토마토 받기"; controls = "A / D  이동     TAB  일시정지"; hint = "빨간 토마토는 받고 회색 돌은 피하세요."; progressLabel = "받은 토마토"; break;
-                default: kind = "DeadPixel"; titleText = "틀린그림 찾기"; controls = "W A S D  선택     SPACE  확인"; hint = "색이 밝은 한 칸을 찾아 확인하세요."; progressLabel = "찾음"; break;
+                default: kind = "DeadPixel"; titleText = "밝은 칸 찾기"; controls = "W A S D  선택     SPACE  확인"; hint = "색이 밝은 한 칸을 찾아 확인하세요."; progressLabel = "찾음"; break;
             }
             string artPath = "Assets/MiniGames/" + kind; Directory.CreateDirectory(artPath); AssetDatabase.Refresh();
             var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
@@ -271,6 +271,7 @@ namespace GE.MiniGames.Editor
         }
 
         // 전용 정적 한글 폰트만 생성해 공용 폰트와 다른 미니게임 에셋에 영향을 주지 않습니다.
+        // 씬을 다시 생성할 때도 원화에 맞춘 안내와 결과 글자를 포함합니다.
         private static TMP_FontAsset CreateFont(string instructions, string artPath)
         {
             string path = artPath + "/UI SDF.asset";
@@ -278,7 +279,7 @@ namespace GE.MiniGames.Editor
             var source = AssetDatabase.LoadAssetAtPath<Font>("Assets/TextMesh Pro/Resources/SpoqaHanSansNeo-Regular.ttf");
             var font = TMP_FontAsset.CreateFontAsset(source, 64, 6, GlyphRenderMode.SDFAA, 1024, 1024, AtlasPopulationMode.Dynamic, false);
             string chars = new string(Enumerable.Range(32, 95).Select(x => (char)x).ToArray()) + instructions +
-                "야구 낚시 강풍 버티기 토마토 받기 틀린그림 찾기 불량 화소 타격 포획 버틴 시간 받은 찾음 남은 시간 초 왼쪽으로 부는 바람 이동 일시정지 확인 선택 연타 타이밍이 빗나갔습니다 너무 일찍 휘둘렀습니다 공을 놓쳤습니다 7번 모두 타격했습니다 포획 성공 시간 초과 6초 동안 버텼습니다 벽에 부딪혔습니다 토마토 7개를 모두 받았습니다 돌을 받았습니다 토마토를 놓쳤습니다 15개 모두 찾았습니다 틀렸습니다 공 중심이 초록 원 안에 있을 때 누르세요 영역 안에 물고기를 유지하세요 너무 많이 눌러도 오른쪽 벽에 부딪힙니다 빨간 토마토는 받고 회색 돌은 피하세요 색이 밝은 한 칸을 찾아 확인하세요" +
+                "야구 낚시 강풍 버티기 토마토 받기 밝은 칸 찾기 불량 화소 타격 포획 버틴 시간 받은 찾음 남은 시간 초 왼쪽으로 부는 바람 이동 일시정지 확인 선택 연타 타이밍이 빗나갔습니다 너무 일찍 휘둘렀습니다 공을 놓쳤습니다 7번 모두 타격했습니다 포획 성공 시간 초과 6초 동안 버텼습니다 벽에 부딪혔습니다 토마토 7개를 모두 받았습니다 돌을 받았습니다 토마토를 놓쳤습니다 15개 모두 찾았습니다 틀렸습니다 공 중심이 초록 원 안에 있을 때 누르세요 영역 안에 물고기를 유지하세요 너무 많이 눌러도 오른쪽 벽에 부딪힙니다 빨간 토마토는 받고 회색 돌은 피하세요 색이 밝은 한 칸을 찾아 확인하세요" +
                 "로 시작 대기 중 일시정지 으로 재개 현재 위치와 진행도는 유지됩니다 다시 도전! 를 놓고 다시 눌러 재시도 진행 대기 중 성공!";
             chars = new string(chars.Where(c => !char.IsControl(c)).Distinct().ToArray());
             if (!font.TryAddCharacters(chars, out string missing)) throw new InvalidOperationException("Missing glyphs: " + missing);

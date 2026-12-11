@@ -22,7 +22,7 @@ namespace GE.MiniGames.Dino
         public override int Target => Mathf.CeilToInt(Model?.Rules.GoalDistance ?? rules.GoalDistance);
         // 실제 모델의 조작·목표·실패 조건을 안내하며, 공통 시작 화면과 씬 전용 View가 이 문구를 사용합니다.
         public override string StartInstructions =>
-            $"SPACE 점프 / S 누르는 동안 숙이기\n장애물을 피해 목표 깃발까지 달리세요.\n낮은 새는 점프, 중간 새는 점프 또는 숙이기, 높은 새는 그대로 통과하세요.\n장애물에 닿으면 실패합니다.";
+            $"SPACE 점프 / S 누르는 동안 숙이기\n바위와 새를 피해 깃발까지 달리세요.\n낮은 새는 점프, 중간 새는 점프 또는 숙이기, 높은 새는 그대로 통과하세요.\n장애물에 닿으면 실패합니다.";
 
         public void Configure(DinoRules settings, DinoArt appearance) { rules = settings; art = appearance; }
         protected override void OnResetGame()

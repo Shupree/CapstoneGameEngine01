@@ -2300,11 +2300,7 @@ MonoBehaviour:
   showOverlays: 1
   gameTitle: "\uAC15\uD48D \uBC84\uD2F0\uAE30"
   progressLabel: "\uBC84\uD2F4 \uC2DC\uAC04"
-  instructions: "\uBC14\uB78C\uC774 \uC67C\uCABD\uC73C\uB85C \uBC00\uC5B4\uB0C5\uB2C8\uB2E4.\nSPACE\uB97C
-    \uD55C \uBC88 \uB204\uB97C \uB54C\uB9C8\uB2E4 \uC624\uB978\uCABD\uC73C\uB85C
-    \uC774\uB3D9\uD569\uB2C8\uB2E4.\n\uB204\uB974\uB294 \uAC04\uACA9\uC744 \uC870\uC808\uD574
-    6\uCD08 \uBC84\uD2F0\uC138\uC694.\n\uC5B4\uB290 \uCABD\uC774\uB4E0 \uBCBD\uC5D0
-    \uB2FF\uC73C\uBA74 \uC2E4\uD328\uD569\uB2C8\uB2E4."
+  instructions: "\uBC14\uB78C\uC774 \uC67C\uCABD\uC73C\uB85C \uBC00\uC5B4\uB0C5\uB2C8\uB2E4.\nA / D\uB97C \uC5F0\uD0C0\uD574 \uC88C\uC6B0\uB85C \uC774\uB3D9\uD558\uC138\uC694.\nSTOP \uC911\uC5D0\uB294 \uBC14\uB78C\uC5D0 \uBC00\uB9AC\uC9C0 \uC54A\uC2B5\uB2C8\uB2E4. 18\uCD08 \uB3D9\uC548 \uBC84\uD2F0\uC138\uC694.\n\uC5B4\uB290 \uCABD\uC774\uB4E0 \uBCBD\uC5D0 \uB2FF\uC73C\uBA74 \uC2E4\uD328\uD569\uB2C8\uB2E4."
 --- !u!114 &498904044
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -2511,7 +2507,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: "SPACE  \uC5F0\uD0C0     TAB  \uC77C\uC2DC\uC815\uC9C0"
+  m_text: "A / D  \uC5F0\uD0C0     TAB  \uC77C\uC2DC\uC815\uC9C0"
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: f8782cba8b704ed49bf435c8253a11cb, type: 2}
   m_sharedMaterial: {fileID: -2973578631793493199, guid: f8782cba8b704ed49bf435c8253a11cb, type: 2}
@@ -3583,9 +3579,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: "\uAC15\uD48D \uBC84\uD2F0\uAE30\n\uBAA9\uD45C: \uBCBD\uC5D0 \uB2FF\uC9C0
-    \uC54A\uACE0 18\uCD08 \uBC84\uD2F0\uAE30\n\uC870\uC791: A/D \uC88C\uC6B0 \uC774\uB3D9,
-    STOP \uC2DC \uBC14\uB78C 0 \xB7 R \uC2DC\uC791"
+  m_text: "\uAC15\uD48D \uBC84\uD2F0\uAE30\n\uBAA9\uD45C: \uBCBD\uC5D0 \uB2FF\uC9C0 \uC54A\uACE0 18\uCD08 \uBC84\uD2F0\uAE30\n\uC870\uC791: A/D \uC5F0\uD0C0\uB85C \uC88C\uC6B0 \uC774\uB3D9, STOP \uC2DC \uBC14\uB78C 0 \u00B7 R \uC2DC\uC791"
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: 32c3129482ec3f94fb48e248d9e7730e, type: 2}
   m_sharedMaterial: {fileID: -3701708108301646497, guid: 32c3129482ec3f94fb48e248d9e7730e, type: 2}
@@ -4961,11 +4955,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: "\uBC14\uB78C\uC774 \uC67C\uCABD\uC73C\uB85C \uBC00\uC5B4\uB0C5\uB2C8\uB2E4.\nSPACE\uB97C
-    \uD55C \uBC88 \uB204\uB97C \uB54C\uB9C8\uB2E4 \uC624\uB978\uCABD\uC73C\uB85C
-    \uC774\uB3D9\uD569\uB2C8\uB2E4.\n\uB204\uB974\uB294 \uAC04\uACA9\uC744 \uC870\uC808\uD574
-    6\uCD08 \uBC84\uD2F0\uC138\uC694.\n\uC5B4\uB290 \uCABD\uC774\uB4E0 \uBCBD\uC5D0
-    \uB2FF\uC73C\uBA74 \uC2E4\uD328\uD569\uB2C8\uB2E4."
+  m_text: "\uBC14\uB78C\uC774 \uC67C\uCABD\uC73C\uB85C \uBC00\uC5B4\uB0C5\uB2C8\uB2E4.\nA / D\uB97C \uC5F0\uD0C0\uD574 \uC88C\uC6B0\uB85C \uC774\uB3D9\uD558\uC138\uC694.\nSTOP \uC911\uC5D0\uB294 \uBC14\uB78C\uC5D0 \uBC00\uB9AC\uC9C0 \uC54A\uC2B5\uB2C8\uB2E4. 18\uCD08 \uB3D9\uC548 \uBC84\uD2F0\uC138\uC694.\n\uC5B4\uB290 \uCABD\uC774\uB4E0 \uBCBD\uC5D0 \uB2FF\uC73C\uBA74 \uC2E4\uD328\uD569\uB2C8\uB2E4."
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: f8782cba8b704ed49bf435c8253a11cb, type: 2}
   m_sharedMaterial: {fileID: -2973578631793493199, guid: f8782cba8b704ed49bf435c8253a11cb, type: 2}
@@ -6595,7 +6585,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: "A/D \uC774\uB3D9 \xB7 STOP \uC2DC \uBC14\uB78C 0 \xB7 18\uCD08 \uC0DD\uC874"
+  m_text: "A/D \uC5F0\uD0C0 \u00B7 STOP \uC2DC \uBC14\uB78C 0 \u00B7 18\uCD08 \uC0DD\uC874"
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: 6c368e90ed3d69c4e948e9a37b3d5b79, type: 2}
   m_sharedMaterial: {fileID: -2519454883644831193, guid: 6c368e90ed3d69c4e948e9a37b3d5b79, type: 2}

@@ -246,6 +246,39 @@ namespace GE.MiniGames.Tests
             Assert.That(rock.Result,Is.EqualTo(TomatoStep.RockCaught));
         }
 
+        // 바구니에 들어간 돌과 토마토를 놓친 경우의 소리는 바닥 착지음과 구분합니다.
+        [TestCase(true, false, RetroSound.RopeLand)]
+        [TestCase(true, true, RetroSound.TomatoRock)]
+        [TestCase(false, false, RetroSound.TomatoSplat)]
+        public void Tomato_ContactSoundMatchesItemAndSurface(bool rock, bool basket, RetroSound expected)
+        {
+            var owner = new GameObject("Tomato contact test");
+            try
+            {
+                var game = owner.AddComponent<TomatoGame>();
+                game.ResetGame();
+                game.StartGame();
+                game.ProcessFrame(0f, GameButtons.None);
+                double surface = basket ? TomatoModel.BasketTop : TomatoModel.GroundY;
+                Items(game.Model).Add(new FallingItem
+                {
+                    X = basket ? 200 : 20, Y = surface - TomatoModel.ItemHalfSize - 2, Speed = 120, Rock = rock
+                });
+                game.ProcessFrame(.01f, GameButtons.None);
+                Assert.That(game.LastSfx, Is.Null);
+                game.ProcessFrame(.05f, GameButtons.None);
+                Assert.That(game.LastSfx, Is.EqualTo(expected));
+                Assert.That(game.Model.RockLanded, Is.EqualTo(rock && !basket));
+                if (rock && !basket)
+                {
+                    Assert.That(game.State, Is.EqualTo(MiniGameState.Playing));
+                    game.ProcessFrame(.01f, GameButtons.None);
+                    Assert.That(game.Model.RockLanded, Is.False);
+                }
+            }
+            finally { UnityEngine.Object.DestroyImmediate(owner); }
+        }
+
         [TestCase(false, TomatoStep.Missed)]
         [TestCase(true, TomatoStep.Running)]
         public void Tomato_GroundContactRemovesItemOnItsFirstTouch(bool rock, TomatoStep result)

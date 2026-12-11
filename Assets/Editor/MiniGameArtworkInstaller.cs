@@ -13,7 +13,8 @@ using UnityEngine.UI;
 // 제공된 UI 그림을 직렬화된 씬 참조로 연결합니다. 게임 규칙과 원본 PNG, README는 수정하지 않습니다.
 public static class MiniGameArtworkInstaller
 {
-    const string Art="Assets/_Art/Sprites/2d_ui/ui_2d_";
+    // 결과와 진행도 HUD가 같은 Common 원화 경로를 사용합니다.
+    const string Art="Assets/_Art/Sprites/Common/ui_2d_";
     static Texture Texture(string name)=>AssetDatabase.LoadAssetAtPath<Texture>(Art+name+".png");
     [MenuItem("Tools/Mini Games/Connect result artwork")]
     public static void Install()

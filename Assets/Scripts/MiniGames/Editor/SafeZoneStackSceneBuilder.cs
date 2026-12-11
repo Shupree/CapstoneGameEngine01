@@ -70,8 +70,8 @@ namespace GE.MiniGames.Editor
             screen.game=game; screen.surface=canvasRoot; screen.field=field; screen.playArea=area; screen.usePixelField=true;
             if (safe) BuildSafeZoneField((SafeZoneGame)game,field,font);
             else BuildStackField((StackGame)game,field,font);
-            Label("Controls", content, font, safe ? "W A S D  이동     TAB  일시정지" : "W A S D / SPACE  블록 쌓기", new Vector2(0, -275), new Vector2(680, 40), 22, Color.white);
-            Label("Hint", content, font, safe ? "경고 영역을 피해 공격 18회를 회피하세요." : "아래 블록과 겹칠 때 누르세요. 목표는 7개!", new Vector2(0, -313), new Vector2(680, 30), 19, new Color32(230, 126, 34, 255));
+            Label("Controls", content, font, safe ? "W A S D  이동     TAB  일시정지" : "W A S D / SPACE  박스 쌓기", new Vector2(0, -275), new Vector2(680, 40), 22, Color.white);
+            Label("Hint", content, font, safe ? "경고 영역을 벗어나 광선을 18번 피하세요." : "아래 박스와 겹칠 때 누르세요. 목표는 7개!", new Vector2(0, -313), new Vector2(680, 30), 19, new Color32(230, 126, 34, 255));
             // 공통 UI가 R 시작·재시도, Tab 정지, 결과 표시를 담당합니다.
             var overlay = Panel("Common state overlay", field.parent, Vector2.zero, new Vector2(400, 300), new Color(.17f, .24f, .31f, .97f));
             var title = Label("State title", overlay.transform, font, titleText, new Vector2(0, 103), new Vector2(380, 50), 26, Color.white);
@@ -79,7 +79,8 @@ namespace GE.MiniGames.Editor
             var prompt = Label("State prompt", overlay.transform, font, "R로 시작", new Vector2(0, -108), new Vector2(380, 38), 20, new Color32(230, 126, 34, 255));
             var ui = owner.AddComponent<MiniGameTestUI>(); ui.Configure(game, overlay.gameObject, title, body, prompt, game.StartInstructions);
             var fields = new SerializedObject(ui); fields.FindProperty("gameTitle").stringValue = titleText;
-            fields.FindProperty("progressLabel").stringValue = safe ? "버틴 시간" : "쌓은 블록"; fields.ApplyModifiedPropertiesWithoutUndo();
+            // 안전지대는 시간 대신 회피 횟수를, 박스 쌓기는 쌓은 박스 수를 표시합니다.
+            fields.FindProperty("progressLabel").stringValue = safe ? "피한 광선" : "쌓은 박스"; fields.ApplyModifiedPropertiesWithoutUndo();
             game.ResetGame();
             if (safe) owner.GetComponent<SafeZoneView>().Refresh(); else owner.GetComponent<StackView>().Refresh();
             EditorSceneManager.SaveScene(scene, path); Debug.Log("SAFEZONE_STACK_SCENE_BUILT " + path);
@@ -148,7 +149,7 @@ namespace GE.MiniGames.Editor
             var source = AssetDatabase.LoadAssetAtPath<Font>("Assets/TextMesh Pro/Resources/SpoqaHanSansNeo-Regular.ttf");
             var font = TMP_FontAsset.CreateFontAsset(source, 64, 6, GlyphRenderMode.SDFAA, 1024, 1024, AtlasPopulationMode.Dynamic, false);
             string chars = new string(Enumerable.Range(32, 95).Select(x => (char)x).ToArray()) + instructions +
-                "안전지대 박스 쌓기 남은 시간 초 쌓은 블록 버틴 시간 이동 일시정지 붉은 경고 영역을 피해 7초 동안 생존하세요 아래 블록과 겹칠 때 누르세요 목표는 7개! 7초 동안 생존했습니다! 타격에 맞았습니다. 블록 7개를 쌓았습니다! 블록이 빗나갔습니다!" +
+                "안전지대 박스 쌓기 남은 시간 초 쌓은 박스 피한 광선 이동 일시정지 경고 영역을 벗어나 광선을 18번 피하세요. 아래 박스와 겹칠 때 누르세요 목표는 7개! 광선을 18번 피했습니다! 광선에 맞았습니다. 박스 7개를 쌓았습니다! 박스가 빗나갔습니다!" +
                 "로 시작 대기 중 일시정지 으로 재개 현재 위치와 진행도는 유지됩니다 다시 도전! 를 놓고 다시 눌러 재시도 진행 대기 중 성공!";
             chars = new string(chars.Where(c => !char.IsControl(c)).Distinct().ToArray());
             if (!font.TryAddCharacters(chars, out string missing)) throw new InvalidOperationException("Missing glyphs: " + missing);

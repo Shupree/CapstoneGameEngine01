@@ -374,7 +374,9 @@ namespace GE.MiniGames.PlayModeTests
                 var artwork = game.GetComponent<MiniGameArtworkUI>();
                 Assert.That(artwork, Is.Not.Null);
                 artwork.Refresh();
-                Assert.That(Field<TMPro.TMP_Text>(artwork, "reason").text, Is.EqualTo($"CLEAR {i + 1} / 18"));
+                // 성공음을 재생하는 동안에는 PASS만 보이고 진행도는 재생이 끝난 다음에 표시됩니다.
+                Assert.That(Field<TMPro.TMP_Text>(artwork, "reason").text, Is.Empty);
+                Assert.That(Property<bool>(manager, "IsShowingClearProgress"), Is.False);
                 while (source.isPlaying)
                 {
 #if UNITY_EDITOR
@@ -433,6 +435,8 @@ namespace GE.MiniGames.PlayModeTests
         {
             MainGameTestScenes.Load(manager, "MiniGame01");
             yield return WaitFor(() => !Property<bool>(manager, "IsTransitioning"));
+            // 강제 교체 전후의 실제 목숨을 비교해 난이도별 시작 설정과 무관하게 차감을 검출합니다.
+            int livesBeforeReplacement = Property<int>(manager, "CurrentLives");
             var game = Field<MiniGameController>(manager, "currentMiniGameController");
             var source = Field<AudioSource>(manager, "miniGameClearSource");
             game.StartGame(); FinishForAudioTest(game);
@@ -444,7 +448,7 @@ namespace GE.MiniGames.PlayModeTests
             yield return new WaitForSecondsRealtime(1.5f);
             Assert.That(Field<MiniGameController>(manager, "currentMiniGameController").GameId, Is.EqualTo("MiniGame02"));
             Assert.That(Property<int>(manager, "CurrentClearedCount"), Is.Zero);
-            Assert.That(Property<int>(manager, "CurrentLives"), Is.EqualTo(3));
+            Assert.That(Property<int>(manager, "CurrentLives"), Is.EqualTo(livesBeforeReplacement));
         }
 
         [UnityTest]

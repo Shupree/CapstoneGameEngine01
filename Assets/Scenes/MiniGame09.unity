@@ -1647,7 +1647,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: 2048
+  m_text: "128 \uB9CC\uB4E4\uAE30"
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: f8782cba8b704ed49bf435c8253a11cb, type: 2}
   m_sharedMaterial: {fileID: -2973578631793493199, guid: f8782cba8b704ed49bf435c8253a11cb, type: 2}
@@ -2298,7 +2298,7 @@ MonoBehaviour:
   - {fileID: 807320317}
   ready: {fileID: 1573846058}
   timer: {fileID: 1184258985}
-  startTitle: 2048
+  startTitle: "128 \uB9CC\uB4E4\uAE30"
   startGoal: "{0} \uD0C0\uC77C \uB9CC\uB4E4\uAE30"
   startControls: "WASD \uD0C0\uC77C \uBC00\uAE30"
   startPanel: {fileID: 1799199867}
@@ -5062,8 +5062,8 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: "2048\n\uBAA9\uD45C: 128 \uD0C0\uC77C \uB9CC\uB4E4\uAE30\n\uC870\uC791:
-    WASD \uD0C0\uC77C \uBC00\uAE30 \xB7 R \uC2DC\uC791"
+  m_text: "128 \uB9CC\uB4E4\uAE30\n\uBAA9\uD45C: 128 \uD0C0\uC77C \uB9CC\uB4E4\uAE30\n\uC870\uC791:
+    WASD \uD0C0\uC77C \uBC00\uAE30 \u00B7 R \uC2DC\uC791"
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: 32c3129482ec3f94fb48e248d9e7730e, type: 2}
   m_sharedMaterial: {fileID: -3701708108301646497, guid: 32c3129482ec3f94fb48e248d9e7730e, type: 2}
@@ -5652,7 +5652,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: "Spacebar\uB85C \uC2DC\uC791"
+  m_text: "R\uB85C \uC2DC\uC791"
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: f8782cba8b704ed49bf435c8253a11cb, type: 2}
   m_sharedMaterial: {fileID: -2973578631793493199, guid: f8782cba8b704ed49bf435c8253a11cb, type: 2}

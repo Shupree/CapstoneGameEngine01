@@ -16,9 +16,6 @@ namespace GE.MiniGames
         [SerializeField] private Texture pass, fail, pause;
         [SerializeField] private Button retry;
         [SerializeField] private TMP_Text reason, hint;
-        // 전체 진행도는 메인 매니저가 성공을 확정했을 때만 전달합니다. 로컬 목표 수치와 구분합니다.
-        private string sessionProgress;
-        public void SetSessionProgress(int completed, int total) { sessionProgress=$"CLEAR {completed} / {total}"; }
         public void Configure(MiniGameController owner, Canvas surface, GameObject root, CanvasGroup oldOverlay,
             RawImage image, Texture success, Texture failure, Texture paused, Button retryButton, TMP_Text detail, TMP_Text prompt)
         {
@@ -49,8 +46,9 @@ namespace GE.MiniGames
             if(legacy!=null) { legacy.alpha=visible?0:1; legacy.blocksRaycasts=!visible; }
             if(!visible) return;
             artwork.texture=state==MiniGameState.Succeeded?pass:state==MiniGameState.Failed?fail:pause;
-            // PASS는 100×75 기준의 원화 배율로 확대하고, 결과 문구와 재시도 버튼을 그 아래로 내립니다.
+            // PASS 이동량은 100×75 원화의 14픽셀입니다. 해상도가 바뀌면 그림과 같은 배율로 다시 계산합니다.
             bool success = state == MiniGameState.Succeeded;
+            float drop = 0;
             var texture = artwork.texture;
             if (texture != null)
             {
@@ -61,19 +59,20 @@ namespace GE.MiniGames
                     float zoom = MiniGameScreenUI.PixelZoom(viewport, new Vector2(100,75));
                     scale = zoom * ((RectTransform)canvas.transform).rect.width / viewport.width;
                 }
+                if (success) drop = 14f * scale;
                 artwork.rectTransform.sizeDelta = new Vector2(texture.width, texture.height) * scale;
             }
-            reason.rectTransform.anchoredPosition = Vector2.down * (success ? 130 : 45);
-            ((RectTransform)retry.transform).anchoredPosition = Vector2.down * (success ? 210 : 145);
+            // 단독 실행의 재시도 UI도 함께 내려 PASS와 겹치지 않게 합니다.
+            reason.rectTransform.anchoredPosition = Vector2.down * (success ? 130 + drop : 45);
+            ((RectTransform)retry.transform).anchoredPosition = Vector2.down * (success ? 210 + drop : 145);
             // 단독 실행에서도 정지 그림의 하단과 TAB 상단을 12만큼 띄우고 결과 전환 시 원래 위치로 복원합니다.
             var stamp = artwork.rectTransform;
-            stamp.anchoredPosition = Vector2.up * (localPause ? 28 : 95);
+            stamp.anchoredPosition = Vector2.up * (localPause ? 28 : 95 - drop);
             hint.rectTransform.anchoredPosition = localPause
                 ? Vector2.up * (stamp.anchoredPosition.y + stamp.rect.yMin - 12 - hint.rectTransform.rect.yMax)
-                : Vector2.down * (success ? 275 : 210);
-            reason.text=result?game.ResultReason:"";
-            if(state==MiniGameState.Succeeded && !string.IsNullOrEmpty(sessionProgress)) reason.text=sessionProgress;
-            if(state!=MiniGameState.Succeeded) sessionProgress=null;
+                : Vector2.down * (success ? 275 + drop : 210);
+            // 메인 성공 시 PASS만 남기고 누적 수는 다음 검은 화면에서 한 번만 보여 줍니다.
+            reason.text=result && (!success || game.KeyboardInputEnabled) ? game.ResultReason : "";
             bool canRetry=result && game.KeyboardInputEnabled;
             retry.gameObject.SetActive(canRetry); retry.interactable=canRetry;
             hint.text=localPause?"TAB":canRetry?"R / CLICK":"";

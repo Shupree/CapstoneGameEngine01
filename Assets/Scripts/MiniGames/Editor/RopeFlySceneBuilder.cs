@@ -79,7 +79,7 @@ namespace GE.MiniGames.Editor
             var prompt = Label("State prompt", overlay.transform, font, "R로 시작", new Vector2(0, -108), new Vector2(380, 38), 20, new Color32(230, 126, 34, 255));
             var ui = owner.AddComponent<MiniGameTestUI>(); ui.Configure(game, overlay.gameObject, title, body, prompt, game.StartInstructions);
             var fields = new SerializedObject(ui); fields.FindProperty("gameTitle").stringValue = titleText;
-            fields.FindProperty("progressLabel").stringValue = rope ? "생성한 상자" : "잡은 파리"; fields.ApplyModifiedPropertiesWithoutUndo();
+            fields.FindProperty("progressLabel").stringValue = rope ? "올라온 물건" : "잡은 파리"; fields.ApplyModifiedPropertiesWithoutUndo();
             game.ResetGame();
             if (rope) owner.GetComponent<RopeView>().Refresh(); else owner.GetComponent<FlyView>().Refresh();
             EditorSceneManager.SaveScene(scene, path); Debug.Log("ROPE_FLY_SCENE_BUILT " + path);
@@ -141,6 +141,7 @@ namespace GE.MiniGames.Editor
         }
 
         // 전용 정적 한글 폰트만 생성해 공용 폰트와 다른 미니게임 에셋에 영향을 주지 않습니다.
+        // 씬을 다시 생성할 때도 원화에 맞춘 안내와 결과 글자를 포함합니다.
         private static TMP_FontAsset CreateFont(string instructions, string artPath)
         {
             string path = artPath + "/UI SDF.asset";
@@ -148,7 +149,7 @@ namespace GE.MiniGames.Editor
             var source = AssetDatabase.LoadAssetAtPath<Font>("Assets/TextMesh Pro/Resources/SpoqaHanSansNeo-Regular.ttf");
             var font = TMP_FontAsset.CreateFontAsset(source, 64, 6, GlyphRenderMode.SDFAA, 1024, 1024, AtlasPopulationMode.Dynamic, false);
             string chars = new string(Enumerable.Range(32, 95).Select(x => (char)x).ToArray()) + instructions +
-                "중심잡기 외줄타기 파리잡기 남은 시간 초 잡은 파리 생성한 상자 관성이 큽니다 반대 키로 중심을 잡으세요 정지한 파리에 접근해 휘두르세요 상자 18개를 모두 지켰습니다! 판이 너무 기울었습니다. 공이 떨어졌습니다. 파리 5마리를 모두 잡았습니다!" +
+                "중심잡기 외줄타기 파리잡기 남은 시간 초 잡은 파리 올라온 물건 관성이 큽니다 반대 키로 중심을 잡으세요 정지한 파리에 접근해 휘두르세요 물건 18개를 모두 지켰습니다! 판이 너무 기울었습니다. 공이 떨어졌습니다. 파리 5마리를 모두 잡았습니다!" +
                 "로 시작 대기 중 일시정지 으로 재개 현재 위치와 진행도는 유지됩니다 다시 도전! 를 놓고 다시 눌러 재시도 진행 대기 중 성공!";
             chars = new string(chars.Where(c => !char.IsControl(c)).Distinct().ToArray());
             if (!font.TryAddCharacters(chars, out string missing)) throw new InvalidOperationException("Missing glyphs: " + missing);

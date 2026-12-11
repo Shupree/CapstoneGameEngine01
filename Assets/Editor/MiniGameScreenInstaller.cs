@@ -38,12 +38,13 @@ public static class MiniGameScreenInstaller
     // 한 줄 설명은 모델 목표값과 현재 입력(A/D 연타 이동)을 사용합니다. 분류는 곰·로봇만, 안전지대는 회피 횟수로 안내합니다.
     static string Instructions(int n,int target)
     {
-        string[] lines={"",$"WASD 방향 전환 · 사과 {target}개 먹기",$"SPACE 헤엄 · 해초 {target}쌍 통과",$"A 곰 / D 로봇 / SPACE 기타 · 곰·로봇 {target}개",
-            $"SPACE 점프 / S 숙이기 · {target} 거리 달리기",$"WASD 이동 · {target}개 차선 건너기",$"A/D 이동 · SPACE 발사 · 적 {target}기 처치",
+        // 초기 레이아웃에서도 최종 설명 패널과 동일한 게임 대상을 안내합니다.
+        string[] lines={"",$"WASD 방향 전환 · 사과 {target}개 먹기",$"SPACE 헤엄 · 해초 {target}쌍 통과",$"A 곰 / D 로봇 / SPACE 새 제외 · 곰·로봇 {target}개",
+            $"SPACE 점프 / S 숙이기 · 깃발까지 달리기",$"WASD 이동 · 달팽이를 피해 {target}칸 건너기",$"A/D 갈매기 이동 · SPACE 연사 · 날치 {target}마리 잡기",
             $"A/D 선택 · SPACE 절단 · 순서대로 전선 {target}개 자르기",$"WASD 순서대로 입력 · {target}라운드 완료",$"WASD 합치기 · {target} 타일 만들기",
-            $"A/D 균형 조절 · 물건 {target}개 · {GE.MiniGames.Rope.RopeModel.HoldSeconds}초 버티기",$"SPACE 연타로 상승 · 중력 하강 · 물고기 포획 {target}%",$"WASD 이동 · 공격 {target}회 피하기",
-            $"SPACE 타격 · 초록 원에 맞춰 {target}번 치기",$"WASD 또는 SPACE 쌓기 · 블록 {target}개 쌓기",$"A/D 이동 · 돌을 피해 토마토 {target}개 받기",
-            $"A/D 연타 · STOP 시 바람 0 · {target}초 생존",$"WASD 이동 · SPACE 잡기 · 파리 {target}마리 잡기",$"WASD 선택 · SPACE 확인 · 다른 색 {target}개 찾기"};
+            $"A/D 균형 조절 · 물건 {target}개 · {GE.MiniGames.Rope.RopeModel.HoldSeconds}초 버티기",$"SPACE 연타로 상승 · 중력 하강 · 물고기 포획 {target}%",$"WASD 이동 · 우주선으로 광선 {target}회 피하기",
+            $"SPACE 타격 · 타격존에 맞춰 {target}번 치기",$"WASD 또는 SPACE 쌓기 · 박스 {target}개 쌓기",$"A/D 이동 · 돌을 피해 토마토 {target}개 받기",
+            $"A/D 연타 · STOP 시 바람 0 · {target}초 생존",$"WASD 이동 · SPACE 잡기 · 파리 {target}마리 잡기",$"WASD 선택 · SPACE 확인 · 밝은 칸 {target}번 찾기"};
         return lines[n];
     }
     [MenuItem("Tools/Mini Games/Unify screen layout")]

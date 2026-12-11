@@ -28,8 +28,9 @@ public static class DeveloperToolsLayoutInstaller
         var events = Group(panel, "VisitEvents - 방문 이벤트", 740, -70, 360, 500);
         var oldButtons = new[] { "snakeButton", "flappyButton", "sortingButton", "dinoButton" }
             .Select(f => (Button)so.FindProperty(f).objectReferenceValue).ToArray();
-        string[] names = { "스네이크", "물고기 헤엄치기", "장난감 분류", "공룡 달리기", "길 건너기", "인베이더", "폭탄 해체", "방향 입력", "128 합치기",
-            "중심 잡기", "낚시", "안전지대", "야구", "블록 쌓기", "토마토 받기", "강풍 버티기", "파리 잡기", "다른 색 찾기" };
+        // 버튼의 이름은 실제 게임 화면과 맞추고 씬 번호 및 실행 경로는 유지합니다.
+        string[] names = { "스네이크", "물고기 헤엄치기", "장난감 분류", "장애물 달리기", "길 건너기", "날치 잡기", "폭탄 해체", "방향 입력", "128 합치기",
+            "중심 잡기", "낚시", "안전지대", "야구", "박스 쌓기", "토마토 받기", "강풍 버티기", "파리 잡기", "밝은 칸 찾기" };
         var list = so.FindProperty("miniGameShortcuts"); list.arraySize = 18;
         for (int i = 0; i < 18; i++)
         {

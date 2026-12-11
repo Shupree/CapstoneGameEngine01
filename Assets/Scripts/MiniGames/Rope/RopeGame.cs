@@ -17,7 +17,7 @@ namespace GE.MiniGames.Rope
         public override int Target => RopeModel.TargetBoxes;
         // 실제 모델의 조작·목표·실패 조건을 안내하며, 공통 시작 화면과 씬 전용 View가 이 문구를 사용합니다.
         public override string StartInstructions =>
-            $"A / D를 눌러 판의 균형을 조절하세요.\n상자 {Target}개가 모두 나오면 {RopeModel.HoldSeconds}초 더 버티세요!\n물건이 떨어지거나 판이 46도 이상 기울면 실패합니다.";
+            $"A / D를 눌러 판의 균형을 조절하세요.\n물건 {Target}개가 모두 나오면 {RopeModel.HoldSeconds}초 더 버티세요!\n물건이 떨어지거나 판이 46도 이상 기울면 실패합니다.";
         protected override void OnResetGame() { Model = new RopeModel(); }
         internal override void OnGameInput(GameButtons pressed)
         {
@@ -47,7 +47,7 @@ namespace GE.MiniGames.Rope
                 if (nowAttached > attached) PlaySfx(RetroSound.RopeLand, 0.8f);
                 if (CountDropped() > dropped) PlaySfx(RetroSound.RopeSlide);
             }
-            if (Model.Result == RopeStep.Success) Finish(MiniGameOutcome.Success, $"상자 {Target}개를 모두 지켰습니다!");
+            if (Model.Result == RopeStep.Success) Finish(MiniGameOutcome.Success, $"물건 {Target}개를 모두 지켰습니다!");
             else if (Model.Result == RopeStep.Tilted) { PlaySfx(RetroSound.RopeTiltFail); Finish(MiniGameOutcome.Failure, "판이 너무 기울었습니다."); }
             else if (Model.Result == RopeStep.BallDropped) { PlaySfx(RetroSound.RopeDropFail); Finish(MiniGameOutcome.Failure, "물건이 떨어졌습니다."); }
         }

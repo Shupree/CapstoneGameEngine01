@@ -30,6 +30,8 @@ namespace GE.MiniGames.Tomato
         public IReadOnlyList<FallingItem> Items { get; }
         public double BasketX { get; private set; } = (FieldWidth - BasketWidth) / 2;
         public int Catches { get; private set; }
+        // 한 프레임에 여러 물리 틱을 처리해도 바닥에 닿은 돌의 착지 신호를 유지합니다.
+        public bool RockLanded { get; private set; }
         public TomatoStep Result { get; private set; }
         public TomatoModel(int? seed = null)
         { random = seed.HasValue ? new Random(seed.Value) : new Random(); Items = items.AsReadOnly(); }
@@ -49,6 +51,7 @@ namespace GE.MiniGames.Tomato
         }
         public void Step(double dt, int horizontal)
         {
+            RockLanded = false;
             if (Result != TomatoStep.Running || dt <= 0) return;
             accumulator += dt; const double step = 1.0 / 120;
             // 작은 간격으로 이동·충돌을 함께 처리해 프레임이 느려도 바구니를 관통하지 않습니다.
@@ -66,6 +69,7 @@ namespace GE.MiniGames.Tomato
                     {
                         items.RemoveAt(i);
                         if (!item.Rock) { Result = TomatoStep.Missed; break; }
+                        RockLanded = true;
                         continue;
                     }
                     // 아이템 중심이 바구니 입구 너비 안에 있고 그림의 위아래 범위가 입구에 닿으면 받습니다.

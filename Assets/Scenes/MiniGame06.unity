@@ -514,13 +514,9 @@ MonoBehaviour:
   prompt: {fileID: 1080936071}
   keyboardStartAndRetry: 1
   showOverlays: 1
-  gameTitle: "\uC6B0\uC8FC \uBC29\uC5B4\uC804"
-  progressLabel: "\uCC98\uCE58"
-  instructions: "A / D\uB97C \uB204\uB974\uACE0 \uC788\uC73C\uBA74 \uC88C\uC6B0\uB85C
-    \uC774\uB3D9\uD569\uB2C8\uB2E4.\nSPACE\uB97C \uB204\uB974\uACE0 \uC788\uC73C\uBA74
-    \uC5F0\uC18D \uBC1C\uC0AC\uD569\uB2C8\uB2E4.\n\uC801 18\uAE30\uB97C \uBAA8\uB450
-    \uCC98\uCE58\uD558\uBA74 \uC131\uACF5!\n\uACA9\uCD94\uB418\uAC70\uB098 \uC801\uC774
-    \uBC29\uC5B4\uC120\uC5D0 \uB3C4\uB2EC\uD558\uBA74 \uC2E4\uD328\uD569\uB2C8\uB2E4."
+  gameTitle: "\uB0A0\uCE58 \uC7A1\uAE30"
+  progressLabel: "\uC7A1\uC740 \uB0A0\uCE58"
+  instructions: "A / D\uB85C \uAC08\uB9E4\uAE30\uB97C \uC88C\uC6B0\uB85C \uC6C0\uC9C1\uC774\uC138\uC694.\nSPACE\uB97C \uB204\uB974\uACE0 \uC788\uC73C\uBA74 \uC5F0\uC18D\uC73C\uB85C \uC3E9\uB2C8\uB2E4.\n\uB0A0\uCE58 18\uB9C8\uB9AC\uB97C \uBAA8\uB450 \uC7A1\uC73C\uBA74 \uC131\uACF5!\n\uAC08\uB9E4\uAE30\uAC00 \uB9DE\uAC70\uB098 \uB0A0\uCE58\uAC00 \uBC29\uC5B4\uC120\uC5D0 \uB2FF\uC73C\uBA74 \uC2E4\uD328\uD569\uB2C8\uB2E4."
 --- !u!114 &44628749
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -636,9 +632,9 @@ MonoBehaviour:
   - {fileID: 1572958968}
   ready: {fileID: 1878741278}
   timer: {fileID: 1531671958}
-  startTitle: "\uC6B0\uC8FC \uBC29\uC5B4\uC804"
-  startGoal: "\uC801 {0}\uAE30 \uBAA8\uB450 \uCC98\uCE58"
-  startControls: "A/D \uC774\uB3D9, SPACE \uBC1C\uC0AC"
+  startTitle: "\uB0A0\uCE58 \uC7A1\uAE30"
+  startGoal: "\uAC08\uB9E4\uAE30\uB85C \uB0A0\uCE58 {0}\uB9C8\uB9AC \uC7A1\uAE30"
+  startControls: "A/D \uAC08\uB9E4\uAE30 \uC774\uB3D9, SPACE \uC5F0\uC0AC"
   startPanel: {fileID: 109479014}
   externalLives: 0
   usePixelField: 1
@@ -5369,7 +5365,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: "\uC6B0\uC8FC \uBC29\uC5B4\uC804"
+  m_text: "\uB0A0\uCE58 \uC7A1\uAE30"
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: f8782cba8b704ed49bf435c8253a11cb, type: 2}
   m_sharedMaterial: {fileID: -2973578631793493199, guid: f8782cba8b704ed49bf435c8253a11cb, type: 2}
@@ -6183,7 +6179,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: "\uCC98\uCE58 0 / 18"
+  m_text: "\uC7A1\uC740 \uB0A0\uCE58 0 / 18"
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: f8782cba8b704ed49bf435c8253a11cb, type: 2}
   m_sharedMaterial: {fileID: -2973578631793493199, guid: f8782cba8b704ed49bf435c8253a11cb, type: 2}
@@ -7308,7 +7304,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: "Spacebar\uB85C \uC2DC\uC791"
+  m_text: "R\uB85C \uC2DC\uC791"
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: f8782cba8b704ed49bf435c8253a11cb, type: 2}
   m_sharedMaterial: {fileID: -2973578631793493199, guid: f8782cba8b704ed49bf435c8253a11cb, type: 2}
@@ -8360,7 +8356,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: SPACE INVADERS
+  m_text: "FLYING FISH"
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: f8782cba8b704ed49bf435c8253a11cb, type: 2}
   m_sharedMaterial: {fileID: -2973578631793493199, guid: f8782cba8b704ed49bf435c8253a11cb, type: 2}
@@ -9428,7 +9424,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: "A/D \uC774\uB3D9 \xB7 SPACE \uBC1C\uC0AC \xB7 \uC801 18\uAE30 \uCC98\uCE58"
+  m_text: "A/D \uAC08\uB9E4\uAE30 \uC774\uB3D9 \u00B7 SPACE \uC5F0\uC0AC \u00B7 \uB0A0\uCE58 18\uB9C8\uB9AC \uC7A1\uAE30"
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: 6c368e90ed3d69c4e948e9a37b3d5b79, type: 2}
   m_sharedMaterial: {fileID: -2519454883644831193, guid: 6c368e90ed3d69c4e948e9a37b3d5b79, type: 2}
@@ -11069,10 +11065,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: "A / D\uB97C \uB204\uB974\uACE0 \uC788\uC73C\uBA74 \uC88C\uC6B0\uB85C \uC774\uB3D9\uD569\uB2C8\uB2E4.\nSPACE\uB97C
-    \uB204\uB974\uACE0 \uC788\uC73C\uBA74 \uC5F0\uC18D \uBC1C\uC0AC\uD569\uB2C8\uB2E4.\n\uC801
-    18\uAE30\uB97C \uBAA8\uB450 \uCC98\uCE58\uD558\uBA74 \uC131\uACF5!\n\uACA9\uCD94\uB418\uAC70\uB098
-    \uC801\uC774 \uBC29\uC5B4\uC120\uC5D0 \uB3C4\uB2EC\uD558\uBA74 \uC2E4\uD328\uD569\uB2C8\uB2E4."
+  m_text: "A / D\uB85C \uAC08\uB9E4\uAE30\uB97C \uC88C\uC6B0\uB85C \uC6C0\uC9C1\uC774\uC138\uC694.\nSPACE\uB97C \uB204\uB974\uACE0 \uC788\uC73C\uBA74 \uC5F0\uC18D\uC73C\uB85C \uC3E9\uB2C8\uB2E4.\n\uB0A0\uCE58 18\uB9C8\uB9AC\uB97C \uBAA8\uB450 \uC7A1\uC73C\uBA74 \uC131\uACF5!\n\uAC08\uB9E4\uAE30\uAC00 \uB9DE\uAC70\uB098 \uB0A0\uCE58\uAC00 \uBC29\uC5B4\uC120\uC5D0 \uB2FF\uC73C\uBA74 \uC2E4\uD328\uD569\uB2C8\uB2E4."
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: f8782cba8b704ed49bf435c8253a11cb, type: 2}
   m_sharedMaterial: {fileID: -2973578631793493199, guid: f8782cba8b704ed49bf435c8253a11cb, type: 2}
@@ -11562,8 +11555,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: "\uC6B0\uC8FC \uBC29\uC5B4\uC804\n\uBAA9\uD45C: \uC801 18\uAE30 \uBAA8\uB450
-    \uCC98\uCE58\n\uC870\uC791: A/D \uC774\uB3D9, SPACE \uBC1C\uC0AC \xB7 R \uC2DC\uC791"
+  m_text: "\uB0A0\uCE58 \uC7A1\uAE30\n\uBAA9\uD45C: \uAC08\uB9E4\uAE30\uB85C \uB0A0\uCE58 18\uB9C8\uB9AC \uC7A1\uAE30\n\uC870\uC791: A/D \uAC08\uB9E4\uAE30 \uC774\uB3D9, SPACE \uC5F0\uC0AC \u00B7 R \uC2DC\uC791"
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: 32c3129482ec3f94fb48e248d9e7730e, type: 2}
   m_sharedMaterial: {fileID: -3701708108301646497, guid: 32c3129482ec3f94fb48e248d9e7730e, type: 2}
@@ -13159,7 +13151,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: "\uC801 18\uAE30 \uBAA8\uB450 \uCC98\uCE58\uD558\uAE30"
+  m_text: "\uAC08\uB9E4\uAE30\uB85C \uB0A0\uCE58 18\uB9C8\uB9AC \uC7A1\uAE30"
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: f8782cba8b704ed49bf435c8253a11cb, type: 2}
   m_sharedMaterial: {fileID: -2973578631793493199, guid: f8782cba8b704ed49bf435c8253a11cb, type: 2}

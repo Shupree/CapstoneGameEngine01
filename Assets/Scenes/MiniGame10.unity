@@ -496,7 +496,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: "A / D를 눌러 판의 균형을 조절하세요.\n상자 18개가 모두 나오면 5초 더 버티세요!\n물건이 떨어지거나 판이 46도 이상 기울면 실패합니다."
+  m_text: "A / D\uB97C \uB20C\uB7EC \uD310\uC758 \uADE0\uD615\uC744 \uC870\uC808\uD558\uC138\uC694.\n\uBB3C\uAC74 18\uAC1C\uAC00 \uBAA8\uB450 \uB098\uC624\uBA74 5\uCD08 \uB354 \uBC84\uD2F0\uC138\uC694!\n\uBB3C\uAC74\uC774 \uB5A8\uC5B4\uC9C0\uAC70\uB098 \uD310\uC774 46\uB3C4 \uC774\uC0C1 \uAE30\uC6B8\uBA74 \uC2E4\uD328\uD569\uB2C8\uB2E4."
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: f8782cba8b704ed49bf435c8253a11cb, type: 2}
   m_sharedMaterial: {fileID: -2973578631793493199, guid: f8782cba8b704ed49bf435c8253a11cb, type: 2}
@@ -1287,8 +1287,8 @@ MonoBehaviour:
   keyboardStartAndRetry: 1
   showOverlays: 1
   gameTitle: "\uC911\uC2EC\uC7A1\uAE30"
-  progressLabel: "생성한 상자"
-  instructions: "A / D를 눌러 판의 균형을 조절하세요.\n상자 18개가 모두 나오면 5초 더 버티세요!\n물건이 떨어지거나 판이 46도 이상 기울면 실패합니다."
+  progressLabel: "\uC62C\uB77C\uC628 \uBB3C\uAC74"
+  instructions: "A / D\uB97C \uB20C\uB7EC \uD310\uC758 \uADE0\uD615\uC744 \uC870\uC808\uD558\uC138\uC694.\n\uBB3C\uAC74 18\uAC1C\uAC00 \uBAA8\uB450 \uB098\uC624\uBA74 5\uCD08 \uB354 \uBC84\uD2F0\uC138\uC694!\n\uBB3C\uAC74\uC774 \uB5A8\uC5B4\uC9C0\uAC70\uB098 \uD310\uC774 46\uB3C4 \uC774\uC0C1 \uAE30\uC6B8\uBA74 \uC2E4\uD328\uD569\uB2C8\uB2E4."
 --- !u!114 &961013719
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -1424,7 +1424,7 @@ MonoBehaviour:
   ready: {fileID: 1573846058}
   timer: {fileID: 1184258985}
   startTitle: "\uC911\uC2EC\uC7A1\uAE30"
-  startGoal: "물건 {0}개 생성, 5초 버티기"
+  startGoal: "물건 {0}개가 올라오면 5초 더 버티기"
   startControls: "A/D \uADE0\uD615 \uC870\uC808"
   startPanel: {fileID: 1576072788}
   externalLives: 0
@@ -3721,7 +3721,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: "중심잡기\n목표: 물건 18개 생성, 5초 버티기\n조작: A/D 균형 조절 · R 시작"
+  m_text: "\uC911\uC2EC\uC7A1\uAE30\n\uBAA9\uD45C: 물건 18개가 올라오면 5초 더 버티기\n\uC870\uC791: A/D \uADE0\uD615 \uC870\uC808 \u00B7 R \uC2DC\uC791"
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: 32c3129482ec3f94fb48e248d9e7730e, type: 2}
   m_sharedMaterial: {fileID: -3701708108301646497, guid: 32c3129482ec3f94fb48e248d9e7730e, type: 2}

@@ -67,7 +67,8 @@ namespace GE.MiniGames.Invaders
                 Place(visual, bullet.Position, visual.sprite.rect.size * InvadersRules.UnitsPerArtPixel);
             }
             for (int i = model.Bullets.Count; i < bulletImages.Count; i++) bulletImages[i].enabled = false;
-            progress.text = $"처치 {game.Progress} / {game.Target}"; lives.text = $"목숨 {model.Lives}";
+            // 내부 판정은 그대로 두고 갈매기와 날치 원화에 맞춰 플레이어에게 표시합니다.
+            progress.text = $"잡은 날치 {game.Progress} / {game.Target}"; lives.text = $"목숨 {model.Lives}";
             progressFill.anchorMax = new Vector2((float)game.Progress / game.Target, 1);
         }
 

@@ -31,8 +31,8 @@ public sealed class MainGameArtworkHUD : MonoBehaviour
         // 기존 LIFE 글자와 숫자는 재시작 후에도 다시 보이지 않게 하고, 총 목숨 하트만 유지합니다.
         foreach(var label in lifeRoot.GetComponentsInChildren<TMP_Text>(true)) label.gameObject.SetActive(false);
         foreach(var digit in digits) digit.gameObject.SetActive(false);
-        // 올클리어에서도 마지막 카메라·씬을 유지하지만, 축하 화면 위에는 플레이용 하트를 겹치지 않습니다.
-        bool showLives=!manager.IsGameFinished && !manager.IsMiniGameHidden && (manager.IsMiniGameActive || manager.IsGameOver);
+        // 전환과 올클리어는 기존 카메라를 빌려 쓰지만 검은 화면 위에 하트를 겹치지 않습니다.
+        bool showLives=!manager.IsGameFinished && !manager.IsShowingClearProgress && !manager.IsMiniGameHidden && (manager.IsMiniGameActive || manager.IsGameOver);
         lifeRoot.SetActive(showLives);
         if(hearts!=null && hearts.Length>0)
         {

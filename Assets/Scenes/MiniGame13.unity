@@ -2543,7 +2543,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: "\uACF5 \uC911\uC2EC\uC774 \uCD08\uB85D \uC6D0 \uC548\uC5D0 \uC788\uC744
+  m_text: "\uACF5 \uC911\uC2EC\uC774 \uD0C0\uACA9\uC874 \uC548\uC5D0 \uC788\uC744
     \uB54C \uB204\uB974\uC138\uC694."
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: f8782cba8b704ed49bf435c8253a11cb, type: 2}
@@ -2680,7 +2680,7 @@ MonoBehaviour:
   showOverlays: 1
   gameTitle: "\uC57C\uAD6C"
   progressLabel: "\uD0C0\uACA9"
-  instructions: "\uACF5 \uC911\uC2EC\uC774 \uCD08\uB85D \uD0C0\uACA9\uC874 \uC548\uC5D0
+  instructions: "\uACF5 \uC911\uC2EC\uC774 \uD0C0\uACA9\uC874 \uC548\uC5D0
     \uC624\uBA74 SPACE!\n7\uBC88 \uC5F0\uC18D \uD0C0\uACA9\uD558\uBA74 \uC131\uACF5\uC785\uB2C8\uB2E4.\n\uACF5\uC774
     \uC624\uAE30 \uC804\uC774\uB098 \uD0C0\uACA9\uC874 \uBC16\uC5D0\uC11C \uCE58\uBA74
     \uC2E4\uD328\uD569\uB2C8\uB2E4.\n\uACF5\uC744 \uB193\uCCD0\uB3C4 \uC2E4\uD328\uD569\uB2C8\uB2E4."
@@ -2814,7 +2814,7 @@ MonoBehaviour:
   ready: {fileID: 1512572719}
   timer: {fileID: 836612528}
   startTitle: "\uC57C\uAD6C"
-  startGoal: "\uACF5 {0}\uBC88 \uD0C0\uACA9"
+  startGoal: "\uACF5 {0}\uBC88 \uC5F0\uC18D \uD0C0\uACA9"
   startControls: "SPACE \uD0C0\uACA9"
   startPanel: {fileID: 1185400464}
   externalLives: 0
@@ -4245,8 +4245,8 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: "\uC57C\uAD6C\n\uBAA9\uD45C: \uACF5 7\uBC88 \uD0C0\uACA9\n\uC870\uC791:
-    SPACE \uD0C0\uACA9 \xB7 R \uC2DC\uC791"
+  m_text: "\uC57C\uAD6C\n\uBAA9\uD45C: \uACF5 7\uBC88 \uC5F0\uC18D \uD0C0\uACA9\n\uC870\uC791:
+    SPACE \uD0C0\uACA9 \u00B7 R \uC2DC\uC791"
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: 32c3129482ec3f94fb48e248d9e7730e, type: 2}
   m_sharedMaterial: {fileID: -3701708108301646497, guid: 32c3129482ec3f94fb48e248d9e7730e, type: 2}
@@ -4791,7 +4791,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: "SPACE \uD0C0\uACA9 \xB7 \uCD08\uB85D \uC6D0\uC5D0 \uB9DE\uCDB0 7\uBC88
+  m_text: "SPACE \uD0C0\uACA9 \u00B7 \uD0C0\uACA9\uC874\uC5D0 \uB9DE\uCDB0 7\uBC88
     \uCE58\uAE30"
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: 6c368e90ed3d69c4e948e9a37b3d5b79, type: 2}
@@ -5779,7 +5779,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: "\uACF5 \uC911\uC2EC\uC774 \uCD08\uB85D \uD0C0\uACA9\uC874 \uC548\uC5D0
+  m_text: "\uACF5 \uC911\uC2EC\uC774 \uD0C0\uACA9\uC874 \uC548\uC5D0
     \uC624\uBA74 SPACE!\n7\uBC88 \uC5F0\uC18D \uD0C0\uACA9\uD558\uBA74 \uC131\uACF5\uC785\uB2C8\uB2E4.\n\uACF5\uC774
     \uC624\uAE30 \uC804\uC774\uB098 \uD0C0\uACA9\uC874 \uBC16\uC5D0\uC11C \uCE58\uBA74
     \uC2E4\uD328\uD569\uB2C8\uB2E4.\n\uACF5\uC744 \uB193\uCCD0\uB3C4 \uC2E4\uD328\uD569\uB2C8\uB2E4."

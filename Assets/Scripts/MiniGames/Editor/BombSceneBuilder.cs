@@ -54,7 +54,8 @@ namespace GE.MiniGames.Editor
             var overlay = Panel("Common state overlay", safe, Vector2.zero, new Vector2(400, 300), new Color(.17f, .24f, .31f, .97f));
             var title = Label("State title", overlay.transform, font, "폭탄 해체", new Vector2(0, 85), new Vector2(370, 45), 26, Paper);
             var body = Label("State instructions", overlay.transform, font, game.StartInstructions, new Vector2(0, 0), new Vector2(380, 112), 13, Paper);
-            var prompt = Label("State prompt", overlay.transform, font, "Spacebar로 시작", new Vector2(0, -90), new Vector2(380, 38), 16, Orange);
+            // 공통 시작 키와 동일하게 편집기 미리보기에도 R을 안내합니다.
+            var prompt = Label("State prompt", overlay.transform, font, "R로 시작", new Vector2(0, -90), new Vector2(380, 38), 16, Orange);
             var commonUI = owner.AddComponent<MiniGameTestUI>();
             commonUI.Configure(game, overlay.gameObject, title, body, prompt, game.StartInstructions);
             var fields = new SerializedObject(commonUI);

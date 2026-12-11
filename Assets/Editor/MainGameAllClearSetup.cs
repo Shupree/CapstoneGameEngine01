@@ -28,7 +28,7 @@ public static class MainGameAllClearSetup
         var oldFade = root.transform.Find("BlackFade");
         if (oldFade != null) UnityEngine.Object.DestroyImmediate(oldFade.gameObject);
         var celebration = Rect(root.transform,"Celebration"); Stretch(celebration);
-        var surround = Component<UnityEngine.UI.Image>(celebration.gameObject); surround.color = new Color32(38,61,101,255); surround.raycastTarget = false;
+        var surround = Component<UnityEngine.UI.Image>(celebration.gameObject); surround.color = Color.black; surround.raycastTarget = false;
         var pixels = Rect(celebration,"PixelArtwork"); pixels.anchorMin=pixels.anchorMax=pixels.pivot=new Vector2(0.5f,0.5f);
         pixels.sizeDelta = new Vector2(100,75); pixels.anchoredPosition=Vector2.zero; pixels.localScale=Vector3.one*10;
         Component<UnityEngine.UI.RectMask2D>(pixels.gameObject);
@@ -70,6 +70,7 @@ public static class MainGameAllClearSetup
         var list=so.FindProperty("letters"); list.arraySize=letters.Length;
         for(int i=0;i<letters.Length;i++) list.GetArrayElementAtIndex(i).objectReferenceValue=letters[i];
         so.ApplyModifiedPropertiesWithoutUndo();
+        ConfigureProgress(controller);
         RegisterAudio(SoundId.AllClearCelebration,"ALL CLEAR 축하음","AllClear_Celebration.wav");
         RegisterAudio(SoundId.AllClearFirework,"ALL CLEAR 폭죽","AllClear_Firework.wav");
         // 미니게임 카메라는 UI 레이어만 그립니다. 기존 Overlay 배치의 기본 레이어도 함께 이관합니다.
@@ -80,10 +81,47 @@ public static class MainGameAllClearSetup
         Debug.Log("ALL CLEAR 연출·HTML 효과음·Galmuri 홈 버튼 배치 완료");
     }
 
+    // 이미 조정한 엔딩 시간과 음향을 그대로 둔 채 중간 진행도만 설치할 수 있습니다.
+    [MenuItem("Tools/Art/Configure Clear Progress")]
+    public static void InstallProgress()
+    {
+        if (Application.isPlaying) throw new InvalidOperationException("편집 모드에서만 진행도를 배치합니다.");
+        var scene = UnityEngine.SceneManagement.SceneManager.GetSceneByName("MainGame");
+        if (!scene.isLoaded) throw new InvalidOperationException("MainGame을 먼저 열어 주세요.");
+        ConfigureProgress(UnityEngine.Object.FindFirstObjectByType<MainGameAllClear>());
+        EditorSceneManager.MarkSceneDirty(scene);
+    }
+
+    // 실행 중 UI를 생성하지 않도록 CLEAR 다섯 글자와 최대 두 자리씩의 숫자 및 슬래시를 미리 배치합니다.
+    private static void ConfigureProgress(MainGameAllClear controller)
+    {
+        var data = new SerializedObject(controller);
+        var pixels = (RectTransform)data.FindProperty("pixelRoot").objectReferenceValue;
+        var manager = new SerializedObject(data.FindProperty("miniGameManager").objectReferenceValue);
+        Set(manager, "clearDisplay", controller);
+        manager.ApplyModifiedPropertiesWithoutUndo();
+        pixels.parent.GetComponent<UnityEngine.UI.Image>().color = Color.black;
+        var glyphs = data.FindProperty("progressGlyphs");
+        glyphs.arraySize = 10;
+        for (int i = 0; i < glyphs.arraySize; i++)
+        {
+            var rect = Rect(pixels, $"Progress{i:00}");
+            rect.gameObject.layer = pixels.gameObject.layer;
+            rect.anchorMin = rect.anchorMax = rect.pivot = Vector2.one * .5f;
+            var image = Component<UnityEngine.UI.RawImage>(rect.gameObject);
+            image.raycastTarget = false;
+            if (i < 5)
+                image.texture = AssetDatabase.LoadAssetAtPath<Texture2D>($"Assets/_Art/Sprites/clear/clear_{"CLEAR"[i]}.png");
+            glyphs.GetArrayElementAtIndex(i).objectReferenceValue = image;
+            rect.gameObject.SetActive(false);
+        }
+        data.ApplyModifiedPropertiesWithoutUndo();
+    }
+
     // 기본 텍스처를 픽셀 그대로 사용합니다. 소스 PNG의 픽셀이나 기존 GUID는 바꾸지 않습니다.
     private static Texture2D Texture(string name)
     {
-        string path="Assets/_Art/Sprites/Clear/"+name+".png";
+        string path="Assets/_Art/Sprites/clear/"+name+".png";
         var importer=(TextureImporter)AssetImporter.GetAtPath(path);
         importer.filterMode=FilterMode.Point; importer.mipmapEnabled=false; importer.wrapMode=TextureWrapMode.Clamp;
         importer.textureCompression=TextureImporterCompression.Uncompressed; importer.npotScale=TextureImporterNPOTScale.None;

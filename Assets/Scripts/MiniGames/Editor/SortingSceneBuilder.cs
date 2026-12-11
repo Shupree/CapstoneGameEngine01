@@ -65,8 +65,9 @@ namespace GE.MiniGames.Editor
             Label("Index", content, font, "MINI GAME  /  03", new Vector2(-280, 355), new Vector2(400, 28), 18, Mint, TextAlignmentOptions.Left);
             Label("Title", content, font, "좌우 분류", new Vector2(-230, 306), new Vector2(500, 60), 42, Paper, TextAlignmentOptions.Left);
             Label("Subtitle", content, font, "SORT & CLEAR", new Vector2(280, 310), new Vector2(400, 50), 24, Mint, TextAlignmentOptions.Right);
-            var count = Label("Correct count", content, font, "정답  00 / 30", new Vector2(-250, 245), new Vector2(460, 45), 27, Paper, TextAlignmentOptions.Left);
-            var remaining = Label("Remaining count", content, font, "남은 수  30", new Vector2(250, 245), new Vector2(460, 45), 27, Mint, TextAlignmentOptions.Right);
+            // 미리보기에도 실제 분류 대상과 목표를 표시합니다.
+            var count = Label("Correct count", content, font, "정답  00 / 18", new Vector2(-250, 245), new Vector2(460, 45), 27, Paper, TextAlignmentOptions.Left);
+            var remaining = Label("Remaining count", content, font, "남은 수  18", new Vector2(250, 245), new Vector2(460, 45), 27, Mint, TextAlignmentOptions.Right);
             var track = Panel("Progress track", content, new Vector2(0, 210), new Vector2(960, 6), new Color32(50, 74, 76, 255));
             var fill = Panel("Progress fill", track.transform, Vector2.zero, Vector2.zero, Mint).rectTransform;
             fill.anchorMin = Vector2.zero; fill.anchorMax = new Vector2(0, 1); fill.offsetMin = fill.offsetMax = Vector2.zero;
@@ -76,15 +77,15 @@ namespace GE.MiniGames.Editor
             var back1 = Panel("Stack back 1", content, new Vector2(12, 24), new Vector2(250, 240), new Color32(104, 133, 126, 255));
             var card = Panel("Current card", content, new Vector2(0, 10), new Vector2(250, 240), Paper);
             var item = Icon("Current object", card.transform, sprites[0], new Vector2(0, 16), new Vector2(128, 128));
-            var name = Label("Object name", card.transform, font, "상자", new Vector2(0, -83), new Vector2(220, 40), 28, Ink);
+            var name = Label("Object name", card.transform, font, "곰 인형", new Vector2(0, -83), new Vector2(220, 40), 28, Ink);
             Label("Stack hint", content, font, "맨 앞의 오브젝트를 분류하세요", new Vector2(0, -148), new Vector2(800, 32), 20, Mint);
             var legend = Panel("Classification legend", content, new Vector2(0, -275), new Vector2(960, 145), new Color32(34, 62, 67, 255));
             Icon("Left box", legend.transform, sprites[0], new Vector2(-325, 28), new Vector2(56, 56));
-            Label("Left arrow", legend.transform, font, "←  A  상자", new Vector2(-325, -40), new Vector2(270, 40), 27, Paper);
+            Label("Left arrow", legend.transform, font, "←  A  곰", new Vector2(-325, -40), new Vector2(270, 40), 27, Paper);
             Icon("Right bottle", legend.transform, sprites[1], new Vector2(325, 28), new Vector2(56, 56));
-            Label("Right arrow", legend.transform, font, "병  D  →", new Vector2(325, -40), new Vector2(270, 40), 27, Paper);
+            Label("Right arrow", legend.transform, font, "로봇  D  →", new Vector2(325, -40), new Vector2(270, 40), 27, Paper);
             for (int i = 0; i < 3; i++) Icon("Dummy " + i, legend.transform, sprites[i + 2], new Vector2((i - 1) * 65, 28), new Vector2(48, 48));
-            Label("Discard key", legend.transform, font, "SPACE  더미", new Vector2(0, -40), new Vector2(300, 40), 27, Mint);
+            Label("Discard key", legend.transform, font, "SPACE  새 제외", new Vector2(0, -40), new Vector2(300, 40), 27, Mint);
             Label("Controls", content, font, "한 번 누를 때 하나씩  /  TAB  일시정지", new Vector2(0, -378), new Vector2(960, 32), 20, Paper);
             // 상단 진행 숫자 아래부터 덮어 시작·정지·결과에서도 정답 수와 남은 수가 가려지지 않게 합니다.
             var panel = Panel("Local state overlay", content, new Vector2(0, -75), new Vector2(960, 550), Ink);

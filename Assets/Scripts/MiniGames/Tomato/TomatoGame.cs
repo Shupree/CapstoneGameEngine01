@@ -40,6 +40,8 @@ namespace GE.MiniGames.Tomato
             int horizontal = ((held & GameButtons.D) != 0 ? 1 : 0) - ((held & GameButtons.A) != 0 ? 1 : 0);
             int catches = Model.Catches;
             Model.Step(deltaTime, horizontal);
+            // 바닥에 떨어진 돌에만 중심잡기의 짧은 착지음을 사용하고, 바구니 충돌은 기존 실패음으로 구분합니다.
+            if (Model.RockLanded) PlaySfx(RetroSound.RopeLand, 0.8f);
             // 받은 수가 늘어난 틱에 퐁 소리를 내며, 받을수록 한 음씩(최대 12반음) 높입니다(마지막은 공통 클리어음).
             if (Model.Catches > catches && Model.Result == TomatoStep.Running) PlaySfx(RetroSound.TomatoCatch, 0.8f, Mathf.Min(Model.Catches - 1, 12));
             CheckResult();

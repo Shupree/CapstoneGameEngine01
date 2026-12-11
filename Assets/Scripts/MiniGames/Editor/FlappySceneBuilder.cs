@@ -67,7 +67,7 @@ namespace GE.MiniGames.Editor
             var font = Font();
             var content = Rect("Content", canvasRoot, Vector2.zero, new Vector2(1080, 800));
             Label("Index", content, font, "MINI GAME  /  02", new Vector2(-280, 349), new Vector2(400, 28), 18, Mint, TextAlignmentOptions.Left);
-            Label("Title", content, font, "FLAPPY BIRD", new Vector2(-230, 302), new Vector2(500, 56), 40, Paper, TextAlignmentOptions.Left);
+            Label("Title", content, font, "SWIMMING FISH", new Vector2(-230, 302), new Vector2(500, 56), 40, Paper, TextAlignmentOptions.Left);
             var counter = Label("Progress", content, font, $"00 / {FlappyRules.Goal}", new Vector2(340, 306), new Vector2(280, 50), 34, Mint, TextAlignmentOptions.Right);
             var track = Panel("Progress track", content, new Vector2(0, 263), new Vector2(960, 5), new Color32(50, 74, 76, 255));
             var fill = Panel("Progress fill", track.transform, Vector2.zero, Vector2.zero, Mint).rectTransform;
@@ -98,10 +98,10 @@ namespace GE.MiniGames.Editor
             bird.preserveAspect = true;
             Panel("Upper boundary", content, new Vector2(0, 250), new Vector2(960, 3), Ink);
             Panel("Lower boundary", content, new Vector2(0, -290), new Vector2(960, 3), Ink);
-            Label("Controls", content, font, "SPACE  날갯짓     /     TAB  일시정지", new Vector2(0, -332), new Vector2(960, 38), 23, Paper);
+            Label("Controls", content, font, "SPACE  헤엄     /     TAB  일시정지", new Vector2(0, -332), new Vector2(960, 38), 23, Paper);
             Label("Goal", content, font, $"해초 {FlappyRules.Goal}쌍 통과  ·  해초와 위·아래 경계를 피하세요", new Vector2(0, -371), new Vector2(980, 28), 18, Mint);
             var panel = Panel("Local state overlay", content, new Vector2(0, -20), new Vector2(960, 540), new Color(0.078f, 0.173f, 0.2f, 0.94f));
-            var title = Label("State title", panel.transform, font, "플래피버드", new Vector2(0, 108), new Vector2(800, 70), 42, Paper);
+            var title = Label("State title", panel.transform, font, "물고기 헤엄치기", new Vector2(0, 108), new Vector2(800, 70), 42, Paper);
             var body = Label("State description", panel.transform, font, game.StartInstructions, new Vector2(0, -5), new Vector2(850, 130), 25, Paper);
             var prompt = Label("State prompt", panel.transform, font, "R  시작", new Vector2(0, -140), new Vector2(850, 40), 24, Mint);
             var view = owner.AddComponent<FlappyView>();
@@ -146,8 +146,8 @@ namespace GE.MiniGames.Editor
             var source = AssetDatabase.LoadAssetAtPath<UnityEngine.Font>("Assets/TextMesh Pro/Resources/SpoqaHanSansNeo-Regular.ttf");
             var font = TMP_FontAsset.CreateFontAsset(source, 64, 6, GlyphRenderMode.SDFAA, 1024, 1024, AtlasPopulationMode.Dynamic, false);
             string chars = new string(Enumerable.Range(32, 95).Select(x => (char)x).ToArray()) +
-                "플래피버드 파이프 쌍을 통과하세요 누를 때마다 위로 날아갑니다 와 위·아래 경계에 닿으면 실패합니다 " +
-                "날갯짓 일시정지 시작 성공! 다시 도전! 화면 부딪혔습니다 통과했습니다 위치와 횟수는 유지됩니다 계속하기 놓고 눌러 재시도 피하세요";
+                "물고기 헤엄치기 해초 쌍을 통과하세요 누를 때마다 위로 헤엄칩니다 와 위·아래 경계에 닿으면 실패합니다 " +
+                "헤엄 일시정지 시작 성공! 다시 도전! 화면 부딪혔습니다 통과했습니다 위치와 횟수는 유지됩니다 계속하기 놓고 눌러 재시도 피하세요";
             if (!font.TryAddCharacters(chars, out string missing)) throw new InvalidOperationException("Missing glyphs: " + missing);
             font.atlasPopulationMode = AtlasPopulationMode.Static;
             AssetDatabase.CreateAsset(font, path);

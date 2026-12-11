@@ -61,10 +61,11 @@ public static class MiniGamePresentationFixer
     // 목표 숫자는 모델 Target과 공유하고 강풍 조작은 A/D로 안내합니다. 분류 대상과 회피 횟수를 시작 화면에도 명시합니다.
     static void ConfigureStart(MiniGameScreenUI ui,int number)
     {
-        string[] titles={"","스네이크","플래피버드","좌우 분류","크롬 공룡","길건너 친구들","우주 방어전","BOMB","DANCE","2048","중심잡기","낚시","안전지대","야구","박스 쌓기","토마토 받기","강풍 버티기","파리잡기","틀린그림 찾기"};
-        string[] goals={"","사과 {0}개 먹기","해초 {0}쌍 통과","곰·로봇 {0}개 분류 (기타 제외)","거리 {0}까지 달리기","차선 {0}개 건너기","적 {0}기 모두 처치","순서대로 전선 {0}개 절단","{0}라운드 완료","{0} 타일 만들기",$"물건 {{0}}개 생성, {GE.MiniGames.Rope.RopeModel.HoldSeconds}초 버티기","물고기 포획 {0}% 달성","공격 {0}회 피하기","공 {0}번 타격","블록 {0}개 쌓기","돌을 피해 토마토 {0}개 받기","벽에 닿지 않고 {0}초 버티기","파리 {0}마리 잡기","다른 색 타일 {0}개 찾기"};
+        // 다시 설치해도 씬과 같은 원화 이름과 목표가 보이도록 실제 플레이 대상을 사용합니다.
+        string[] titles={"","스네이크","물고기 헤엄치기","좌우 분류","장애물 달리기","길 건너기","날치 잡기","BOMB","DANCE","128 만들기","중심잡기","낚시","안전지대","야구","박스 쌓기","토마토 받기","강풍 버티기","파리잡기","밝은 칸 찾기"};
+        string[] goals={"","사과 {0}개 먹기","해초 {0}쌍 통과","곰 인형과 로봇 {0}개 분류","바위와 새를 피해 깃발까지 달리기","달팽이를 피해 {0}칸 건너기","갈매기로 날치 {0}마리 잡기","순서대로 전선 {0}개 절단","{0}라운드 완료","{0} 타일 만들기",$"물건 {{0}}개가 올라오면 {GE.MiniGames.Rope.RopeModel.HoldSeconds}초 더 버티기","물고기 포획 {0}% 달성","우주선으로 광선 {0}회 피하기","공 {0}번 연속 타격","박스 {0}개 쌓기","돌을 피해 토마토 {0}개 받기","벽에 닿지 않고 {0}초 버티기","파리 {0}마리 잡기","18초 안에 더 밝은 칸 {0}번 찾기"};
         // 강풍은 키를 새로 누를 때마다 이동하는 조작을 안내합니다.
-        string[] controls={"","WASD 방향 전환","SPACE 헤엄","A 곰 / D 로봇 / SPACE 기타","SPACE 점프 / S 숙이기","WASD 이동","A/D 이동, SPACE 발사","A/D 선택, SPACE 절단","WASD 표시 순서대로 입력","WASD 타일 밀기","A/D 균형 조절","SPACE 연타로 상승 · 중력 하강","WASD 이동","SPACE 타격","WASD 또는 SPACE 쌓기","A/D 이동","A/D 연타로 좌우 이동, STOP 시 바람 0","WASD 이동, SPACE 휘두르기","WASD 선택, SPACE 확인"};
+        string[] controls={"","WASD 방향 전환","SPACE 헤엄","A 곰 / D 로봇 / SPACE 새 제외","SPACE 점프 / S 숙이기","WASD 이동, SPACE 전진","A/D 갈매기 이동, SPACE 연사","A/D 선택, SPACE 절단","WASD 표시 순서대로 입력","WASD 타일 밀기","A/D 균형 조절","SPACE 연타로 상승 · 중력 하강","WASD 이동","SPACE 타격","WASD 또는 SPACE 쌓기","A/D 이동","A/D 연타로 좌우 이동, STOP 시 바람 0","WASD 이동, SPACE 내려찍기","WASD 선택, SPACE 확인"};
         ui.startTitle=titles[number]; ui.startGoal=goals[number]; ui.startControls=controls[number];
         if(ui.startPanel==null)
         {

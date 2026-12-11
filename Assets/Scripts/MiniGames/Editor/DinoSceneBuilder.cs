@@ -67,13 +67,13 @@ namespace GE.MiniGames.Editor
             var percentage = Label("Distance percentage", track.transform, font, "0%", Vector2.zero, Vector2.one, 16, Ink);
             track.gameObject.SetActive(false);
             var overlay = Panel("Common state overlay", safe, new Vector2(0, -28), new Vector2(720, 230), Paper);
-            var title = Label("State title", overlay.transform, font, "크롬 공룡 게임", new Vector2(0, 75), new Vector2(650, 38), 25, Ink);
+            var title = Label("State title", overlay.transform, font, "장애물 달리기", new Vector2(0, 75), new Vector2(650, 38), 25, Ink);
             var body = Label("State instructions", overlay.transform, font, game.StartInstructions, new Vector2(0, 7), new Vector2(690, 95), 17, Ink);
             var prompt = Label("State prompt", overlay.transform, font, "R로 시작", new Vector2(0, -78), new Vector2(670, 30), 18, Green);
             var commonUI = owner.AddComponent<MiniGameTestUI>();
             commonUI.Configure(game, overlay.gameObject, title, body, prompt, game.StartInstructions);
             var uiFields = new SerializedObject(commonUI);
-            uiFields.FindProperty("gameTitle").stringValue = "크롬 공룡 게임";
+            uiFields.FindProperty("gameTitle").stringValue = "장애물 달리기";
             uiFields.FindProperty("progressLabel").stringValue = "거리";
             uiFields.ApplyModifiedPropertiesWithoutUndo();
             owner.AddComponent<DinoView>().Configure(game, field, runner, flag, floor, percentage, fill);
@@ -103,11 +103,12 @@ namespace GE.MiniGames.Editor
             AssetDatabase.CreateAsset(art, path);
             return art;
         }
+        // 씬을 다시 생성할 때도 원화에 맞춘 안내와 결과 글자를 포함합니다.
         private static TMP_FontAsset CreateFont()
         {
             var source = AssetDatabase.LoadAssetAtPath<Font>("Assets/TextMesh Pro/Resources/SpoqaHanSansNeo-Regular.ttf");
             var font = TMP_FontAsset.CreateFontAsset(source, 40, 5, GlyphRenderMode.SDFAA, 1024, 1024, AtlasPopulationMode.Dynamic, false);
-            string chars = "크롬 공룡 게임 목표지점까지 도달하기 점프 일시정지 재개 낮은 새는 높은 뛰지 않고 통과 거리 현재 위치와 진행도는 유지됩니다 다시 도전 성공 실패 장애물에 부딪혔습니다 목표지점에 도착했습니다 Spacebar를 놓고 눌러 재시도 시작 대기 중 으로" + new string(Enumerable.Range(32,95).Select(i => (char)i).ToArray());
+            string chars = "장애물 달리기 목표지점까지 도달하기 점프 일시정지 재개 낮은 새는 높은 뛰지 않고 통과 거리 현재 위치와 진행도는 유지됩니다 다시 도전 성공 실패 장애물에 부딪혔습니다 목표지점에 도착했습니다 Spacebar를 놓고 눌러 재시도 시작 대기 중 으로" + new string(Enumerable.Range(32,95).Select(i => (char)i).ToArray());
             if (!font.TryAddCharacters(new string(chars.Distinct().ToArray()), out string missing)) throw new InvalidOperationException(missing);
             font.atlasPopulationMode = AtlasPopulationMode.Static; AssetDatabase.CreateAsset(font, ArtPath + "/DinoUI SDF.asset");
             foreach (var texture in font.atlasTextures) AssetDatabase.AddObjectToAsset(texture, font);

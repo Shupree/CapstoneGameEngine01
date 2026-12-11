@@ -1,10 +1,12 @@
 using System.Collections;
+using GE.MiniGames;
 using UnityEngine;
+using UnityEngine.UI;
 
 // 목표 집계는 MiniGameManager가 소유합니다. 이 컴포넌트는 하이어라키에 준비한 엔딩 UI·시간·음향만 제어합니다.
 public sealed class MainGameAllClear : MonoBehaviour
 {
-    public enum Phase { Hidden, BlackScreen, BackgroundOnly, Celebrating, ReturningHome }
+    public enum Phase { Hidden, BlackScreen, BackgroundOnly, Celebrating, ReturningHome, Progress }
     [SerializeField] private MiniGameManager miniGameManager;
     [UnityEngine.Serialization.FormerlySerializedAs("overlayCanvas")]
     [SerializeField] private Canvas screenCanvas;
@@ -12,6 +14,7 @@ public sealed class MainGameAllClear : MonoBehaviour
     [SerializeField] private UnityEngine.UI.RawImage backgroundImage;
     [SerializeField] private RectTransform pixelRoot;
     [SerializeField] private RectTransform[] letters;
+    [SerializeField] private RawImage[] progressGlyphs;
     [SerializeField] private AllClearCelebrationGraphic particles;
     [SerializeField] private UnityEngine.UI.Button homeButton;
     [SerializeField] private AudioSource celebrationAudio;
@@ -32,16 +35,13 @@ public sealed class MainGameAllClear : MonoBehaviour
     private Coroutine routine;
     private float celebrationStart;
     private AudioClip fireworkClip;
-    private UnityEngine.UI.Image surround;
-    private Color surroundColor;
     public Phase CurrentPhase { get; private set; }
     public float CelebrationElapsed => CurrentPhase == Phase.Celebrating ? Time.unscaledTime - celebrationStart : 0f;
 
     private void Awake()
     {
-        // 기존 배경 Image를 검은 화면에도 재사용합니다. 복원 색은 씬의 사용자 설정을 보존합니다.
-        surround = celebrationRoot.GetComponent<UnityEngine.UI.Image>();
-        surroundColor = surround.color;
+        // 100×75 외부 여백은 진행도부터 올클리어 종료까지 항상 검정입니다.
+        celebrationRoot.GetComponent<Image>().color = Color.black;
         Hide();
     }
     private void OnEnable()
@@ -58,6 +58,75 @@ public sealed class MainGameAllClear : MonoBehaviour
         routine = StartCoroutine(Present());
     }
 
+    // 위에는 CLEAR, 아래에는 현재 미니게임의 Common 숫자와 슬래시를 표시합니다.
+    public void ShowProgress(MiniGameScreenUI screen)
+    {
+        if (screen == null || miniGameManager.MiniGameCamera == null) return;
+        string count = $"{miniGameManager.CurrentClearedCount}/{miniGameManager.TotalMiniGamesToClear}";
+        const int titleLength = 5;
+        int length = titleLength + count.Length;
+        if (progressGlyphs == null || progressGlyphs.Length < length)
+        {
+            Debug.LogError("[CLEAR] 진행도 그림 슬롯이 부족합니다.", this);
+            return;
+        }
+
+        // 숫자보다 긴 슬래시까지 포함한 높이로 두 줄 전체의 위아래 여백을 맞춥니다.
+        const float lineGap = 6f;
+        float titleHeight = 0f, countHeight = 0f;
+        for (int i = 0; i < progressGlyphs.Length; i++)
+        {
+            var glyph = progressGlyphs[i];
+            glyph.gameObject.SetActive(i < length);
+            if (i >= length) continue;
+            if (i >= titleLength)
+            {
+                char c = count[i - titleLength];
+                glyph.texture = c == '/' ? screen.slash : screen.numbers[c - '0'];
+            }
+            var size = new Vector2(glyph.texture.width, glyph.texture.height) * (i < titleLength ? .5f : 2f);
+            glyph.rectTransform.sizeDelta = size;
+            if (i < titleLength) titleHeight = Mathf.Max(titleHeight, size.y);
+            else countHeight = Mathf.Max(countHeight, size.y);
+        }
+        CenterProgressRow(0, titleLength, (countHeight + lineGap) / 2f);
+        CenterProgressRow(titleLength, length, -(titleHeight + lineGap) / 2f);
+        ShowBlackScreen(miniGameManager.MiniGameCamera);
+        CurrentPhase = Phase.Progress;
+    }
+
+    // 자릿수가 바뀌어도 각 줄의 실제 그림 폭과 글자 사이 간격만으로 가로 중앙을 정합니다.
+    private void CenterProgressRow(int start, int end, float y)
+    {
+        const float gap = 1f;
+        float width = (end - start - 1) * gap;
+        for (int i = start; i < end; i++) width += progressGlyphs[i].rectTransform.sizeDelta.x;
+        float x = -width / 2f;
+        for (int i = start; i < end; i++)
+        {
+            var rect = progressGlyphs[i].rectTransform;
+            rect.anchoredPosition = new Vector2(x + rect.sizeDelta.x / 2f, y);
+            x += rect.sizeDelta.x + gap;
+        }
+    }
+
+    // 매니저가 대기를 끝내거나 취소할 때만 진행 화면을 닫습니다. 엔딩 재생에는 관여하지 않습니다.
+    public void HideProgress()
+    {
+        if (CurrentPhase == Phase.Progress) Hide();
+    }
+
+    private void ShowBlackScreen(Camera camera)
+    {
+        screenCanvas.renderMode = RenderMode.ScreenSpaceCamera;
+        screenCanvas.worldCamera = camera;
+        screenCanvas.enabled = true;
+        foreach (var letter in letters) letter.gameObject.SetActive(false);
+        particles.gameObject.SetActive(false);
+        backgroundImage.gameObject.SetActive(false);
+        celebrationRoot.SetActive(true);
+    }
+
     private IEnumerator Present()
     {
         // 마지막 미니게임의 카메라를 유지한 매니저가 호출합니다. 같은 viewport·CRT·게임기 이동 경로를 그대로 사용합니다.
@@ -67,19 +136,12 @@ public sealed class MainGameAllClear : MonoBehaviour
             Debug.LogError("[ALL CLEAR] 게임기 화면에 사용할 미니게임 카메라가 없습니다.", this);
             yield break;
         }
-        screenCanvas.renderMode = RenderMode.ScreenSpaceCamera;
-        screenCanvas.worldCamera = camera;
-        screenCanvas.enabled = true;
+        ShowBlackScreen(camera);
         GetComponent<UnityEngine.UI.GraphicRaycaster>().enabled = true;
-        // 방 화면과 게임기는 유지하고, 게임기 안에서만 검정 → 배경 → 문구 순으로 공개합니다.
-        foreach (var letter in letters) letter.gameObject.SetActive(false);
-        particles.gameObject.SetActive(false);
-        SetBackgroundVisible(false);
-        celebrationRoot.SetActive(true);
         CurrentPhase = Phase.BlackScreen;
         // timeScale과 무관한 연출 시간이며, 각 단계에서는 홈 버튼·축하음도 아직 시작하지 않습니다.
         yield return new WaitForSecondsRealtime(blackScreenSeconds);
-        SetBackgroundVisible(true);
+        backgroundImage.gameObject.SetActive(true);
         CurrentPhase = Phase.BackgroundOnly;
         yield return new WaitForSecondsRealtime(backgroundOnlySeconds);
         celebrationStart = Time.unscaledTime;
@@ -96,13 +158,6 @@ public sealed class MainGameAllClear : MonoBehaviour
         homeButton.gameObject.SetActive(true);
         homeButton.interactable = true;
         routine = null;
-    }
-
-    // 이미 배치된 배경과 바깥 여백의 색만 전환해 별도 검은 Image를 만들지 않습니다.
-    private void SetBackgroundVisible(bool visible)
-    {
-        backgroundImage.gameObject.SetActive(visible);
-        surround.color = visible ? surroundColor : Color.black;
     }
 
     private void Update()
@@ -150,8 +205,9 @@ public sealed class MainGameAllClear : MonoBehaviour
         if (screenCanvas != null) screenCanvas.enabled = false;
         if (TryGetComponent<UnityEngine.UI.GraphicRaycaster>(out var raycaster)) raycaster.enabled = false;
         if (celebrationRoot != null) celebrationRoot.SetActive(false);
-        // 중간 비활성화·씬 종료에서도 검은색이 원래 배경 설정으로 남지 않게 복원합니다.
-        if (surround != null) SetBackgroundVisible(true);
+        // 다음 진행도나 마지막 축하 화면에 이전 숫자가 남지 않게 정리합니다.
+        if (progressGlyphs != null)
+            foreach (var glyph in progressGlyphs) glyph.gameObject.SetActive(false);
         if (homeButton != null) { homeButton.interactable = false; homeButton.gameObject.SetActive(false); }
     }
 

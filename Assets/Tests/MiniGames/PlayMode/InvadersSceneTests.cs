@@ -80,7 +80,8 @@ namespace GE.MiniGames.PlayModeTests
             typeof(InvadersModel).GetMethod("SpawnBullet", BindingFlags.Instance | BindingFlags.NonPublic)
                 .Invoke(game.Model, new object[] { false, new Vector2(game.Model.PlayerX, InvadersRules.PlayerY) });
             yield return null; yield return null;
-            Assert.That(game.State, Is.EqualTo(MiniGameState.Failed)); Assert.That(game.ResultReason, Is.EqualTo("기체 격추"));
+            // 같은 피격 결과라도 실제 갈매기와 날치 그림에 맞는 이유를 전달합니다.
+            Assert.That(game.State, Is.EqualTo(MiniGameState.Failed)); Assert.That(game.ResultReason, Is.EqualTo("갈매기가 맞았습니다."));
             Assert.That(game.Model.Lives, Is.Zero); Assert.That(results, Is.EqualTo(1)); Capture(game, "Failed", 900, 1000);
             yield return Keys(Key.Space); Assert.That(game.State, Is.EqualTo(MiniGameState.Failed));
             yield return Keys(); yield return Keys(Key.R); Assert.That(game.State, Is.EqualTo(MiniGameState.Playing));

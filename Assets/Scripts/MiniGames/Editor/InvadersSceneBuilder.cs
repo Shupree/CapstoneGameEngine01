@@ -48,8 +48,8 @@ namespace GE.MiniGames.Editor
             scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.Expand;
             var content = Rect("Content", canvasRoot, Vector2.zero, new Vector2(680, 740));
             Label("Index", content, font, "MINI GAME / 06", new Vector2(-160, 322), new Vector2(280, 25), 15, Mint, TextAlignmentOptions.Left);
-            Label("Title", content, font, "SPACE INVADERS", new Vector2(-90, 281), new Vector2(420, 48), 32, Paper, TextAlignmentOptions.Left);
-            var counter = Label("Kills", content, font, "처치 0 / 18", new Vector2(215, 286), new Vector2(170, 40), 22, Mint, TextAlignmentOptions.Right);
+            Label("Title", content, font, "FLYING FISH", new Vector2(-90, 281), new Vector2(420, 48), 32, Paper, TextAlignmentOptions.Left);
+            var counter = Label("Kills", content, font, "잡은 날치 0 / 18", new Vector2(215, 286), new Vector2(170, 40), 22, Mint, TextAlignmentOptions.Right);
             var track = Panel("Progress track", content, new Vector2(0, 248), new Vector2(600, 4), new Color32(46, 65, 82, 255));
             var fill = Panel("Progress fill", track.transform, Vector2.zero, Vector2.zero, Mint).rectTransform;
             fill.anchorMin = Vector2.zero; fill.anchorMax = new Vector2(0, 1); fill.offsetMin = fill.offsetMax = Vector2.zero;
@@ -76,16 +76,17 @@ namespace GE.MiniGames.Editor
             bullet.gameObject.SetActive(false);
             var player = Panel("Player ship", field, Vector2.zero, new Vector2(32, 24), Mint);
             var health = Label("Lives", content, font, "목숨 1", new Vector2(-225, -279), new Vector2(150, 30), 21, Mint, TextAlignmentOptions.Left);
-            Label("Mission", content, font, "적 18기 모두 처치하기", new Vector2(115, -279), new Vector2(370, 30), 19, Paper, TextAlignmentOptions.Right);
+            Label("Mission", content, font, "갈매기로 날치 18마리 잡기", new Vector2(115, -279), new Vector2(370, 30), 19, Paper, TextAlignmentOptions.Right);
             Label("Controls", content, font, "A / D  이동    SPACE  연사    TAB  일시정지", new Vector2(0, -326), new Vector2(620, 32), 19, Paper);
             var overlay = Panel("Common state overlay", field, Vector2.zero, new Vector2(600, 480), new Color(.035f, .078f, .13f, .96f));
-            var title = Label("State title", overlay.transform, font, "우주 방어전", new Vector2(0, 112), new Vector2(560, 60), 36, Paper);
+            var title = Label("State title", overlay.transform, font, "날치 잡기", new Vector2(0, 112), new Vector2(560, 60), 36, Paper);
             var body = Label("State instructions", overlay.transform, font, game.StartInstructions, new Vector2(0, 0), new Vector2(570, 145), 21, Paper);
-            var prompt = Label("State prompt", overlay.transform, font, "Spacebar로 시작", new Vector2(0, -131), new Vector2(570, 45), 22, Mint);
+            // 공통 시작 키와 동일하게 편집기 미리보기에도 R을 안내합니다.
+            var prompt = Label("State prompt", overlay.transform, font, "R로 시작", new Vector2(0, -131), new Vector2(570, 45), 22, Mint);
             var commonUI = owner.AddComponent<MiniGameTestUI>();
             commonUI.Configure(game, overlay.gameObject, title, body, prompt, game.StartInstructions);
             var fields = new SerializedObject(commonUI);
-            fields.FindProperty("gameTitle").stringValue = "우주 방어전"; fields.FindProperty("progressLabel").stringValue = "처치";
+            fields.FindProperty("gameTitle").stringValue = "날치 잡기"; fields.FindProperty("progressLabel").stringValue = "잡은 날치";
             fields.ApplyModifiedPropertiesWithoutUndo();
             var view = owner.AddComponent<InvadersView>();
             view.Configure(game, player, enemies, shields, bullet, bulletLayer, counter, health, fill);
@@ -104,6 +105,7 @@ namespace GE.MiniGames.Editor
             Debug.Log("INVADERS_SCENE_BUILT " + ScenePath);
         }
 
+        // 씬을 다시 생성할 때도 원화에 맞춘 안내와 결과 글자를 포함합니다.
         private static TMP_FontAsset CreateFont(string instructions)
         {
             string path = ArtPath + "/InvadersUI SDF.asset";
@@ -111,7 +113,7 @@ namespace GE.MiniGames.Editor
             var source = AssetDatabase.LoadAssetAtPath<Font>("Assets/TextMesh Pro/Resources/SpoqaHanSansNeo-Regular.ttf");
             var font = TMP_FontAsset.CreateFontAsset(source, 64, 6, GlyphRenderMode.SDFAA, 1024, 1024, AtlasPopulationMode.Dynamic, false);
             string chars = new string(Enumerable.Range(32, 95).Select(x => (char)x).ToArray()) + instructions +
-                "우주 방어전 목숨 처치 적 기를 모두 처치했습니다! 방어선 돌파 기체 격추" +
+                "날치 잡기 목숨 잡은 날치 갈매기 마리를 모두 잡았습니다! 날치가 방어선을 넘었습니다. 갈매기가 맞았습니다." +
                 "로 시작 대기 중 일시정지 으로 재개 현재 위치와 진행도는 유지됩니다 다시 도전! 를 놓고 다시 눌러 재시도 진행 대기 중 성공!";
             chars = new string(chars.Where(c => !char.IsControl(c)).Distinct().ToArray());
             if (!font.TryAddCharacters(chars, out string missing)) throw new InvalidOperationException("Missing glyphs: " + missing);

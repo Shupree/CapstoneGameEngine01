@@ -70,7 +70,7 @@ namespace GE.MiniGames.FlappyBird
             var model = game.Model;
             if (model != null)
             {
-                // 기존 씬의 15쌍 슬롯도 목표 수만큼 확장하여 추가 해초가 보이지 않는 판정으로 남지 않게 합니다.
+                // 기존 씬의 18쌍 슬롯도 목표 수만큼 확장하여 추가 해초가 보이지 않는 판정으로 남지 않게 합니다.
                 lowerPipes = EnsurePipeCapacity(lowerPipes, model.Pipes.Count);
                 upperPipes = EnsurePipeCapacity(upperPipes, model.Pipes.Count);
                 RefreshBackground(model);
@@ -95,7 +95,7 @@ namespace GE.MiniGames.FlappyBird
             overlay.SetActive(state != MiniGameState.Playing && state != MiniGameState.Stopped &&
                 !(state == MiniGameState.Paused && game.ExternalPauseControl));
             if (state == MiniGameState.Ready)
-            { heading.text = "플래피버드"; description.text = game.StartInstructions; hint.text = "R  시작"; }
+            { heading.text = "물고기 헤엄치기"; description.text = game.StartInstructions; hint.text = "R  시작"; }
             else if (state == MiniGameState.Paused)
             { heading.text = "일시정지"; description.text = "위치와 통과 횟수는 유지됩니다."; hint.text = "TAB  계속하기"; }
             else if (state == MiniGameState.Failed || state == MiniGameState.Succeeded)

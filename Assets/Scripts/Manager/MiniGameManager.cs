@@ -85,7 +85,8 @@ public class MiniGameManager : SingletonMono<MiniGameManager>
     public bool IsMiniGameHidden => isMiniGameHidden;
     public bool IsMiniGamePaused => isMiniGamePaused;
     // 개발자 UI는 전환 중 버튼을 잠그고 기존 비동기 씬 작업이 끝난 뒤 다시 요청합니다.
-    public bool IsTransitioning => isLoading || isRestarting || isStartingSession || IsDayIntroActive;
+    public bool IsTransitioning => isLoading || isRestarting || isStartingSession || IsDayIntroActive || IsShowingClearProgress;
+    public bool IsShowingClearProgress => progressRoutine != null;
     public bool IsDayIntroActive => dayTransition != null && (dayTransition.IsPlaying || isStartingSession);
     // 읽기 전용: 화면 빛 연출(MiniGameScreenGlow)이 미니게임 영역 색을 읽을 때 같은 viewport를 쓰기 위해 공개합니다.
     public Rect MiniGameViewportRect => miniGameRect;
@@ -114,6 +115,9 @@ public class MiniGameManager : SingletonMono<MiniGameManager>
     private bool currentClearHandled;
     private MiniGameController passSource;
     private Coroutine passRoutine;
+    // PASS는 개별 게임이, 집계 후 2초 진행도와 엔딩은 메인 게임기 캔버스가 표시합니다.
+    [SerializeField] private MainGameAllClear clearDisplay;
+    private Coroutine progressRoutine;
 
     [Header("MiniGame Clear Audio")]
     [Tooltip("하이어라키의 클리어음 전용 2D 소스입니다. 음량은 해당 AudioSource 또는 MiniGame 믹서 그룹에서 조절합니다.")]
@@ -300,7 +304,7 @@ public class MiniGameManager : SingletonMono<MiniGameManager>
     // 랜덤 미니게임 씬을 Additive 모드로 로드
     public void LoadRandomMiniGame()
     {
-        if (isLoading || isGameOver || isRestarting || IsGameFinished || IsDayIntroActive) return;
+        if (isLoading || isGameOver || isRestarting || IsGameFinished || IsDayIntroActive || IsShowingClearProgress) return;
         if (currentClearedCount >= totalMiniGamesToClear)
         {
             OnGameEnding();
@@ -477,8 +481,6 @@ public class MiniGameManager : SingletonMono<MiniGameManager>
         passSource = source;
         source.KeyboardInputEnabled = false;
         // Succeeded 상태와 현재 씬을 유지하면 기존 PASS UI가 계속 표시됩니다. Shift 숨김과 엄마 이벤트는 계속 동작합니다.
-        var artwork = source.GetComponent<MiniGameArtworkUI>();
-        if (artwork != null) artwork.SetSessionProgress(currentClearedCount + 1, totalMiniGamesToClear);
         var clip = SoundManager.ResolveClip(SoundId.MiniGameClear);
         if (miniGameClearSource != null && clip != null)
         {
@@ -507,6 +509,13 @@ public class MiniGameManager : SingletonMono<MiniGameManager>
     // 씬 교체·전체 패배·종료는 성공 연출보다 우선합니다. 이전 실행의 소리와 지연 전환을 함께 취소합니다.
     private void CancelClearPresentation()
     {
+        // 강제 교체나 패배가 2초 대기 중에 들어오면 이전 화면과 예약된 다음 씬을 함께 취소합니다.
+        if (progressRoutine != null)
+        {
+            StopCoroutine(progressRoutine);
+            progressRoutine = null;
+            if (clearDisplay != null) clearDisplay.HideProgress();
+        }
         if (passRoutine != null) StopCoroutine(passRoutine);
         passRoutine = null;
         passSource = null;
@@ -705,8 +714,23 @@ public class MiniGameManager : SingletonMono<MiniGameManager>
         }
         else
         {
-            LoadRandomMiniGame();
+            progressRoutine = StartCoroutine(ShowProgressThenLoad());
         }
+    }
+
+    // 마지막 성공은 곧바로 엔딩으로 갑니다. 여기서는 집계가 끝난 숫자만 표시하고 Shift와 엄마 이벤트는 유지합니다.
+    private IEnumerator ShowProgressThenLoad()
+    {
+        if (currentMiniGameController != null)
+        {
+            // 직접 클리어 호출도 성공음 경로와 동일하게 이전 게임의 재시도 입력을 막습니다.
+            currentMiniGameController.KeyboardInputEnabled = false;
+            if (clearDisplay != null) clearDisplay.ShowProgress(currentMiniGameController.GetComponent<MiniGameScreenUI>());
+        }
+        yield return new WaitForSecondsRealtime(2f);
+        progressRoutine = null;
+        if (clearDisplay != null) clearDisplay.HideProgress();
+        LoadRandomMiniGame();
     }
 
     // 목표 달성은 한 번만 알립니다. 엄마 이벤트 중단과 별도 MainGameAllClear의 엔딩 연출이 이 알림을 구독합니다.

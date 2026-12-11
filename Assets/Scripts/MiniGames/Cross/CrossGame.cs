@@ -57,7 +57,7 @@ namespace GE.MiniGames.Cross
         // 공통 Finish가 실행당 한 번만 결과를 알리므로 외부 성공 집계/목숨 차감과 그대로 연결됩니다.
         private void PublishResult()
         {
-            if (Model.Result == CrossStep.Success) Finish(MiniGameOutcome.Success, "모든 차선을 건너 안전지대에 도착했습니다!");
+            if (Model.Result == CrossStep.Success) Finish(MiniGameOutcome.Success, "달팽이를 피해 목적지에 도착했습니다!");
             else if (Model.Result == CrossStep.Collision && State == MiniGameState.Playing)
             {
                 PlaySfx(RetroSound.CrossSquish);

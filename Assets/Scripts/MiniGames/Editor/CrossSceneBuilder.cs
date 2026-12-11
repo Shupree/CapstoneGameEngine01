@@ -71,7 +71,7 @@ namespace GE.MiniGames.Editor
             commonUI.Configure(game, overlay.gameObject, title, body, prompt, game.StartInstructions);
             var fields = new SerializedObject(commonUI);
             fields.FindProperty("gameTitle").stringValue = "길 건너기";
-            fields.FindProperty("progressLabel").stringValue = "통과 차선";
+            fields.FindProperty("progressLabel").stringValue = "이동한 칸";
             fields.ApplyModifiedPropertiesWithoutUndo();
             game.ResetGame(); game.GetComponent<CrossView>().Refresh();
             EditorSceneManager.SaveScene(scene, ScenePath);
@@ -79,6 +79,7 @@ namespace GE.MiniGames.Editor
         }
 
         // 한글은 전용 정적 폰트에 미리 구워 런타임 또는 임포트가 다른 게임의 동적 폰트를 변경하지 않게 합니다.
+        // 씬을 다시 생성할 때도 원화에 맞춘 안내와 결과 글자를 포함합니다.
         private static TMP_FontAsset CreateFont(string instructions)
         {
             string path = ArtPath + "/CrossUI SDF.asset";
@@ -87,7 +88,7 @@ namespace GE.MiniGames.Editor
             var source = AssetDatabase.LoadAssetAtPath<Font>("Assets/TextMesh Pro/Resources/SpoqaHanSansNeo-Regular.ttf");
             var font = TMP_FontAsset.CreateFontAsset(source, 64, 6, GlyphRenderMode.SDFAA, 1024, 1024, AtlasPopulationMode.Dynamic, false);
             string chars = new string(Enumerable.Range(32, 95).Select(x => (char)x).ToArray()) + instructions +
-                "길 건너기 전진 이동 개 차선 통과 성공! 모든 차선을 건너 안전지대에 도착했습니다! 달팽이에 부딪혔습니다. 다시 도전하세요." +
+                "길 건너기 전진 이동 개 차선 통과 성공! 달팽이를 피해 목적지에 도착했습니다! 달팽이에 부딪혔습니다. 다시 도전하세요." +
                 "로 시작 대기 중 일시정지 으로 재개 현재 위치와 진행도는 유지됩니다 다시 도전! 를 놓고 다시 눌러 재시도 진행 대기 중";
             chars = new string(chars.Where(c => !char.IsControl(c)).Distinct().ToArray());
             if (!font.TryAddCharacters(chars, out string missing)) throw new InvalidOperationException("Missing glyphs: " + missing);

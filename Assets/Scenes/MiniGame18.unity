@@ -2464,9 +2464,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: "\uD2C0\uB9B0\uADF8\uB9BC \uCC3E\uAE30\n\uBAA9\uD45C: \uB2E4\uB978 \uC0C9
-    \uD0C0\uC77C 18\uAC1C \uCC3E\uAE30\n\uC870\uC791: WASD \uC120\uD0DD, SPACE \uD655\uC778
-    \xB7 R \uC2DC\uC791"
+  m_text: "\uBC1D\uC740 \uCE78 \uCC3E\uAE30\n\uBAA9\uD45C: 18\uCD08 \uC548\uC5D0 \uB354 \uBC1D\uC740 \uCE78 18\uBC88 \uCC3E\uAE30\n\uC870\uC791: WASD \uC120\uD0DD, SPACE \uD655\uC778 \u00B7 R \uC2DC\uC791"
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: 32c3129482ec3f94fb48e248d9e7730e, type: 2}
   m_sharedMaterial: {fileID: -3701708108301646497, guid: 32c3129482ec3f94fb48e248d9e7730e, type: 2}
@@ -2605,12 +2603,9 @@ MonoBehaviour:
   prompt: {fileID: 457844622}
   keyboardStartAndRetry: 1
   showOverlays: 1
-  gameTitle: "\uD2C0\uB9B0\uADF8\uB9BC \uCC3E\uAE30"
+  gameTitle: "\uBC1D\uC740 \uCE78 \uCC3E\uAE30"
   progressLabel: "\uCC3E\uC74C"
-  instructions: "W A S D  \uC120\uD0DD \uC774\uB3D9    SPACE  \uD655\uC778\n3\xD73
-    ~ 6\xD76 \uCE78 \uC911 \uB354 \uBC1D\uC740 \uD55C \uCE78\uC744 \uCC3E\uC73C\uC138\uC694.\n\uC804\uCCB4
-    \uC81C\uD55C \uC2DC\uAC04 18\uCD08 \uC548\uC5D0 15\uBC88 \uCC3E\uC73C\uBA74 \uC131\uACF5!\n\uC624\uB2F5\uC744
-    \uACE0\uB974\uAC70\uB098 \uC2DC\uAC04\uC774 \uB05D\uB098\uBA74 \uC2E4\uD328\uD569\uB2C8\uB2E4."
+  instructions: "W A S D  \uC120\uD0DD \uC774\uB3D9    SPACE  \uD655\uC778\n\uB354 \uBC1D\uC740 \uD55C \uCE78\uC744 \uCC3E\uC73C\uC138\uC694. 8/12/18\uBC88\uC9F8\uBD80\uD130 \uD310\uC774 4\u00D74/5\u00D75/6\u00D76\uC73C\uB85C \uCEE4\uC9D1\uB2C8\uB2E4.\n\uC804\uCCB4 \uC81C\uD55C \uC2DC\uAC04 18\uCD08 \uC548\uC5D0 18\uBC88 \uCC3E\uC73C\uBA74 \uC131\uACF5!\n\uC624\uB2F5\uC744 \uACE0\uB974\uAC70\uB098 \uC2DC\uAC04\uC774 \uB05D\uB098\uBA74 \uC2E4\uD328\uD569\uB2C8\uB2E4."
 --- !u!114 &498904044
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -2771,8 +2766,8 @@ MonoBehaviour:
   - {fileID: 1067411283}
   ready: {fileID: 479601451}
   timer: {fileID: 108497131}
-  startTitle: "\uD2C0\uB9B0\uADF8\uB9BC \uCC3E\uAE30"
-  startGoal: "\uB2E4\uB978 \uC0C9 \uD0C0\uC77C {0}\uAC1C \uCC3E\uAE30"
+  startTitle: "\uBC1D\uC740 \uCE78 \uCC3E\uAE30"
+  startGoal: "18\uCD08 \uC548\uC5D0 \uB354 \uBC1D\uC740 \uCE78 {0}\uBC88 \uCC3E\uAE30"
   startControls: "WASD \uC120\uD0DD, SPACE \uD655\uC778"
   startPanel: {fileID: 471066294}
   externalLives: 0
@@ -3818,8 +3813,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: "WASD \uC120\uD0DD \xB7 SPACE \uD655\uC778 \xB7 \uB2E4\uB978 \uC0C9 18\uAC1C
-    \uCC3E\uAE30"
+  m_text: "WASD 선택 · SPACE 확인 · 밝은 칸 18번 찾기"
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: 6c368e90ed3d69c4e948e9a37b3d5b79, type: 2}
   m_sharedMaterial: {fileID: -2519454883644831193, guid: 6c368e90ed3d69c4e948e9a37b3d5b79, type: 2}
@@ -4483,7 +4477,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: "\uD2C0\uB9B0\uADF8\uB9BC \uCC3E\uAE30"
+  m_text: "\uBC1D\uC740 \uCE78 \uCC3E\uAE30"
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: f8782cba8b704ed49bf435c8253a11cb, type: 2}
   m_sharedMaterial: {fileID: -2973578631793493199, guid: f8782cba8b704ed49bf435c8253a11cb, type: 2}
@@ -5712,10 +5706,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: "W A S D  \uC120\uD0DD \uC774\uB3D9    SPACE  \uD655\uC778\n3\xD73 ~ 6\xD76
-    \uCE78 \uC911 \uB354 \uBC1D\uC740 \uD55C \uCE78\uC744 \uCC3E\uC73C\uC138\uC694.\n\uC804\uCCB4
-    \uC81C\uD55C \uC2DC\uAC04 18\uCD08 \uC548\uC5D0 15\uBC88 \uCC3E\uC73C\uBA74 \uC131\uACF5!\n\uC624\uB2F5\uC744
-    \uACE0\uB974\uAC70\uB098 \uC2DC\uAC04\uC774 \uB05D\uB098\uBA74 \uC2E4\uD328\uD569\uB2C8\uB2E4."
+  m_text: "W A S D  \uC120\uD0DD \uC774\uB3D9    SPACE  \uD655\uC778\n\uB354 \uBC1D\uC740 \uD55C \uCE78\uC744 \uCC3E\uC73C\uC138\uC694. 8/12/18\uBC88\uC9F8\uBD80\uD130 \uD310\uC774 4\u00D74/5\u00D75/6\u00D76\uC73C\uB85C \uCEE4\uC9D1\uB2C8\uB2E4.\n\uC804\uCCB4 \uC81C\uD55C \uC2DC\uAC04 18\uCD08 \uC548\uC5D0 18\uBC88 \uCC3E\uC73C\uBA74 \uC131\uACF5!\n\uC624\uB2F5\uC744 \uACE0\uB974\uAC70\uB098 \uC2DC\uAC04\uC774 \uB05D\uB098\uBA74 \uC2E4\uD328\uD569\uB2C8\uB2E4."
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: f8782cba8b704ed49bf435c8253a11cb, type: 2}
   m_sharedMaterial: {fileID: -2973578631793493199, guid: f8782cba8b704ed49bf435c8253a11cb, type: 2}
@@ -8114,7 +8105,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: "\uD2C0\uB9B0\uADF8\uB9BC \uCC3E\uAE30"
+  m_text: "\uBC1D\uC740 \uCE78 \uCC3E\uAE30"
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: f8782cba8b704ed49bf435c8253a11cb, type: 2}
   m_sharedMaterial: {fileID: -2973578631793493199, guid: f8782cba8b704ed49bf435c8253a11cb, type: 2}

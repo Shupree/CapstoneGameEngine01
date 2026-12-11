@@ -690,7 +690,8 @@ namespace GE.MiniGames.PlayModeTests
             while (Property<object>(ending, "CurrentPhase").ToString() == "BackgroundOnly")
             {
                 Assert.That(background.gameObject.activeInHierarchy, Is.True);
-                Assert.That(surround.color, Is.Not.EqualTo(Color.black));
+                // 배경을 공개해도 100×75 마스크 밖의 여백은 검정이어야 합니다.
+                Assert.That(surround.color, Is.EqualTo(Color.black));
                 Assert.That(glyphs.All(glyph => !glyph.gameObject.activeInHierarchy), Is.True);
                 Assert.That(effects.gameObject.activeInHierarchy, Is.False);
                 Assert.That(Field<AudioSource>(ending, "celebrationAudio").isPlaying, Is.False);
@@ -700,6 +701,7 @@ namespace GE.MiniGames.PlayModeTests
             Assert.That(Time.unscaledTime - backgroundAt, Is.GreaterThanOrEqualTo(0.44f));
             Assert.That(Property<object>(ending, "CurrentPhase").ToString(), Is.EqualTo("Celebrating"));
             float visibleAt = Time.unscaledTime;
+            Assert.That(surround.color, Is.EqualTo(Color.black));
             Assert.That(home.gameObject.activeSelf, Is.False);
             Assert.That(Field<AudioSource>(ending, "celebrationAudio").isPlaying, Is.True);
             Assert.That(effects.gameObject.activeInHierarchy, Is.True);
@@ -733,7 +735,8 @@ namespace GE.MiniGames.PlayModeTests
             visit = Find("MotherDoorVisitEvent"); tools = Find("MainGameDeveloperTools");
             yield return WaitFor(() => !Property<bool>(manager, "IsTransitioning"));
             Assert.That(Property<int>(manager, "CurrentClearedCount"), Is.Zero);
-            Assert.That(Property<int>(manager, "CurrentLives"), Is.EqualTo(3));
+            // 재진입 시 현재 난이도에 설정된 시작 목숨으로 복원되어야 합니다.
+            Assert.That(Property<int>(manager, "CurrentLives"), Is.EqualTo(Property<int>(manager, "StartingLives")));
             Assert.That(Field<MiniGameController>(manager, "currentMiniGameController").GameId, Is.EqualTo("MiniGame00"));
             var transition = Find("MainGameDayTransition");
             Assert.That(Property<int>(transition, "DisplayedDay"), Is.EqualTo(1));

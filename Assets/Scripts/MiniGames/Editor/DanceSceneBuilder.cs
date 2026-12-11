@@ -104,8 +104,9 @@ namespace GE.MiniGames.Editor
             var existing = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(path); if (existing != null) return existing;
             var source = AssetDatabase.LoadAssetAtPath<Font>("Assets/TextMesh Pro/Resources/SpoqaHanSansNeo-Regular.ttf");
             var font = TMP_FontAsset.CreateFontAsset(source, 64, 6, GlyphRenderMode.SDFAA, 1024, 1024, AtlasPopulationMode.Dynamic, false);
+            // 현재 입력 제한과 화살표 안내에 쓰는 글자를 전용 폰트에 넣습니다.
             string chars = new string(Enumerable.Range(32, 95).Select(x => (char)x).ToArray()) + instructions +
-                "10라운드를 모두 완료했습니다! 방향 순서가 틀렸습니다. 시간 초과! 완료 라운드 다음 준비 입력 표시된 방향을 왼쪽부터 차례대로 입력당 1.2초 →" +
+                "10라운드를 모두 완료했습니다! 방향 순서가 틀렸습니다. 시간 초과! 완료 라운드 다음 준비 입력 표시된 방향을 왼쪽부터 차례대로 입력당 0.72초 →" +
                 "로 시작 대기 중 일시정지 으로 재개 현재 위치와 진행도는 유지됩니다 다시 도전! 를 놓고 다시 눌러 재시도 진행 대기 중 성공!";
             chars = new string(chars.Where(c => !char.IsControl(c)).Distinct().ToArray());
             if (!font.TryAddCharacters(chars, out string missing)) throw new InvalidOperationException("Missing glyphs: " + missing);
