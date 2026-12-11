@@ -851,13 +851,15 @@ namespace GE.MiniGames.PlayModeTests
             Assert.That(records.GetComponentsInChildren<UnityEngine.UI.RawImage>().Select(g => g.texture.name),
                 Is.EqualTo("10203".Select(d => "ui_2d_" + d)));
             Time.timeScale = 0;
-            // 자동 재생 대기 중에는 키나 휠로 기록을 건너뛸 수 없습니다.
+            // 자동 재생 대기 중에는 키·휠·드래그로 기록을 건너뛸 수 없습니다.
+            var center = new Vector2(Screen.width, Screen.height) * .5f;
+            yield return DragEnding(center, Screen.height * .1f);
             yield return Keys(Key.S);
             yield return Keys();
             InputSystem.QueueStateEvent(mouse, new MouseState { scroll = Vector2.down });
             yield return null;
             Assert.That(records.parent.Find("EndingScrollControls"), Is.Null);
-            yield return new WaitForSecondsRealtime(4.5f);
+            yield return new WaitForSecondsRealtime(4f);
             Assert.That(records.anchoredPosition.y, Is.Zero);
             yield return WaitFor(() => records.anchoredPosition.y > 0);
             float end = records.rect.height - ((RectTransform)records.parent).rect.height;
@@ -867,39 +869,41 @@ namespace GE.MiniGames.PlayModeTests
             Assert.That(records.anchoredPosition.y, Is.EqualTo(end).Within(.1f));
             var home = records.Find("HomeButton").GetComponent<UnityEngine.UI.Button>();
             Assert.That(ButtonScreenPosition(home).y, Is.InRange(1f, Screen.height * .2f));
-            // 실제 입력을 섞어서 조작해도 고정된 스크롤바와 본문이 같은 위치를 가리켜야 합니다.
-            var controls = records.parent.Find("EndingScrollControls");
-            var bar = controls.GetComponentInChildren<UnityEngine.UI.Scrollbar>();
-            var up = controls.Find("Up").GetComponent<UnityEngine.UI.Button>();
-            var down = controls.Find("Down").GetComponent<UnityEngine.UI.Button>();
-            var upPosition = ButtonScreenPosition(up);
-            Assert.That(bar.value, Is.EqualTo(1f));
+            // 자동 재생이 끝나도 오른쪽 조작부를 만들지 않고 본문 자체를 움직입니다.
+            Assert.That(records.parent.Find("EndingScrollControls"), Is.Null);
+            Assert.That(records.parent.GetComponentInChildren<UnityEngine.UI.Scrollbar>(true), Is.Null);
             yield return Keys(Key.W);
             yield return Keys();
-            Assert.That(records.anchoredPosition.y, Is.LessThan(end));
-            Assert.That(records.anchoredPosition.y, Is.EqualTo(end * bar.value).Within(.1f));
+            Assert.That(records.anchoredPosition.y, Is.EqualTo(end - 46f).Within(.1f));
             yield return Keys(Key.S);
             yield return Keys();
             Assert.That(records.anchoredPosition.y, Is.EqualTo(end).Within(.1f));
-            yield return PointerClick(up);
-            Assert.That(records.anchoredPosition.y, Is.LessThan(end));
-            Assert.That(ButtonScreenPosition(up), Is.EqualTo(upPosition));
-            yield return PointerClick(down);
-            Assert.That(records.anchoredPosition.y, Is.EqualTo(end).Within(.1f));
+            // 홈 버튼에서 시작한 드래그도 화면 배율에 맞춰 본문만 이동하고 로비로 넘어가지 않습니다.
+            float scale = records.GetComponentInParent<Canvas>().scaleFactor;
+            yield return DragEnding(ButtonScreenPosition(home), -40f * scale);
+            Assert.That(Property<object>(ending, "CurrentPhase").ToString(), Is.EqualTo("Ending"));
+            Assert.That(records.anchoredPosition.y, Is.EqualTo(end - 40f).Within(.1f));
+            yield return DragEnding(center, 20f * scale);
+            Assert.That(records.anchoredPosition.y, Is.EqualTo(end - 20f).Within(.1f));
             InputSystem.QueueStateEvent(mouse, new MouseState { scroll = Vector2.up });
             yield return null;
             yield return null;
-            Assert.That(bar.value, Is.LessThan(1f));
+            Assert.That(records.anchoredPosition.y, Is.EqualTo(end - 66f).Within(.1f));
             InputSystem.QueueStateEvent(mouse, new MouseState { scroll = Vector2.down });
             yield return null;
             yield return null;
-            Assert.That(bar.value, Is.EqualTo(1f).Within(.001f));
+            Assert.That(records.anchoredPosition.y, Is.EqualTo(end - 20f).Within(.1f));
+            // 양 끝에서 더 끌어도 빈 화면이 나오지 않고 키를 길게 누른 뒤에도 같은 경계를 지킵니다.
+            yield return DragEnding(center, -Screen.height * .4f);
+            Assert.That(records.anchoredPosition.y, Is.Zero);
+            yield return DragEnding(center, Screen.height * .4f);
+            Assert.That(records.anchoredPosition.y, Is.EqualTo(end).Within(.1f));
             yield return Keys(Key.W);
-            yield return WaitFor(() => bar.value == 0);
+            yield return WaitFor(() => records.anchoredPosition.y == 0);
             yield return Keys();
             Assert.That(records.anchoredPosition.y, Is.Zero);
             yield return Keys(Key.S);
-            yield return WaitFor(() => bar.value == 1);
+            yield return WaitFor(() => records.anchoredPosition.y >= end);
             yield return Keys();
             Assert.That(records.anchoredPosition.y, Is.EqualTo(end).Within(.1f));
             Time.timeScale = 1;
@@ -955,6 +959,21 @@ namespace GE.MiniGames.PlayModeTests
             yield return null;
             yield return null;
             InputSystem.QueueStateEvent(mouse, new MouseState { position = position });
+            yield return null;
+            yield return null;
+        }
+
+        // 실제 마우스 입력 경로로 눌림·이동·해제를 보내 UI 드래그와 버튼 클릭의 구분까지 검증합니다.
+        private IEnumerator DragEnding(Vector2 start, float deltaY)
+        {
+            var delta = Vector2.up * deltaY;
+            InputSystem.QueueStateEvent(mouse, new MouseState { position = start });
+            yield return null;
+            InputSystem.QueueStateEvent(mouse, new MouseState { position = start, buttons = 1 });
+            yield return null;
+            InputSystem.QueueStateEvent(mouse, new MouseState { position = start + delta, delta = delta, buttons = 1 });
+            yield return null;
+            InputSystem.QueueStateEvent(mouse, new MouseState { position = start + delta });
             yield return null;
             yield return null;
         }

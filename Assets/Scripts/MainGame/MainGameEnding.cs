@@ -17,9 +17,7 @@ public sealed class MainGameEnding : MonoBehaviour
     private static readonly Color Muted = new Color32(170, 185, 208, 255);
     private RectTransform content;
     private TMP_FontAsset font;
-    private RectTransform scrollControls;
-    private Scrollbar scrollbar;
-    private float scrollDistance;
+    private float manualScrollLimit;
     private float heldSeconds;
 
     // 축하 화면에서 넘어온 뒤 단 한 번만 실제 플레이 일수에 맞게 행을 구성합니다.
@@ -93,7 +91,7 @@ public sealed class MainGameEnding : MonoBehaviour
 
     private void Row(string name, float y, string day, string stage, string title, string time, string result, float size, Color color)
     {
-        // 4:3에서도 양쪽에 44픽셀을 남겨 오른쪽 고정 스크롤바가 긴 실패 문구를 가리지 않게 합니다.
+        // 4:3에서도 양쪽에 여백을 남겨 긴 실패 문구가 화면 끝에 닿지 않게 합니다.
         Label(name + "Date", day, -408, y, 96, size, color);
         Label(name + "Stage", stage, -310, y, 88, size, color);
         Label(name + "Title", title, -175, y, 176, size, color);
@@ -119,7 +117,7 @@ public sealed class MainGameEnding : MonoBehaviour
     {
         yield return null;
         float viewportHeight = ((RectTransform)content.parent).rect.height;
-        scrollDistance = content.rect.height - viewportHeight;
+        float scrollDistance = content.rect.height - viewportHeight;
         // 아래쪽 여백만 잘리는 경우에는 홈 버튼까지 이미 보여서 이동할 필요가 없습니다.
         if (scrollDistance <= BottomPadding) yield break;
         yield return new WaitForSecondsRealtime(5f);
@@ -130,56 +128,22 @@ public sealed class MainGameEnding : MonoBehaviour
             content.anchoredPosition = Vector2.up * offset;
             yield return null;
         }
-        // 끝까지 자동 재생된 뒤에만 입력을 엽니다. 짧은 기록에는 스크롤 UI 자체가 생기지 않습니다.
-        AddScrollControls(viewportHeight);
+        // 자동 재생이 끝나야 수동 이동 범위가 생깁니다. 짧은 기록은 계속 고정합니다.
+        manualScrollLimit = scrollDistance;
     }
 
-    // 목록과 같은 부모 아래에 고정합니다. 사각 손잡이 드래그와 트랙 클릭은 Unity Scrollbar가 처리합니다.
-    private void AddScrollControls(float viewportHeight)
+    // 키·휠·드래그 모두 현재 본문 위치에서 이동하고 처음과 마지막 행 밖으로는 나가지 않습니다.
+    public void ScrollBy(float distance)
     {
-        scrollControls = Rect(content.parent, "EndingScrollControls", -23, 0, 32, 600);
-        scrollControls.anchorMin = scrollControls.anchorMax = new Vector2(1, .5f);
-        var track = Rect(scrollControls, "Track", 0, 300, 24, 520);
-        track.gameObject.AddComponent<Image>().color = new Color32(48, 54, 66, 255);
-        var handle = Rect(track, "Handle", 0, 0, 0, 0).gameObject.AddComponent<Image>();
-        handle.color = Gold;
-        scrollbar = track.gameObject.AddComponent<Scrollbar>();
-        scrollbar.navigation = new Navigation { mode = Navigation.Mode.None };
-        scrollbar.direction = Scrollbar.Direction.TopToBottom;
-        scrollbar.handleRect = handle.rectTransform;
-        scrollbar.targetGraphic = handle;
-        scrollbar.size = Mathf.Clamp(viewportHeight / content.rect.height, .06f, .94f);
-        scrollbar.value = 1f;
-        scrollbar.onValueChanged.AddListener(value => content.anchoredPosition = Vector2.up * (value * scrollDistance));
-        AddScrollButton("Up", "↑", 16, -1);
-        AddScrollButton("Down", "↓", 584, 1);
-        Label("UpKey", "W", 0, -20, 32, 20, Muted, scrollControls);
-        Label("DownKey", "S", 0, 620, 32, 20, Muted, scrollControls);
-    }
-
-    private void AddScrollButton(string name, string arrow, float y, int direction)
-    {
-        var rect = Rect(scrollControls, name, 0, y, 32, 32);
-        var image = rect.gameObject.AddComponent<Image>();
-        image.color = Gold;
-        var button = rect.gameObject.AddComponent<Button>();
-        button.targetGraphic = image;
-        button.navigation = new Navigation { mode = Navigation.Mode.None };
-        button.onClick.AddListener(() => MoveRows(direction));
-        Label("Arrow", arrow, 0, 16, 32, 22, Color.black, rect);
-    }
-
-    // 휠과 키보드도 손잡이 값을 통해 이동해 클릭·드래그 직후에 이전 위치로 튀지 않습니다.
-    private void MoveRows(float rows)
-    {
-        scrollbar.value = Mathf.Clamp01(scrollbar.value + rows * RowSpacing / scrollDistance);
+        if (manualScrollLimit <= 0f) return;
+        content.anchoredPosition = Vector2.up * Mathf.Clamp(content.anchoredPosition.y + distance, 0f, manualScrollLimit);
     }
 
     private void Update()
     {
-        if (scrollbar == null) return;
+        if (manualScrollLimit <= 0f) return;
         float wheel = Mouse.current?.scroll.ReadValue().y ?? 0f;
-        if (wheel != 0) MoveRows(-Mathf.Clamp(wheel, -3f, 3f));
+        if (wheel != 0) ScrollBy(-Mathf.Clamp(wheel, -3f, 3f) * RowSpacing);
 
         // 짧게 누르면 한 줄, 계속 누르면 초당 여섯 줄씩 이동합니다. 게임 시간 배율과는 독립적입니다.
         var keys = Keyboard.current;
@@ -188,16 +152,10 @@ public sealed class MainGameEnding : MonoBehaviour
         if (keys.wKey.wasPressedThisFrame || keys.sKey.wasPressedThisFrame)
         {
             heldSeconds = 0;
-            MoveRows(direction);
+            ScrollBy(direction * RowSpacing);
         }
         heldSeconds += Time.unscaledDeltaTime;
-        if (heldSeconds > .25f) MoveRows(direction * 6f * Time.unscaledDeltaTime);
-    }
-
-    private void OnDestroy()
-    {
-        // 기록만 다시 구성하는 경우에도 부모에 붙인 조작부를 남기지 않습니다.
-        if (scrollControls != null) Destroy(scrollControls.gameObject);
+        if (heldSeconds > .25f) ScrollBy(direction * RowSpacing * 6f * Time.unscaledDeltaTime);
     }
 
     // 안내 글씨는 씬에 연결된 둥근모 폰트를 공유하며 클릭은 버튼 배경만 받습니다.

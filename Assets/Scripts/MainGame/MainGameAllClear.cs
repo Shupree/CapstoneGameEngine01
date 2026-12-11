@@ -1,10 +1,11 @@
 using System.Collections;
 using GE.MiniGames;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
 // 목표 집계는 MiniGameManager가 소유합니다. 게임기 축하 연출이 끝나면 같은 캔버스를 전체 화면 기록으로 전환합니다.
-public sealed class MainGameAllClear : MonoBehaviour
+public sealed class MainGameAllClear : MonoBehaviour, IDragHandler
 {
     public enum Phase { Hidden, BlackScreen, BackgroundOnly, Celebrating, ReturningHome, Progress, Ending, FadingOut, FadingIn }
     [SerializeField] private MiniGameManager miniGameManager;
@@ -242,6 +243,13 @@ public sealed class MainGameAllClear : MonoBehaviour
             yield return null;
         }
         endingFade.color = new Color(0, 0, 0, to);
+    }
+
+    // 전체 화면 배경과 홈 버튼의 공통 부모에서 드래그를 받아, 버튼 위에서 끌어도 클릭으로 처리되지 않게 합니다.
+    public void OnDrag(PointerEventData pointer)
+    {
+        if (CurrentPhase != Phase.Ending || pointer.button != PointerEventData.InputButton.Left) return;
+        ending.ScrollBy(pointer.delta.y / screenCanvas.scaleFactor);
     }
 
     // 엔딩 목록 하단 버튼에서만 로비로 이동하고, 비동기 로드가 시작되면 추가 입력을 막습니다.
