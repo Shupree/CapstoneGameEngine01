@@ -283,19 +283,59 @@ namespace GE.MiniGames.Tests
             finally { Object.DestroyImmediate(texture); }
         }
 
+        // 경계 판정 테스트에서는 선딜 동안 다른 위치로 날아가지 않게 정지 상태로 둡니다.
+        private static void SitAt(FlyInsect fly, Vector2 position)
+        {
+            fly.Position = position;
+            fly.Sitting = true;
+            fly.SitTimer = .8f;
+            fly.ScareTimer = 0;
+        }
+
+        [TestCase(true)]
+        [TestCase(false)]
+        public void Fly_ImpactUsesPositionAtThirtyMilliseconds(bool enters)
+        {
+            var model = new FlyModel(9);
+            var fly = model.Flies[0];
+            // 0.03초 동안 4.8픽셀(모델 좌표 19.2)만큼 움직여 그물 안팎을 교차합니다.
+            fly.Position = model.StrikeCenter + Vector2.right * (enters ? 40 : 12);
+            fly.Target = model.StrikeCenter + Vector2.right * (enters ? -80 : 80);
+            Assert.That(model.Swing(), Is.True);
+            model.Step(.029f, 1, 1);
+            Assert.That(model.Impact, Is.EqualTo(FlyImpact.None));
+            Assert.That(model.Hits, Is.Zero);
+            Assert.That(model.IsWindingUp, Is.True);
+            Assert.That(model.Swing(), Is.False);
+            model.Step(.071f, 1, 1);
+            Assert.That(model.Impact, Is.EqualTo(enters ? FlyImpact.Hit : FlyImpact.Miss));
+            Assert.That(model.Hits, Is.EqualTo(enters ? 1 : 0));
+            if (enters)
+            {
+                Assert.That(model.Catches[0].Time, Is.EqualTo(.03).Within(1e-6));
+                Assert.That(model.Catches[0].Position.x, Is.EqualTo(model.StrikeCenter.x + 20.8).Within(.001));
+            }
+            model.Step(.01f, 0, 0);
+            Assert.That(model.Impact, Is.EqualTo(FlyImpact.None));
+        }
+
         [Test]
         public void Fly_SwingBoundaryAndFiveHitsFreezeUntilRetry()
         {
             // 원화 12행의 오른쪽 경계는 중심에서 모델 좌표 26.6만큼 떨어져 있습니다.
             var model = new FlyModel(4);
-            Set(model.Flies[0], "Position", model.StrikeCenter + Vector2.right * 26.7f);
-            Assert.That(model.Swing(), Is.False);
+            SitAt(model.Flies[0], model.StrikeCenter + Vector2.right * 26.7f);
+            Assert.That(model.Swing(), Is.True);
+            model.Step(FlyModel.WindupSeconds, 0, 0);
+            Assert.That(model.Impact, Is.EqualTo(FlyImpact.Miss));
             for (int i = 0; i < 5; i++)
             {
                 model.Step(.5f, 0, 0);
                 if (model.Flies.Count == 0) model.Step(3, 0, 0);
-                Set(model.Flies[0], "Position", model.StrikeCenter + Vector2.right * 26.5f);
+                SitAt(model.Flies[0], model.StrikeCenter + Vector2.right * 26.5f);
                 Assert.That(model.Swing(), Is.True);
+                model.Step(FlyModel.WindupSeconds, 0, 0);
+                Assert.That(model.Impact, Is.EqualTo(FlyImpact.Hit));
             }
             Assert.That(model.Success, Is.True); Assert.That(model.Hits, Is.EqualTo(5));
             var old = model.Swatter; model.Step(1, 1, 1); Assert.That(model.Swatter, Is.EqualTo(old));
@@ -313,8 +353,11 @@ namespace GE.MiniGames.Tests
             typeof(FlyModel).GetMethod("Spawn", BindingFlags.Instance | BindingFlags.NonPublic).Invoke(model, null);
             var other = model.Flies[1];
             Set(other, "Position", new Vector2(40, 40));
-            Set(model.Flies[0], "Position", raised + new Vector2(hit ? -24 : 24, 11.2f));
-            Assert.That(model.Swing(), Is.EqualTo(hit));
+            SitAt(model.Flies[0], raised + new Vector2(hit ? -24 : 24, 11.2f));
+            Assert.That(model.Swing(), Is.True);
+            Assert.That(model.HeadCenter, Is.EqualTo(raised));
+            model.Step(FlyModel.WindupSeconds, 1, -1);
+            Assert.That(model.Impact, Is.EqualTo(hit ? FlyImpact.Hit : FlyImpact.Miss));
             Assert.That(model.HeadCenter, Is.EqualTo(landing));
             Vector2 before = other.Position;
             model.Step(.125f, 1, -1);
@@ -334,13 +377,14 @@ namespace GE.MiniGames.Tests
             Assert.That(model.Swing(), Is.True);
         }
 
-        // 50Hz에서 25틱이 지나면 다음 입력부터 다시 공격할 수 있어야 합니다.
+        // 선딜이 지난 뒤 50Hz에서 25틱이 지나면 다시 공격할 수 있어야 합니다.
         [Test]
         public void Fly_RecoveryEndsAtHalfSecondAt50Hz()
         {
             var model = new FlyModel(8);
             Set(model.Flies[0], "Position", new Vector2(40, 40));
             model.Swing();
+            model.Step(FlyModel.WindupSeconds, 1, 0);
             for (int i = 0; i < 25; ++i) model.Step(.02f, 1, 0);
             Assert.That(model.IsPressed, Is.False);
             Assert.That(model.Swatter, Is.EqualTo(new Vector2(200, 150)));
@@ -355,9 +399,10 @@ namespace GE.MiniGames.Tests
             for (int seed = 0; seed < 100; seed++)
             {
                 var model = new FlyModel(seed);
-                model.Step(4.75f, 0, 0);
-                Set(model.Flies[0], "Position", model.StrikeCenter);
+                model.Step(4.75f - FlyModel.WindupSeconds, 0, 0);
+                SitAt(model.Flies[0], model.StrikeCenter);
                 Assert.That(model.Swing(), Is.True);
+                model.Step(FlyModel.WindupSeconds, 0, 0);
                 Assert.That(model.Flies, Is.Empty);
                 model.Step(.99f, 0, 0);
                 Assert.That(model.Flies, Is.Empty);
@@ -426,9 +471,10 @@ namespace GE.MiniGames.Tests
             var model = new FlyModel(3);
             typeof(FlyModel).GetMethod("Spawn", BindingFlags.Instance | BindingFlags.NonPublic).Invoke(model, null);
             var survivor = model.Flies[0];
-            Set(survivor, "Position", model.StrikeCenter + Vector2.right * 2);
-            Set(model.Flies[1], "Position", model.StrikeCenter);
+            SitAt(survivor, model.StrikeCenter + Vector2.right * 2);
+            SitAt(model.Flies[1], model.StrikeCenter);
             Assert.That(model.Swing(), Is.True);
+            model.Step(FlyModel.WindupSeconds, 0, 0);
             Assert.That(model.Hits, Is.EqualTo(1));
             Assert.That(model.Flies.Count, Is.EqualTo(1));
             Assert.That(model.Flies[0], Is.SameAs(survivor));
@@ -453,14 +499,36 @@ namespace GE.MiniGames.Tests
             Assert.That(model.Swatter, Is.EqualTo(new Vector2(380, 20))); Assert.That(model.Success, Is.False);
         }
         [Test]
-        public void Fly_NearbySwatterScaresAfterPointThreeSeconds()
+        public void Fly_NearbySwatterScaresAfterPointTwoSeconds()
         {
             var model = new FlyModel(1);
             var fly = model.Flies[0];
-            Set(fly, "Position", model.Swatter); Set(fly, "Sitting", true);
-            typeof(FlyInsect).GetField("SitTimer", BindingFlags.Instance | BindingFlags.NonPublic).SetValue(fly, .8f);
-            model.Step(.2f, 0, 0); Assert.That(fly.Sitting, Is.True);
-            model.Step(.1f, 0, 0); Assert.That(fly.Sitting, Is.False);
+            SitAt(fly, model.Swatter);
+            model.Step(.19f, 0, 0); Assert.That(fly.Sitting, Is.True);
+            model.Step(.01f, 0, 0); Assert.That(fly.Sitting, Is.False);
+        }
+
+        // 반복 착지할 때마다 설정한 정지 시간 범위를 지키고, 양쪽 구간이 모두 나오는지 확인합니다.
+        [Test]
+        public void Fly_LandingSamplesPointThreeToPointEightSeconds()
+        {
+            float shortest = 1, longest = 0;
+            for (int seed = 0; seed < 50; seed++)
+            {
+                var model = new FlyModel(seed);
+                var fly = model.Flies[0];
+                for (int i = 0; i < 140; i++)
+                {
+                    bool wasSitting = fly.Sitting;
+                    model.Step(.033f, 0, 0);
+                    if (wasSitting || !fly.Sitting) continue;
+                    Assert.That(fly.SitTimer, Is.InRange(.3f, .8f));
+                    shortest = Mathf.Min(shortest, fly.SitTimer);
+                    longest = Mathf.Max(longest, fly.SitTimer);
+                }
+            }
+            Assert.That(shortest, Is.LessThan(.4f));
+            Assert.That(longest, Is.GreaterThan(.7f));
         }
     }
 }

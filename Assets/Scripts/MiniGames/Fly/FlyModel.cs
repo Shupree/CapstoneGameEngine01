@@ -4,6 +4,9 @@ using UnityEngine;
 
 namespace GE.MiniGames.Fly
 {
+    // 입력 수락과 실제 판정을 구분해 점수와 효과음을 타격 프레임에만 전달합니다.
+    public enum FlyImpact { None, Hit, Miss }
+
     // 퇴장과 구분해 명중한 파리만 시체와 유령 연출에 기록합니다.
     public readonly struct FlyCatch
     {
@@ -41,13 +44,16 @@ namespace GE.MiniGames.Fly
         private const double SpawnInterval = 5;
         private readonly List<FlyInsect> flies = new List<FlyInsect>();
         private double nextSpawn = SpawnInterval, guaranteedSpawn = double.PositiveInfinity;
-        private double releaseAt;
+        private double impactAt = double.PositiveInfinity, releaseAt;
+        public FlyImpact Impact { get; private set; }
         public IReadOnlyList<FlyInsect> Flies { get; }
         public Vector2 Swatter { get; private set; } = new Vector2(200, 150);
         public const int Goal = 5;
         public const float UnitsPerPixel = 4;
         public const float ArtScale = .7f;
         private const float SwatterSpeed = 80f * UnitsPerPixel;
+        // 일반 비행은 화면 기준 초당 160픽셀로 설정하고 퇴장 비행은 별도로 유지합니다.
+        private const float FlightSpeed = 160f * UnitsPerPixel;
         // 32×41 원화의 좌상단 기준으로 그림자와 판정이 같은 그물 중심을 사용합니다.
         internal static readonly Vector2 HeadInSprite = new Vector2(11.5f, 12f);
         // 17_player_shadow의 위쪽 24행에서 양 끝 불투명 픽셀을 포함한 범위입니다.
@@ -58,13 +64,16 @@ namespace GE.MiniGames.Fly
             (0,17), (0,18), (1,19), (1,19), (2,20), (3,21), (3,21), (4,22),
             (5,22), (5,21), (6,21), (7,20), (7,20), (8,19), (9,19), (9,20)
         };
-        public const float RecoverySeconds = .5f;
+        public const float WindupSeconds = .03f, RecoverySeconds = .5f;
         // 모델에서 아래는 +Y입니다. 왼쪽 아래 그림자와 내려찍는 판정에 같은 오프셋을 씁니다.
         private static readonly Vector2 DropOffset = new Vector2(-2, 4) * (ArtScale * UnitsPerPixel);
         public Vector2 StrikeCenter => Swatter + DropOffset;
-        // 50Hz에서 0.02초를 25회 더할 때 생기는 float 오차로 고정이 한 프레임 늘어나지 않게 합니다.
-        public bool IsPressed => releaseAt - Elapsed > 1e-7;
-        public Vector2 HeadCenter => IsPressed ? StrikeCenter : Swatter;
+        // 선딜 동안 조준점은 고정하고 파리채만 그림자까지 내려갑니다. 착지 후 0.5초는 그대로 유지합니다.
+        public bool IsWindingUp => !double.IsPositiveInfinity(impactAt);
+        public bool IsPressed => !IsWindingUp && releaseAt - Elapsed > 1e-7;
+        public Vector2 HeadCenter => IsWindingUp
+            ? Vector2.Lerp(Swatter, StrikeCenter, 1f - (float)(impactAt - Elapsed) / WindupSeconds)
+            : IsPressed ? StrikeCenter : Swatter;
         public int Hits => catches.Count;
         public bool Success => Hits >= Goal;
         public IReadOnlyList<FlyCatch> Catches { get; }
@@ -122,11 +131,17 @@ namespace GE.MiniGames.Fly
             return pixel.x >= span.left && pixel.x < span.right + 1;
         }
 
-        // 명중 여부와 무관하게 그림자 자리에 고정합니다. 내려찍는 순간에만 한 번 판정합니다.
+        // 반환값은 입력 수락 여부입니다. 실제 명중 여부는 선딜이 끝난 Step에서 결정합니다.
         public bool Swing()
         {
-            if (Success || IsPressed) return false;
-            releaseAt = Elapsed + RecoverySeconds;
+            if (Success || IsWindingUp || IsPressed) return false;
+            impactAt = Elapsed + WindupSeconds;
+            releaseAt = impactAt + RecoverySeconds;
+            return true;
+        }
+
+        private bool ResolveImpact()
+        {
             // 겹쳐 있어도 한 번에 그림자 중심에 가장 가까운 한 마리만 잡습니다.
             int closest = -1;
             float best = float.PositiveInfinity;
@@ -149,6 +164,7 @@ namespace GE.MiniGames.Fly
         // 여러 마리가 동시에 날아올라도 컨트롤러에는 한 번만 소리를 요청합니다.
         public bool Step(float dt, int horizontal, int vertical)
         {
+            Impact = FlyImpact.None;
             if (Success || dt <= 0) return false;
             // 입력을 먼저 정규화해 대각선도 100×75 화면에서 초당 80픽셀로 이동합니다.
             Vector2 velocity = new Vector2(horizontal, vertical).normalized * SwatterSpeed;
@@ -157,6 +173,8 @@ namespace GE.MiniGames.Fly
             while (Elapsed < end)
             {
                 double next = Math.Min(Math.Min(end, Elapsed + 1d / 30), guaranteedSpawn);
+                // 긴 프레임에서도 착지 시점까지만 파리를 먼저 움직여 그 순간의 위치로 판정합니다.
+                next = Math.Min(next, impactAt);
                 if (end - next < 1e-7) next = end;
                 float delta = (float)(next - Elapsed);
                 // 후딜레이가 끝나는 프레임은 풀린 시간만 파리채 이동에 씁니다.
@@ -182,6 +200,13 @@ namespace GE.MiniGames.Fly
                         tookOff |= insect.Sitting;
                         BeginExit(insect);
                     }
+                }
+
+                if (Elapsed + 1e-7 >= impactAt)
+                {
+                    impactAt = double.PositiveInfinity;
+                    Impact = ResolveImpact() ? FlyImpact.Hit : FlyImpact.Miss;
+                    if (Success) break;
                 }
 
                 // 빈 화면에서는 정기 추첨으로 대기 시간이 짧아지거나 두 마리가 동시에 생기지 않습니다.
@@ -220,7 +245,8 @@ namespace GE.MiniGames.Fly
             {
                 insect.SitTimer -= dt;
                 insect.ScareTimer = Vector2.Distance(insect.Position, HeadCenter) < 55 ? insect.ScareTimer + dt : 0;
-                if (insect.SitTimer > 0 && insect.ScareTimer < .3f) return false;
+                // 파리채가 0.2초 연속 근접하면 남은 정지 시간과 관계없이 날아오릅니다.
+                if (insect.SitTimer > 0 && insect.ScareTimer + 1e-7f < .2f) return false;
                 insect.Sitting = false;
                 NewTarget(insect);
                 return true;
@@ -231,13 +257,14 @@ namespace GE.MiniGames.Fly
                 if (random.NextDouble() < .45)
                 {
                     insect.Sitting = true;
-                    insect.SitTimer = .8f;
+                    // 개체별로 앉을 때마다 대기 시간을 새로 뽑습니다.
+                    insect.SitTimer = Range(.3f, .8f);
                     insect.ScareTimer = 0;
                     return false;
                 }
                 NewTarget(insect);
             }
-            insect.Position = Vector2.MoveTowards(insect.Position, insect.Target, 510 * dt);
+            insect.Position = Vector2.MoveTowards(insect.Position, insect.Target, FlightSpeed * dt);
             if (Vector2.Distance(insect.Position, insect.Target) <= 5) insect.ChangeTimer = 0;
             return false;
         }

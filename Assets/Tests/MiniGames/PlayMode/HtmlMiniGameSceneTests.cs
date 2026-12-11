@@ -240,6 +240,15 @@ namespace GE.MiniGames.PlayModeTests
                 yield return Keys(Key.R); Assert.That(game.State, Is.EqualTo(MiniGameState.Playing)); Assert.That(game.RunId, Is.EqualTo(2));
             }
         }
+        // 타격 시각을 검증할 때는 실제 파리를 잠시 앉혀 두고 선딜 뒤에 판정되도록 합니다.
+        private static void PlaceSittingFly(FlyInsect fly, Vector2 position)
+        {
+            Set(fly, "Position", position);
+            Set(fly, "Sitting", true);
+            Field(fly, "SitTimer", .8f);
+            Field(fly, "ScareTimer", 0f);
+        }
+
         [UnityTest]
         public IEnumerator Fly_SpaceHitsOncePerPressAndFiveHitsSucceed()
         {
@@ -247,8 +256,10 @@ namespace GE.MiniGames.PlayModeTests
             yield return Keys(Key.R); yield return Keys(); int results = 0; game.Completed += _ => results++;
             for (int i = 1; i <= 5; i++)
             {
-                yield return Keys(); Set(game.Model.Flies[0], "Position", game.Model.StrikeCenter);
-                yield return Keys(Key.Space); Assert.That(game.Model.Hits, Is.EqualTo(i));
+                yield return Keys(); PlaceSittingFly(game.Model.Flies[0], game.Model.StrikeCenter);
+                yield return Keys(Key.Space);
+                yield return new WaitForSeconds(.06f);
+                Assert.That(game.Model.Hits, Is.EqualTo(i));
                 // 후딜레이가 끝나도 Space를 계속 누르면 새 타격이 발생하지 않습니다.
                 game.Model.Step(.5f, 0, 0);
                 // 빈 화면의 확정 등장까지 진행한 뒤에도 누르고 있던 키가 다음 파리를 잡으면 안 됩니다.
@@ -282,6 +293,7 @@ namespace GE.MiniGames.PlayModeTests
             Assert.That(landing.y - raised.y, Is.EqualTo(-2.8f).Within(.001f));
             Set(game.Model.Flies[0], "Position", new Vector2(40, 40));
             yield return Keys(Key.Space, Key.D);
+            yield return new WaitForSeconds(.06f);
             Assert.That(tool.anchoredPosition, Is.EqualTo(landing));
             Assert.That(shadow.anchoredPosition, Is.EqualTo(landing));
             Assert.That(game.Model.Hits, Is.Zero);
@@ -325,13 +337,15 @@ namespace GE.MiniGames.PlayModeTests
                 Assert.That(images[i].rectTransform.anchoredPosition, Is.EqualTo(new Vector2(p.x-200,150-p.y)/4));
             }
             Capture(game,"Multiple");
-            Set(model.Flies[0], "Position", model.StrikeCenter);
+            PlaceSittingFly(model.Flies[0], model.StrikeCenter);
             Assert.That(model.Swing(), Is.True);
+            model.Step(FlyModel.WindupSeconds,0,0);
             view.Refresh();
             Assert.That(images.Count(i => i.enabled), Is.EqualTo(1));
             model.Step(.51f,0,0);
-            Set(model.Flies[0], "Position", model.StrikeCenter);
+            PlaceSittingFly(model.Flies[0], model.StrikeCenter);
             Assert.That(model.Swing(), Is.True);
+            model.Step(FlyModel.WindupSeconds,0,0);
             view.Refresh();
             Assert.That(images.Any(i => i.enabled), Is.False);
             game.ResetGame(); view.Refresh();
@@ -359,9 +373,14 @@ namespace GE.MiniGames.PlayModeTests
                 Assert.That(image.rectTransform.rect.size,Is.EqualTo(image.sprite.rect.size*.7f));
 
             // 타격 원점은 파리채 머리와 정렬되며 새 파리 위치가 아니라 잡힌 파리 위치에서 연출을 시작합니다.
-            Set(model,"Swatter",new Vector2(266,105)); Set(model.Flies[0],"Position",new Vector2(260,116));
+            Set(model,"Swatter",new Vector2(266,105)); PlaceSittingFly(model.Flies[0],new Vector2(260,116));
             Assert.That(model.Swing(),Is.True);
-            view.Refresh();
+            model.Step(FlyModel.WindupSeconds / 2,0,0); view.Refresh();
+            // 선딜의 절반에는 살아 있고 착지 시점부터 잡힌 파리로 교체됩니다.
+            Assert.That(corpse.enabled,Is.False);
+            Assert.That(fly.enabled,Is.True);
+            model.Step(FlyModel.WindupSeconds / 2,0,0); view.Refresh();
+            Assert.That(corpse.enabled,Is.True);
             Assert.That(corpse.sprite.name,Is.EqualTo("17_fly_death"));
             Assert.That(corpse.rectTransform.anchoredPosition,Is.EqualTo(new Vector2(15,8.5f)));
             Assert.That(ghost.enabled,Is.False);
