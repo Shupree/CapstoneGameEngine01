@@ -31,6 +31,13 @@ public sealed class MainGameDifficultyProfile : ScriptableObject
         [Min(0f), InspectorName("문 열기 시작 후 발각 유예")] public float detectionDelay = 0.6f;
         [InspectorName("침대 앞 관찰 시간 (최소·최대)")] public Vector2 watchSeconds = new Vector2(5f, 8f);
     }
+    [Serializable] public sealed class DoorGapPeekSettings
+    {
+        [Range(0f,100f), InspectorName("재등장 확률 (%)")] public float chancePercent = 50f;
+        [Range(0.05f,0.95f), InspectorName("남겨둘 문 열림 정도")] public float gapOpenness = 0.3f;
+        [Min(0f), InspectorName("문틈 정지 후 등장 대기 (초)")] public float beforePeekSeconds = 0.5f;
+        [Min(0f), InspectorName("문틈 관찰 시간 (초)")] public float watchSeconds = 0.8f;
+    }
     [Serializable] public sealed class DoorRushTiming
     {
         [Min(0f), InspectorName("발소리 종료 후 대기")] public float afterFootstepsDelay = 0.6f;
@@ -100,6 +107,9 @@ public sealed class MainGameDifficultyProfile : ScriptableObject
         [Min(0.1f), InspectorName("퇴장 걷기 재생 배율")] public float exitPlaybackSpeed = 0.85f;
     }
 
+    [Header("어려움 전용 문틈 재등장")]
+    // 일반·돌진 문 방문만 공유하는 어려움 전용 퇴장 변형입니다. 별도 이벤트 가중치를 추가하지 않습니다.
+    [InspectorName("문 방문·돌진의 문틈 재등장")] public DoorGapPeekSettings doorGapPeek = new DoorGapPeekSettings();
     [Header("이벤트별 시간 (초)")]
     [InspectorName("문 방문")] public DoorVisitTiming doorVisit = new DoorVisitTiming();
     [InspectorName("문 돌진 방문")] public DoorRushTiming doorRush = new DoorRushTiming();

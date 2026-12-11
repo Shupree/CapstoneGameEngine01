@@ -91,7 +91,8 @@ public sealed class MiniGameScreenGlow : MonoBehaviour
     private float VisibilityFactor()
     {
         if (miniGameManager == null) return 0f;
-        if (!miniGameManager.IsMiniGameActive || miniGameManager.IsGameOver || miniGameManager.IsGameFinished) return 0f;
+        // 올클리어도 든 게임기 화면에서 빛나므로, 목표 달성만으로 방의 화면 조명을 끄지 않습니다.
+        if (!miniGameManager.IsMiniGameActive || miniGameManager.IsGameOver) return 0f;
         return miniGameManager.IsMiniGameHidden ? hiddenIntensityMultiplier : 1f;
     }
 

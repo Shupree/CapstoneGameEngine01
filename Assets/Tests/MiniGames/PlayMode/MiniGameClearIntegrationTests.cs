@@ -135,16 +135,19 @@ namespace GE.MiniGames.PlayModeTests
         }
 
         [UnityTest]
-        public IEnumerator LastRequiredClear_ClosesGameWithoutLoadingAnother()
+        public IEnumerator LastRequiredClear_KeepsEndingCameraWithoutLoadingAnother()
         {
             int target = Field<int>("currentClearedCount") + 1;
             managerType.GetField("totalMiniGamesToClear", BindingFlags.Instance | BindingFlags.NonPublic).SetValue(manager, target);
             snake.StartGame();
             DriveSnakeToSuccess();
-            yield return WaitFor(() => !Field<bool>("isLoading") && Field<string>("currentLoadedMiniGame") == string.Empty);
+            // 게임 로직·구독은 끝내되, 올클리어를 출력할 마지막 씬과 카메라는 홈 복귀까지 유지합니다.
+            yield return WaitFor(() => (bool)managerType.GetProperty("IsGameFinished").GetValue(manager));
             Assert.That(Field<int>("currentClearedCount"), Is.EqualTo(target));
-            Assert.That(SceneManager.GetSceneByName("MiniGame01").isLoaded, Is.False);
+            Assert.That(SceneManager.GetSceneByName("MiniGame01").isLoaded, Is.True);
             Assert.That(SceneManager.GetSceneByName("MiniGame02").isLoaded, Is.False);
+            Assert.That(snake.State, Is.EqualTo(MiniGameState.Stopped));
+            Assert.That(Field<Camera>("currentMiniGameCamera").enabled, Is.True);
             Call("OnMiniGameCleared");
             Assert.That(Field<int>("currentClearedCount"), Is.EqualTo(target));
             Assert.That(Field<MiniGameController>("currentMiniGameController"), Is.Null);

@@ -277,12 +277,12 @@ public sealed class HandheldConsoleView : MonoBehaviour
         return null;
     }
 
-    // 게임기를 내릴지: 숨김(Shift)이나 목표 달성 뒤, 외부 연출의 강제 내림 중에는 내린다. 미니게임 로딩 중에는 꺼진 화면의 게임기를 계속 든다.
+    // Shift 숨김과 게임오버 연출의 강제 내림만 반영합니다. 올클리어는 든 게임기 안에서 연출하므로 내리지 않습니다.
     private bool ShouldLower()
     {
         if (forceLowered) return true;
         if (miniGameManager == null) return false;
-        return miniGameManager.IsMiniGameHidden || miniGameManager.IsGameFinished;
+        return miniGameManager.IsMiniGameHidden;
     }
 
     private void SetVisible(bool visible)

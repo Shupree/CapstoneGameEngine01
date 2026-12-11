@@ -398,7 +398,10 @@ namespace GE.MiniGames.PlayModeTests
                 yield return WaitFor(() => Property<int>(manager, "CurrentClearedCount") == i + 1 && !Property<bool>(manager, "IsTransitioning"));
             }
             Assert.That(Property<bool>(manager, "IsGameFinished"), Is.True);
-            Assert.That(Property<bool>(manager, "IsMiniGameActive"), Is.False);
+            // 마지막 성공음 이후에도 엔딩 출력용 씬·카메라는 남고, 게임 로직과 BGM 연결만 종료됩니다.
+            Assert.That(Property<bool>(manager, "IsMiniGameActive"), Is.True);
+            Assert.That(Field<MiniGameController>(manager, "currentMiniGameController"), Is.Null);
+            Assert.That(Field<Camera>(manager, "currentMiniGameCamera").enabled, Is.True);
             Assert.That(silentScenes, Is.Empty, "실제 클리어음 출력이 없는 씬");
         }
 

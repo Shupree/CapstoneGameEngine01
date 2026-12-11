@@ -18,13 +18,15 @@ public static class MainGameAllClearSetup
         var existing = GameObject.Find("AllClearCanvas");
         var root = existing != null ? existing : new GameObject("AllClearCanvas", typeof(RectTransform));
         UnityEngine.SceneManagement.SceneManager.MoveGameObjectToScene(root, scene);
-        var canvas = Component<Canvas>(root); canvas.renderMode = RenderMode.ScreenSpaceOverlay; canvas.sortingOrder = 30000;
+        // 실행 시 마지막 미니게임 카메라를 연결합니다. Overlay로 두면 게임기 바깥의 방까지 가리므로 카메라 모드를 저장합니다.
+        var canvas = Component<Canvas>(root); canvas.renderMode = RenderMode.ScreenSpaceCamera; canvas.planeDistance = 1; canvas.sortingOrder = 30000;
         var scaler = Component<UnityEngine.UI.CanvasScaler>(root); scaler.uiScaleMode = UnityEngine.UI.CanvasScaler.ScaleMode.ScaleWithScreenSize;
         scaler.referenceResolution = new Vector2(1000,750); scaler.screenMatchMode = UnityEngine.UI.CanvasScaler.ScreenMatchMode.MatchWidthOrHeight; scaler.matchWidthOrHeight = 1;
         Component<UnityEngine.UI.GraphicRaycaster>(root);
         var controller = Component<MainGameAllClear>(root);
-        var fadeRect = Rect(root.transform,"BlackFade"); Stretch(fadeRect);
-        var fade = Component<UnityEngine.UI.Image>(fadeRect.gameObject); fade.color = new Color(0,0,0,0); fade.raycastTarget = true;
+        // 이전 전체 화면 암전용 오브젝트만 제거하고, 기존 축하 그림·버튼은 재사용합니다.
+        var oldFade = root.transform.Find("BlackFade");
+        if (oldFade != null) UnityEngine.Object.DestroyImmediate(oldFade.gameObject);
         var celebration = Rect(root.transform,"Celebration"); Stretch(celebration);
         var surround = Component<UnityEngine.UI.Image>(celebration.gameObject); surround.color = new Color32(38,61,101,255); surround.raycastTarget = false;
         var pixels = Rect(celebration,"PixelArtwork"); pixels.anchorMin=pixels.anchorMax=pixels.pivot=new Vector2(0.5f,0.5f);
@@ -48,8 +50,11 @@ public static class MainGameAllClearSetup
         }
         var home=Rect(pixels,"HomeButton"); home.anchorMin=home.anchorMax=new Vector2(0,1); home.pivot=new Vector2(0.5f,0.5f);
         home.sizeDelta=new Vector2(70,10); home.anchoredPosition=new Vector2(50,-66);
+        bool createHomeText=home.GetComponent<TextMeshProUGUI>()==null;
         var text=Component<TextMeshProUGUI>(home.gameObject); text.text="홈으로"; text.font=AssetDatabase.LoadAssetAtPath<TMP_FontAsset>("Assets/MiniGames/Fonts/Galmuri/Galmuri11 SDF.asset");
-        text.fontSize=7; text.color=Color.white; text.alignment=TextAlignmentOptions.Center; text.raycastTarget=true;
+        // 기존 홈 글자 크기는 사용자가 조정한 값을 보존하고, 신규 배치에서만 기본 크기를 넣습니다.
+        if(createHomeText) text.fontSize=7;
+        text.color=Color.white; text.alignment=TextAlignmentOptions.Center; text.raycastTarget=true;
         var button=Component<UnityEngine.UI.Button>(home.gameObject); button.targetGraphic=text;
         var navigation=button.navigation; navigation.mode=UnityEngine.UI.Navigation.Mode.None; button.navigation=navigation;
         while(button.onClick.GetPersistentEventCount()>0) UnityEventTools.RemovePersistentListener(button.onClick,0);
@@ -58,14 +63,17 @@ public static class MainGameAllClearSetup
         audio.playOnAwake=false; audio.loop=false; audio.spatialBlend=0; audio.volume=1;
         GameAudioSetup.ConfigureSource(audio,SoundBus.UI);
         var so=new SerializedObject(controller);
-        Set(so,"miniGameManager",manager); Set(so,"handheld",UnityEngine.Object.FindFirstObjectByType<HandheldConsoleView>());
-        Set(so,"overlayCanvas",canvas); Set(so,"blackFade",fade); Set(so,"celebrationRoot",celebration.gameObject); Set(so,"pixelRoot",pixels);
+        Set(so,"miniGameManager",manager);
+        Set(so,"screenCanvas",canvas); Set(so,"celebrationRoot",celebration.gameObject); Set(so,"pixelRoot",pixels);
+        Set(so,"backgroundImage",backgroundImage);
         Set(so,"particles",particles); Set(so,"homeButton",button); Set(so,"celebrationAudio",audio);
         var list=so.FindProperty("letters"); list.arraySize=letters.Length;
         for(int i=0;i<letters.Length;i++) list.GetArrayElementAtIndex(i).objectReferenceValue=letters[i];
         so.ApplyModifiedPropertiesWithoutUndo();
         RegisterAudio(SoundId.AllClearCelebration,"ALL CLEAR 축하음","AllClear_Celebration.wav");
         RegisterAudio(SoundId.AllClearFirework,"ALL CLEAR 폭죽","AllClear_Firework.wav");
+        // 미니게임 카메라는 UI 레이어만 그립니다. 기존 Overlay 배치의 기본 레이어도 함께 이관합니다.
+        foreach (var child in root.GetComponentsInChildren<Transform>(true)) child.gameObject.layer = LayerMask.NameToLayer("UI");
         canvas.enabled=false; root.GetComponent<UnityEngine.UI.GraphicRaycaster>().enabled=false;
         celebration.gameObject.SetActive(false); home.gameObject.SetActive(false); button.interactable=false;
         EditorSceneManager.MarkSceneDirty(scene); EditorSceneManager.SaveScene(scene);

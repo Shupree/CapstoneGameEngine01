@@ -48,6 +48,11 @@ MonoBehaviour:
   - name: "\uBE48 \uCC3D\uBB38"
     eventTypeName: MotherWindowScareEvent
     weight: 2
+  doorGapPeek:
+    chancePercent: 50
+    gapOpenness: 0.3
+    beforePeekSeconds: 0.5
+    watchSeconds: 0.8
   doorVisit:
     afterFootstepsDelay: 0.6
     detectionDelay: 0.6

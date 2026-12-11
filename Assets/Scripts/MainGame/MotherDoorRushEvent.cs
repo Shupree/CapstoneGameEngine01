@@ -14,6 +14,7 @@ public sealed class MotherDoorRushEvent : MainGameEventBase
     [SerializeField] private Transform[] entryPath;
     [SerializeField] private Transform[] exitPath;
     [SerializeField] private Transform playerLookTarget;
+    [SerializeField] private MotherDoorGapPeek doorGapPeek;
     [Header("Door Warning (Same Timing As Normal Visit)")]
     [SerializeField, Min(0f)] private float afterFootstepsDelay = 1f;
     [SerializeField, Min(0f)] private float detectionDelay = 1f;
@@ -45,6 +46,7 @@ public sealed class MotherDoorRushEvent : MainGameEventBase
         detectionDelay = Mathf.Max(0f, timing.detectionDelay);
         beforeRushDelay = Mathf.Max(0f, timing.beforeRushDelay);
         watchSeconds = Mathf.Max(0f, timing.watchSeconds);
+        if (doorGapPeek != null) doorGapPeek.ApplyDifficulty(profile);
     }
 
     protected override IEnumerator ExecuteEvent()
@@ -80,8 +82,9 @@ public sealed class MotherDoorRushEvent : MainGameEventBase
         yield return mother.FollowPath(exitPath, rushMoveSpeed, rushPlaybackSpeed);
         mother.Hide();
         phase = RushPhase.Closing;
-        door.Close();
-        while (!door.IsClosed) yield return null;
+        // 일반 방문과 같은 퇴장 변형을 재사용하며, 최종 폐쇄까지 IsRunning·발각 판정을 유지합니다.
+        if (doorGapPeek != null && doorGapPeek.isActiveAndEnabled && doorGapPeek.IsConfigured) yield return doorGapPeek.CloseAfterExit();
+        else { door.Close(); while (!door.IsClosed) yield return null; }
         detectionStartsAt = float.PositiveInfinity;
         phase = RushPhase.Idle;
     }
@@ -90,6 +93,7 @@ public sealed class MotherDoorRushEvent : MainGameEventBase
     {
         // 개발자 즉시 실행·게임오버·씬 종료는 같은 정리를 사용합니다. 이전 이동이나 바뀐 애니메이션 속도를 다음 이벤트에 남기지 않습니다.
         detectionStartsAt = float.PositiveInfinity;
+        if (doorGapPeek != null) doorGapPeek.Cancel();
         if (footstepsSource != null) footstepsSource.Stop();
         if (mother != null) mother.Hide();
         if (door != null) door.SetOpenImmediate(false);

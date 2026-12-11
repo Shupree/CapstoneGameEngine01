@@ -4,20 +4,23 @@ using UnityEngine;
 // 목표 집계는 MiniGameManager가 소유합니다. 이 컴포넌트는 하이어라키에 준비한 엔딩 UI·시간·음향만 제어합니다.
 public sealed class MainGameAllClear : MonoBehaviour
 {
-    public enum Phase { Hidden, WaitingForConsole, WaitingBeforeFade, Fading, Celebrating, ReturningHome }
+    public enum Phase { Hidden, BlackScreen, BackgroundOnly, Celebrating, ReturningHome }
     [SerializeField] private MiniGameManager miniGameManager;
-    [SerializeField] private HandheldConsoleView handheld;
-    [SerializeField] private Canvas overlayCanvas;
-    [SerializeField] private UnityEngine.UI.Image blackFade;
+    [UnityEngine.Serialization.FormerlySerializedAs("overlayCanvas")]
+    [SerializeField] private Canvas screenCanvas;
     [SerializeField] private GameObject celebrationRoot;
+    [SerializeField] private UnityEngine.UI.RawImage backgroundImage;
     [SerializeField] private RectTransform pixelRoot;
     [SerializeField] private RectTransform[] letters;
     [SerializeField] private AllClearCelebrationGraphic particles;
     [SerializeField] private UnityEngine.UI.Button homeButton;
     [SerializeField] private AudioSource celebrationAudio;
     [Header("연출 시간 (초)")]
-    [SerializeField, Min(0f)] private float afterLoweredSeconds = 1f;
-    [SerializeField, Min(0f)] private float darkenSeconds = 1f;
+    [Tooltip("마지막 PASS·클리어음이 끝난 뒤 게임기 화면만 검게 유지하는 시간입니다.")]
+    [SerializeField, Min(0f)] private float blackScreenSeconds = 0.5f;
+    [Tooltip("배경을 공개한 뒤 ALL CLEAR 문구와 축하 효과를 시작하기까지의 시간입니다.")]
+    [SerializeField, Min(0f)] private float backgroundOnlySeconds = 0.5f;
+    [Tooltip("ALL CLEAR 문구와 축하 효과가 시작된 뒤 홈 버튼을 공개하기까지의 시간입니다.")]
     [SerializeField, Min(0f)] private float homeDelaySeconds = 1f;
     [Header("HTML 효과음 배율")]
     [SerializeField, Range(0f, 1f)] private float fireworkVolume = 1f;
@@ -29,10 +32,18 @@ public sealed class MainGameAllClear : MonoBehaviour
     private Coroutine routine;
     private float celebrationStart;
     private AudioClip fireworkClip;
+    private UnityEngine.UI.Image surround;
+    private Color surroundColor;
     public Phase CurrentPhase { get; private set; }
     public float CelebrationElapsed => CurrentPhase == Phase.Celebrating ? Time.unscaledTime - celebrationStart : 0f;
 
-    private void Awake() => Hide();
+    private void Awake()
+    {
+        // 기존 배경 Image를 검은 화면에도 재사용합니다. 복원 색은 씬의 사용자 설정을 보존합니다.
+        surround = celebrationRoot.GetComponent<UnityEngine.UI.Image>();
+        surroundColor = surround.color;
+        Hide();
+    }
     private void OnEnable()
     {
         if (miniGameManager == null) return;
@@ -49,26 +60,31 @@ public sealed class MainGameAllClear : MonoBehaviour
 
     private IEnumerator Present()
     {
-        CurrentPhase = Phase.WaitingForConsole;
-        // 고정 지연으로 추측하지 않고 게임기의 실제 내림 완료를 기다립니다. Shift로 이미 내렸다면 즉시 다음 대기로 갑니다.
-        while (handheld != null && handheld.isActiveAndEnabled && handheld.LoweredAmount < 0.99999f) yield return null;
-        CurrentPhase = Phase.WaitingBeforeFade;
-        yield return new WaitForSecondsRealtime(afterLoweredSeconds);
-        CurrentPhase = Phase.Fading;
-        overlayCanvas.enabled = true;
-        GetComponent<UnityEngine.UI.GraphicRaycaster>().enabled = true;
-        float elapsed = 0f;
-        while (elapsed < darkenSeconds)
+        // 마지막 미니게임의 카메라를 유지한 매니저가 호출합니다. 같은 viewport·CRT·게임기 이동 경로를 그대로 사용합니다.
+        var camera = miniGameManager.MiniGameCamera;
+        if (camera == null)
         {
-            elapsed += Time.unscaledDeltaTime;
-            blackFade.color = new Color(0, 0, 0, Mathf.SmoothStep(0, 1, elapsed / darkenSeconds));
-            yield return null;
+            Debug.LogError("[ALL CLEAR] 게임기 화면에 사용할 미니게임 카메라가 없습니다.", this);
+            yield break;
         }
-        blackFade.color = Color.black;
+        screenCanvas.renderMode = RenderMode.ScreenSpaceCamera;
+        screenCanvas.worldCamera = camera;
+        screenCanvas.enabled = true;
+        GetComponent<UnityEngine.UI.GraphicRaycaster>().enabled = true;
+        // 방 화면과 게임기는 유지하고, 게임기 안에서만 검정 → 배경 → 문구 순으로 공개합니다.
         foreach (var letter in letters) letter.gameObject.SetActive(false);
+        particles.gameObject.SetActive(false);
+        SetBackgroundVisible(false);
         celebrationRoot.SetActive(true);
+        CurrentPhase = Phase.BlackScreen;
+        // timeScale과 무관한 연출 시간이며, 각 단계에서는 홈 버튼·축하음도 아직 시작하지 않습니다.
+        yield return new WaitForSecondsRealtime(blackScreenSeconds);
+        SetBackgroundVisible(true);
+        CurrentPhase = Phase.BackgroundOnly;
+        yield return new WaitForSecondsRealtime(backgroundOnlySeconds);
         celebrationStart = Time.unscaledTime;
         CurrentPhase = Phase.Celebrating;
+        particles.gameObject.SetActive(true);
         particles.Restart();
         fireworkClip = SoundManager.ResolveClip(SoundId.AllClearFirework);
         var clip = SoundManager.ResolveClip(SoundId.AllClearCelebration);
@@ -80,6 +96,13 @@ public sealed class MainGameAllClear : MonoBehaviour
         homeButton.gameObject.SetActive(true);
         homeButton.interactable = true;
         routine = null;
+    }
+
+    // 이미 배치된 배경과 바깥 여백의 색만 전환해 별도 검은 Image를 만들지 않습니다.
+    private void SetBackgroundVisible(bool visible)
+    {
+        backgroundImage.gameObject.SetActive(visible);
+        surround.color = visible ? surroundColor : Color.black;
     }
 
     private void Update()
@@ -105,8 +128,8 @@ public sealed class MainGameAllClear : MonoBehaviour
     private void LateUpdate()
     {
         // 어떤 해상도에서도 원본 4:3 비율을 유지합니다. 100×75 좌표와 글자 크기는 변형하지 않습니다.
-        if (pixelRoot == null || overlayCanvas == null || !overlayCanvas.enabled) return;
-        var size = ((RectTransform)overlayCanvas.transform).rect.size;
+        if (pixelRoot == null || screenCanvas == null || !screenCanvas.enabled) return;
+        var size = ((RectTransform)screenCanvas.transform).rect.size;
         pixelRoot.localScale = Vector3.one * Mathf.Min(size.x / 100f, size.y / 75f);
     }
 
@@ -124,10 +147,11 @@ public sealed class MainGameAllClear : MonoBehaviour
     private void Hide()
     {
         CurrentPhase = Phase.Hidden;
-        if (overlayCanvas != null) overlayCanvas.enabled = false;
+        if (screenCanvas != null) screenCanvas.enabled = false;
         if (TryGetComponent<UnityEngine.UI.GraphicRaycaster>(out var raycaster)) raycaster.enabled = false;
-        if (blackFade != null) blackFade.color = new Color(0, 0, 0, 0);
         if (celebrationRoot != null) celebrationRoot.SetActive(false);
+        // 중간 비활성화·씬 종료에서도 검은색이 원래 배경 설정으로 남지 않게 복원합니다.
+        if (surround != null) SetBackgroundVisible(true);
         if (homeButton != null) { homeButton.interactable = false; homeButton.gameObject.SetActive(false); }
     }
 

@@ -66,6 +66,8 @@ public sealed class DoorMovementAudio : MonoBehaviour
     {
         // 반대 방향 이동이나 새 이벤트가 시작되면 이전 클립과 DSP 예약을 함께 취소합니다.
         StopPlayback();
+        // 문틈에 멈추는 동작에는 완전 개폐용 음원을 내지 않습니다. 마지막 Close에서 기존 설정대로 한 번 재생합니다.
+        if (door != null && door.TargetOpenness > 0f && door.TargetOpenness < 1f) return;
         var entry = FindRunningEvent();
         if (entry == null) return;
         var cue = opening ? entry.opening : entry.closing;

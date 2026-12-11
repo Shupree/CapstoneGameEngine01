@@ -28,6 +28,7 @@ public class DoorController : MonoBehaviour
 
     // 0(닫힘) ~ 1(열림). 엄마가 문틈으로 보는지 등 부분 열림 상태 판정에 사용할 수 있습니다.
     public float Openness => openness;
+    public float TargetOpenness => target;
     public bool IsOpen => target >= 1f && openness >= 1f;
     public bool IsClosed => target <= 0f && openness <= 0f;
     public bool IsMoving => openness != target;
@@ -36,6 +37,7 @@ public class DoorController : MonoBehaviour
     // 인자: true = 여는 중 / 완전히 열림, false = 닫는 중 / 완전히 닫힘.
     // 구독한 쪽은 자신의 수명에 맞춰 구독을 해제해야 합니다.
     public event Action<bool> MovementStarted;
+    // 완료 신호는 완전 개방/폐쇄에서만 보냅니다. 문틈 정지는 완전 폐쇄 효과음이나 안전 판정으로 오해하면 안 됩니다.
     public event Action<bool> MovementFinished;
     // 즉시 초기화는 개폐 효과음을 재생하지 않으며, 예약된 음향 등의 부수 연출만 취소하게 알립니다.
     public event Action StateSetImmediately;
@@ -59,6 +61,8 @@ public class DoorController : MonoBehaviour
 
     public void Open() => SetTarget(1f);
     public void Close() => SetTarget(0f);
+    // 중간 개방도도 기존 속도·이징을 사용합니다. 이 상태에서는 IsClosed가 계속 false입니다.
+    public void MoveToOpenness(float value) => SetTarget(Mathf.Clamp01(value));
     public void Toggle() => SetTarget(target > 0.5f ? 0f : 1f);
 
     // 애니메이션 없이 상태를 맞춥니다. 이동 이벤트 대신 초기화 통지만 보내 취소·Retry에서 개폐음이 새로 나지 않게 합니다.
@@ -76,7 +80,8 @@ public class DoorController : MonoBehaviour
         EnsureInitialized();
         if (target == value) return;
         target = value;
-        MovementStarted?.Invoke(value > 0.5f);
+        // 부분 개방에서는 목표의 절댓값이 아니라 현재 위치와의 관계로 실제 이동 방향을 판단합니다.
+        MovementStarted?.Invoke(target > openness);
     }
 
     private void Update()
@@ -88,7 +93,7 @@ public class DoorController : MonoBehaviour
         openness = Mathf.MoveTowards(openness, target, dt / duration);
         ApplyRotation();
 
-        if (openness == target) MovementFinished?.Invoke(target >= 1f);
+        if (openness == target && (target == 0f || target == 1f)) MovementFinished?.Invoke(target >= 1f);
     }
 
     // 부모 공간의 위쪽(Y) 축을 기준으로 회전합니다.

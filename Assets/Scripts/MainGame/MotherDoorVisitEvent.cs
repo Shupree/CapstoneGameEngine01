@@ -14,6 +14,7 @@ public sealed class MotherDoorVisitEvent : MainGameEventBase
     [SerializeField] private Transform[] entryPath;
     [SerializeField] private Transform[] exitPath;
     [SerializeField] private Transform playerLookTarget;
+    [SerializeField] private MotherDoorGapPeek doorGapPeek;
     [SerializeField, Min(0f)] private float afterFootstepsDelay = 1f;
     [SerializeField, Min(0f)] private float detectionDelay = 1f;
     [Header("Bedside Watch Duration (Seconds)")]
@@ -37,6 +38,7 @@ public sealed class MotherDoorVisitEvent : MainGameEventBase
         afterFootstepsDelay = Mathf.Max(0f, timing.afterFootstepsDelay);
         detectionDelay = Mathf.Max(0f, timing.detectionDelay);
         watchSeconds = new Vector2(Mathf.Max(0f, timing.watchSeconds.x), Mathf.Max(Mathf.Max(0f, timing.watchSeconds.x), timing.watchSeconds.y));
+        if (doorGapPeek != null) doorGapPeek.ApplyDifficulty(profile);
     }
 
     protected override IEnumerator ExecuteEvent()
@@ -71,8 +73,9 @@ public sealed class MotherDoorVisitEvent : MainGameEventBase
         yield return mother.FollowPath(exitPath);
         mother.Hide();
         phase = VisitPhase.Closing;
-        door.Close();
-        while (!door.IsClosed) yield return null;
+        // 문틈 대기·재관찰·최종 닫힘도 같은 방문에 포함하여 기존 발각 판정을 끊지 않습니다.
+        if (doorGapPeek != null && doorGapPeek.isActiveAndEnabled && doorGapPeek.IsConfigured) yield return doorGapPeek.CloseAfterExit();
+        else { door.Close(); while (!door.IsClosed) yield return null; }
         detectionStartsAt = float.PositiveInfinity;
         phase = VisitPhase.Idle;
     }
@@ -81,6 +84,7 @@ public sealed class MotherDoorVisitEvent : MainGameEventBase
     {
         // 게임오버는 공통 Retry 화면에서 처리합니다. 여기서는 소리·이동·문 연출을 남기지 않습니다.
         detectionStartsAt = float.PositiveInfinity;
+        if (doorGapPeek != null) doorGapPeek.Cancel();
         if (footstepsSource != null) footstepsSource.Stop();
         if (mother != null) mother.Hide();
         if (door != null) door.SetOpenImmediate(false);

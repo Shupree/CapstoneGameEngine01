@@ -635,7 +635,7 @@ namespace GE.MiniGames.PlayModeTests
 
         // 실제 입력 액션 → InputSystemUIInputModule → EventSystem → Button 경로를 밟습니다. onClick/ExecuteEvents를 직접 호출하지 않습니다.
         [UnityTest]
-        public IEnumerator AllClear_LowersConsole_DelaysHome_AndStartsFreshSessionAfterLobby()
+        public IEnumerator AllClear_KeepsConsoleRaised_ShowsInMiniGameScreen_AndReturnsHome()
         {
             // 18번째 실제 성공 콜백부터 검증합니다. 마지막 미니게임의 PASS·클리어음 대기도 생략하지 않습니다.
             Call(director, "StopEvents");
@@ -647,6 +647,7 @@ namespace GE.MiniGames.PlayModeTests
             var endingCanvas = ending.GetComponent<Canvas>();
             Assert.That(endingCanvas.enabled, Is.False);
             Assert.That(ending.GetComponent<UnityEngine.UI.GraphicRaycaster>().enabled, Is.False);
+            var miniCamera = Field<Camera>(manager, "currentMiniGameCamera");
             var game = Field<MiniGameController>(manager, "currentMiniGameController");
             game.StartGame();
             typeof(MiniGameController).GetMethod("Finish", BindingFlags.NonPublic | BindingFlags.Instance)
@@ -654,27 +655,70 @@ namespace GE.MiniGames.PlayModeTests
             yield return WaitFor(() => Property<bool>(manager, "IsGameFinished"));
             Assert.That(Property<int>(manager, "CurrentClearedCount"), Is.EqualTo(18));
             var handheld = Find("HandheldConsoleView");
-            // 완전히 내려가기 전에는 검은 페이드조차 보이지 않아야 합니다.
-            while (Property<float>(handheld, "LoweredAmount") < 0.99999f)
+            // 마지막 성공 직후 게임기는 든 채 같은 카메라 안에서 검은 화면부터 시작합니다.
+            Assert.That(Property<object>(ending, "CurrentPhase").ToString(), Is.EqualTo("BlackScreen"));
+            Assert.That(Property<float>(handheld, "LoweredAmount"), Is.Zero);
+            Assert.That(endingCanvas.renderMode, Is.EqualTo(RenderMode.ScreenSpaceCamera));
+            Assert.That(endingCanvas.worldCamera, Is.SameAs(miniCamera));
+            Assert.That(miniCamera.enabled, Is.True);
+            Assert.That(miniCamera.rect, Is.EqualTo(Property<Rect>(manager, "MiniGameContentViewportRect")));
+            Assert.That(SceneManager.GetSceneByName("MiniGame01").isLoaded, Is.True);
+            Assert.That(ending.transform.Find("BlackFade"), Is.Null);
+            Assert.That(game.State, Is.EqualTo(MiniGameState.Stopped));
+            Assert.That(Property<object>(director, "State").ToString(), Is.EqualTo("Stopped"));
+            Assert.That(game.gameObject.scene.GetRootGameObjects().SelectMany(root => root.GetComponentsInChildren<Canvas>(true)).All(canvas => !canvas.enabled), Is.True);
+            var home = Field<UnityEngine.UI.Button>(ending, "homeButton");
+            var background = Field<UnityEngine.UI.RawImage>(ending, "backgroundImage");
+            var surround = Field<GameObject>(ending, "celebrationRoot").GetComponent<UnityEngine.UI.Image>();
+            var glyphs = Field<RectTransform[]>(ending, "letters");
+            var effects = Field<MonoBehaviour>(ending, "particles");
+            float blackAt = Time.unscaledTime;
+            // 단계 사이에 배경·문구·축하 효과가 먼저 새어 나오거나 홈 버튼을 클릭할 수 없어야 합니다.
+            while (Property<object>(ending, "CurrentPhase").ToString() == "BlackScreen")
             {
-                Assert.That(endingCanvas.enabled, Is.False);
+                Assert.That(background.gameObject.activeInHierarchy, Is.False);
+                Assert.That(surround.color, Is.EqualTo(Color.black));
+                Assert.That(glyphs.All(glyph => !glyph.gameObject.activeInHierarchy), Is.True);
+                Assert.That(effects.gameObject.activeInHierarchy, Is.False);
+                Assert.That(Field<AudioSource>(ending, "celebrationAudio").isPlaying, Is.False);
+                Assert.That(home.gameObject.activeInHierarchy, Is.False);
                 yield return null;
             }
-            float loweredAt = Time.unscaledTime;
-            yield return WaitFor(() => Property<object>(ending, "CurrentPhase").ToString() == "Fading");
-            Assert.That(Time.unscaledTime - loweredAt, Is.GreaterThanOrEqualTo(0.94f));
-            yield return WaitFor(() => Property<object>(ending, "CurrentPhase").ToString() == "Celebrating");
+            Assert.That(Time.unscaledTime - blackAt, Is.GreaterThanOrEqualTo(0.44f));
+            Assert.That(Property<object>(ending, "CurrentPhase").ToString(), Is.EqualTo("BackgroundOnly"));
+            float backgroundAt = Time.unscaledTime;
+            while (Property<object>(ending, "CurrentPhase").ToString() == "BackgroundOnly")
+            {
+                Assert.That(background.gameObject.activeInHierarchy, Is.True);
+                Assert.That(surround.color, Is.Not.EqualTo(Color.black));
+                Assert.That(glyphs.All(glyph => !glyph.gameObject.activeInHierarchy), Is.True);
+                Assert.That(effects.gameObject.activeInHierarchy, Is.False);
+                Assert.That(Field<AudioSource>(ending, "celebrationAudio").isPlaying, Is.False);
+                Assert.That(home.gameObject.activeInHierarchy, Is.False);
+                yield return null;
+            }
+            Assert.That(Time.unscaledTime - backgroundAt, Is.GreaterThanOrEqualTo(0.44f));
+            Assert.That(Property<object>(ending, "CurrentPhase").ToString(), Is.EqualTo("Celebrating"));
             float visibleAt = Time.unscaledTime;
-            var home = Field<UnityEngine.UI.Button>(ending, "homeButton");
             Assert.That(home.gameObject.activeSelf, Is.False);
             Assert.That(Field<AudioSource>(ending, "celebrationAudio").isPlaying, Is.True);
-            var glyphs = Field<RectTransform[]>(ending, "letters");
+            Assert.That(effects.gameObject.activeInHierarchy, Is.True);
             Assert.That(glyphs.Length, Is.EqualTo(8));
             Assert.That(glyphs[0].GetComponent<UnityEngine.UI.RawImage>().texture.name, Is.EqualTo("clear_A"));
             Assert.That(home.GetComponent<TMPro.TMP_Text>().font.name, Does.Contain("Galmuri"));
             yield return WaitFor(() => home.gameObject.activeInHierarchy && home.interactable);
             Assert.That(Time.unscaledTime - visibleAt, Is.GreaterThanOrEqualTo(0.94f));
             Assert.That(home.GetComponent<TMPro.TMP_Text>().text, Is.EqualTo("홈으로"));
+            // 방 전체가 아닌 미니게임 viewport 안에 네 모서리가 들어가는지 실제 화면 좌표로 검사합니다.
+            var corners = new Vector3[4];
+            ((RectTransform)endingCanvas.transform).GetWorldCorners(corners);
+            foreach (var corner in corners)
+            {
+                Vector2 point = RectTransformUtility.WorldToScreenPoint(miniCamera, corner);
+                Assert.That(point.x, Is.InRange(miniCamera.pixelRect.xMin - 1f, miniCamera.pixelRect.xMax + 1f));
+                Assert.That(point.y, Is.InRange(miniCamera.pixelRect.yMin - 1f, miniCamera.pixelRect.yMax + 1f));
+            }
+            Assert.That(Property<float>(handheld, "LoweredAmount"), Is.Zero);
             var oldManager = manager;
             yield return PointerClick(home);
             yield return WaitFor(() => SceneManager.GetActiveScene().name == "Lobby");
@@ -693,6 +737,38 @@ namespace GE.MiniGames.PlayModeTests
             var transition = Find("MainGameDayTransition");
             Assert.That(Property<int>(transition, "DisplayedDay"), Is.EqualTo(1));
             Assert.That(Find("MainGameAllClear").GetComponent<Canvas>().enabled, Is.False);
+        }
+
+        // Shift를 누른 채 마지막 게임을 끝낸 경우에도 카메라를 복원하고, 진행 중이던 엄마를 중단해야 합니다.
+        [UnityTest]
+        public IEnumerator AllClear_WhileHidden_RaisesConsole_AndStopsMotherEvent()
+        {
+            Call(director, "StopEvents");
+            Assert.That((bool)Call(manager, "TryLoadMiniGameForDevelopment", "MiniGame01"), Is.True);
+            yield return WaitFor(() => !Property<bool>(manager, "IsTransitioning"));
+            Set(manager, "currentClearedCount", 17);
+            var game = Field<MiniGameController>(manager, "currentMiniGameController");
+            game.StartGame();
+            yield return Keys(Key.LeftShift);
+            var handheld = Find("HandheldConsoleView");
+            yield return WaitFor(() => Property<float>(handheld, "LoweredAmount") >= 1f);
+            Assert.That((bool)Call(director, "TryRunNextEventImmediately"), Is.True);
+            Assert.That(Property<object>(director, "State").ToString(), Is.EqualTo("Running"));
+            typeof(MiniGameController).GetMethod("Finish", BindingFlags.NonPublic | BindingFlags.Instance)
+                .Invoke(game, new object[] { MiniGameOutcome.Success, "Shift 숨김 중 올클리어" });
+            yield return WaitFor(() => Property<bool>(manager, "IsGameFinished"));
+            Assert.That(Property<bool>(manager, "IsMiniGameHidden"), Is.False);
+            Assert.That(Field<Camera>(manager, "currentMiniGameCamera").enabled, Is.True);
+            Assert.That(Property<object>(director, "State").ToString(), Is.EqualTo("Stopped"));
+            Assert.That(Property<bool>(visit, "IsRunning"), Is.False);
+            yield return WaitFor(() => Property<float>(handheld, "LoweredAmount") <= 0f);
+            yield return new WaitForSecondsRealtime(1.1f);
+            Assert.That(Property<bool>(manager, "IsGameOver"), Is.False);
+            Assert.That(Property<object>(director, "State").ToString(), Is.EqualTo("Stopped"));
+            Assert.That((bool)Call(director, "TryRunNextEventImmediately"), Is.False);
+            Assert.That(Find("MainGameAllClear").GetComponent<Canvas>().enabled, Is.True);
+            Assert.That(Property<float>(handheld, "LoweredAmount"), Is.Zero, "Shift를 계속 눌러도 올클리어는 게임기를 든 상태로 유지합니다.");
+            yield return Keys();
         }
 
         private IEnumerator PointerClick(UnityEngine.UI.Button button)

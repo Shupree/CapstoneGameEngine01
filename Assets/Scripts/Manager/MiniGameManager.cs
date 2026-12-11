@@ -97,6 +97,8 @@ public class MiniGameManager : SingletonMono<MiniGameManager>
     [SerializeField] private Rect miniGameRect = new Rect(0.15f, 0.15f, 0.7f, 0.7f);
 
     private Camera currentMiniGameCamera;
+    // 올클리어 UI도 마지막 미니게임과 같은 카메라·viewport로 그려 게임기 베젤 안에 유지합니다.
+    public Camera MiniGameCamera => currentMiniGameCamera;
     // 추가 연결부: 현재 씬의 결과 구독만 보관하며, 클리어 집계는 기존 OnMiniGameCleared가 담당합니다.
     private MiniGameController currentMiniGameController;
     private System.Action<MiniGameResult> currentResultHandler;
@@ -673,7 +675,17 @@ public class MiniGameManager : SingletonMono<MiniGameManager>
 
         if (currentClearedCount >= totalMiniGamesToClear)
         {
-            CloseMiniGameImmediately();
+            // 마지막 씬의 카메라는 엔딩 출력에 빌려 쓰고, 입력·게임 로직·BGM과 결과 구독만 종료합니다.
+            // Shift 중 성공해도 게임기를 다시 들어 축하 화면을 보여 줍니다. 씬 정리는 홈 복귀 시 담당합니다.
+            UnbindMiniGameResult(true);
+            SetMiniGameHidden(false);
+            // 카메라를 남겨도 이전 게임의 준비·결과 UI와 보이지 않는 버튼은 엔딩에 끼어들 수 없게 닫습니다.
+            foreach (var root in currentMiniGameRootObjects)
+            {
+                if (root == null) continue;
+                foreach (var canvas in root.GetComponentsInChildren<Canvas>(true)) canvas.enabled = false;
+                foreach (var raycaster in root.GetComponentsInChildren<UnityEngine.UI.GraphicRaycaster>(true)) raycaster.enabled = false;
+            }
             OnGameEnding();
         }
         else

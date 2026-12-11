@@ -595,13 +595,28 @@ PlayMode의 `MainGameEventIntegration` 카테고리는 28:7:10:10:10:10:8:7:5:5 
 
 ## 올 클리어 연출과 홈 복귀
 
-`AllClearCanvas → Main Game All Clear`가 `MiniGameManager.GameFinished`를 구독한다. 마지막 미니게임의 기존 PASS·클리어음 대기를 끝낸 뒤, 게임기의 `LoweredAmount`가 1에 도달할 때까지 기다린다. 완전히 내린 뒤 기본 1초 대기하고, 기본 1초 동안 검은 페이드로 게임 화면을 덮은 후 축하 화면을 공개한다. 공개 후 기본 1초 뒤 흰색 Galmuri의 `홈으로` 버튼을 켠다. 세 시간은 해당 컴포넌트의 `After Lowered Seconds`, `Darken Seconds`, `Home Delay Seconds`에서 조절한다.
+`AllClearCanvas → Main Game All Clear`가 `MiniGameManager.GameFinished`를 구독한다. 마지막 미니게임의 기존 PASS·클리어음 대기를 끝낸 뒤, 게임기를 든 채 화면 내부에서 검은 화면 0.5초 → 배경만 0.5초 → ALL CLEAR 문구·색종이·폭죽·축하음 순서로 공개한다. 방 전체의 검은 페이드나 게임기 내림은 없다. Shift로 숨긴 채 성공하면 화면을 복원하고 게임기를 다시 든다. 문구 공개 후 기본 1초 뒤 흰색 Galmuri의 `홈으로` 버튼을 켠다. 해당 컴포넌트의 `Black Screen Seconds`, `Background Only Seconds`, `Home Delay Seconds`에서 각 시간을 조절한다. 연출은 실제 시간 기준으로 진행하며, 엄마 이벤트는 검은 화면 단계부터 계속 중단된 상태다.
 
 - 원본 그림: `Assets/_Art/Sprites/clear`의 배경과 A·L·C·E·R PNG. Point 필터·무압축·밉맵 없음으로 100×75 구성과 4:3 비율을 유지한다.
 - `AllClearCanvas/Celebration/PixelArtwork`: 원본 좌표의 글자 8개, 색종이·폭죽용 `AllClearCelebrationGraphic`, `HomeButton`. 모든 UI는 하이어라키에 미리 저장하며 실행 중 Image 오브젝트를 만들지 않는다.
+- 검은 화면은 기존 `Celebration` Image를 검게 바꾸고 `PixelArtwork/Background`를 잠시 감추는 방식이다. 배경 공개 시 씬에 저장된 원래 색을 복원하며, 문구 공개 전에는 글자·색종이·폭죽·축하음·홈 버튼을 시작하지 않는다.
+- 마지막 미니게임 씬의 카메라를 `MiniGameManager.MiniGameCamera`로 받아 Screen Space - Camera Canvas에 연결한다. 동일한 viewport·CRT·게임기 이동 중 RenderTexture 경로를 사용한다. 게임 로직·결과 구독·BGM·기존 미니게임 Canvas와 Raycaster는 종료하고, 하트 HUD는 숨긴다. 카메라와 씬은 홈 복귀까지 남긴다. 화면 조명도 유지한다.
 - 글자 등장·물결, 초기 양쪽 색종이, 반복 폭죽은 참고 HTML의 수식을 사용한다. 연출용 난수는 별도 `System.Random`으로 게임 추첨을 소비하지 않는다.
 - `AllClearCanvas/EndingAudio → Audio Source → Volume`: 엔딩 전체 음량. UI 믹서 그룹으로 재생하며 `GameAudio`의 `AllClearCelebration`과 `AllClearFirework`를 사용한다. 축하음은 참고 HTML의 523·659·784·1047Hz 사각파, 두 번의 폭죽과 지수 감쇠를 PCM으로 옮긴 것이다. 반복 폭죽만의 배율은 `Firework Volume`이다.
 - `홈으로`는 `MenuManager.ReturnToLobby()`를 호출한다. `MiniGameManager.PrepareToLeaveMainGame()`가 이전 싱글턴을 MainGame에 돌려놓아 함께 정리하고, Lobby는 Single 모드로 로드한다. 이후 새 게임은 기존 `NextScene()` 경로에서 1일차·목숨 3개·클리어 0회로 시작한다.
 - 평소에는 Canvas와 GraphicRaycaster를 모두 꺼 투명한 엔딩 배경이 클릭을 가로채지 않게 한다. 엔딩 중 게임·엄마 이벤트를 다시 시작하지 않는다.
 
-배치 도구는 `Tools → Art → Configure All Clear Ending`이다. 기존 오브젝트를 재사용하며 등록된 공용 음원 교체는 보존한다. PlayMode의 `AllClear_LowersConsole_DelaysHome_AndStartsFreshSessionAfterLobby`는 18번째 실제 성공부터 내림·대기·홈 클릭·Lobby 복귀·새 세션까지 검증한다.
+배치 도구는 `Tools → Art → Configure All Clear Ending`이다. 기존 오브젝트를 재사용하며 등록된 공용 음원 교체는 보존한다. PlayMode의 `MainGameDeveloperToolsTests.AllClear_…`는 18번째 실제 성공부터 게임기 유지·화면 내부 배치·홈 클릭·Lobby 복귀·새 세션과 Shift 숨김 중 성공·엄마 이벤트 중단을 검증한다.
+
+## 어려움 문 방문·돌진의 문틈 재등장
+
+일반 `MotherDoorVisitEvent`와 돌진 `MotherDoorRushEvent`는 퇴장 후 `MainGameEvents/DoorGapPeek`의 `MotherDoorGapPeek.CloseAfterExit()`를 공유한다. 보통에서는 기존처럼 바로 닫는다. 어려움에서는 해당 방문이 끝날 때 조건부 50%로 문을 일부 닫아 멈추고, 그때부터 0.5초 기다린 뒤 같은 엄마 모델이 문틈에서 0.8초 지켜본다. 엄마를 숨긴 후 문을 완전히 닫고 방문을 끝낸다. Director에 별도 이벤트나 가중치를 추가하지 않으며, 첫 문 방문 고정 규칙에도 영향을 주지 않는다.
+
+- 확률·문틈·시간: `Assets/Settings/MainGame/HardDifficulty.asset → 문 방문·돌진의 문틈 재등장`. 기본 `재등장 확률` 50%, `남겨둘 문 열림 정도` 0.3, `문틈 정지 후 등장 대기` 0.5초, `문틈 관찰 시간` 0.8초다. 열림 정도는 각도 자체가 아니며 DoorController의 Open Angle·Easing을 적용한 진행값이다.
+- 엄마 위치·숙인 각도: `MainGameEvents/DoorGapPeek/PeekPoint`의 Transform. 기본은 기존 출입 경로 뒤에서 몸을 앞으로 숙여 문틈을 바라보도록 배치한다. 문틈 크기를 크게 바꾸면 이 위치도 함께 맞춘다. 새 엄마나 Image 오브젝트를 만들지 않는다.
+- `PeekPoint/FaceLight`는 관찰 중에만 얼굴을 비추는 좁은 보조 조명이다. 해당 Light의 Intensity·Range·Spot Angle로 조절하며, 정상 퇴장·취소·게임오버에서는 꺼진다.
+- 문이 일부 열린 대기·관찰·최종 닫힘 모두 원래 방문의 `IsRunning`과 발각 시계를 유지한다. 완전히 닫힐 때까지 게임기가 보이면 기존 `CaughtByMother` 게임오버·Retry를 사용한다. 심장 소리도 같은 위험 구간을 따른다.
+- `DoorController.MoveToOpenness()`는 기존 속도·이징을 유지한다. 부분 정지는 완전 개폐 완료 신호를 보내지 않으며, `DoorMovementAudio`는 최종 Close에서 기존 설정의 닫힘 소리를 한 번 재생한다.
+- 게임오버·지정 이벤트 교체·씬 종료의 Cancel은 코루틴과 문틈 상태를 함께 정리한다. 취소된 대기 뒤에 엄마가 늦게 나타나지 않도록 세대 토큰도 확인한다.
+
+배치는 `Tools → Art → Configure Hard Door Gap Peek`로 연결한다. 이미 있는 PeekPoint의 사용자 위치는 유지한다. `MainGameDoorGapPeekTests`는 실제 보통/어려움 씬에서 두 방문의 50% 경계, 0.5/0.8초, 완전 닫힘 전 발각, 취소 복원을 검증한다.
