@@ -47,6 +47,9 @@ namespace GE.MiniGames.PlayModeTests
         {
             yield return LoadSnakeScene();
             Assert.That(game.State, Is.EqualTo(MiniGameState.Ready));
+            // 저장된 씬의 인스펙터 값도 새 게임과 동일해야 합니다.
+            Assert.That(game.MoveInterval, Is.EqualTo(.2f));
+            Assert.That(game.Model.Body.Count, Is.EqualTo(3));
             Vector2Int readyHead = game.Model.Body[0];
             yield return new WaitForSecondsRealtime(0.3f);
             Assert.That(game.Model.Body[0], Is.EqualTo(readyHead));
@@ -106,7 +109,7 @@ namespace GE.MiniGames.PlayModeTests
             Assert.That(game.State, Is.EqualTo(MiniGameState.Playing));
             Assert.That(game.RunId, Is.EqualTo(firstRun + 1));
             Assert.That(game.Progress, Is.Zero);
-            Assert.That(game.Model.Body.Count, Is.EqualTo(5));
+            Assert.That(game.Model.Body.Count, Is.EqualTo(3));
             yield return Keys();
             SnakeModel retainedModel = game.Model;
             Vector2Int hiddenHead = retainedModel.Body[0];

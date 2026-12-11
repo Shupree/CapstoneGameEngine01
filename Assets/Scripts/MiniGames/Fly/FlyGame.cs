@@ -49,10 +49,8 @@ namespace GE.MiniGames.Fly
             if (Model == null) return;
             int horizontal = ((held & GameButtons.D) != 0 ? 1 : 0) - ((held & GameButtons.A) != 0 ? 1 : 0);
             int vertical = ((held & GameButtons.S) != 0 ? 1 : 0) - ((held & GameButtons.W) != 0 ? 1 : 0);
-            bool sitting = Model.Sitting;
-            Model.Step(deltaTime, horizontal, vertical);
-            // 앉아 있던 파리가 다시 날아오르면 윙 소리를 냅니다.
-            if (sitting && !Model.Sitting && !Model.Success) PlaySfx(RetroSound.FlyBuzz, 0.5f);
+            // 착지 상태는 파리마다 다르므로 이번 프레임에 이륙한 개체가 있을 때만 한 번 재생합니다.
+            if (Model.Step(deltaTime, horizontal, vertical)) PlaySfx(RetroSound.FlyBuzz, 0.5f);
         }
         // 시작·정지·재개 때 누른 이동 키는 놓은 뒤 다시 눌러야 합니다. 기존 Invaders 입력 처리와 같습니다.
         protected override void OnClearInput()

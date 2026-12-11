@@ -9,10 +9,10 @@ namespace GE.MiniGames.Snake
         // 모델과 씬 생성기가 같은 규격을 사용해야 격자선과 벽 판정이 일치합니다.
         public const int BoardWidth = 10;
         public const int BoardHeight = 7;
-        [SerializeField, Min(0.05f)] private float moveInterval = 0.25f;
+        [SerializeField, Min(0.05f)] private float moveInterval = 0.2f; // 초당 5칸, 30/60fps에서 각각 6/12프레임 간격입니다.
         // 사과 목표는 18개로 통일하며 생성 위치와 뱀 이동 규칙은 유지합니다.
         private const int TargetApples = 18;
-        [SerializeField, Min(1)] private int initialLength = 5; // 시작 몸통을 두 칸 늘려 재시도에도 같은 길이를 사용합니다.
+        [SerializeField, Min(1)] private int initialLength = 3; // 머리 포함 세 칸으로 시작하고 재시도 시에도 복원합니다.
         [Tooltip("-1: random each attempt; 0 or more: repeatable testing seed.")]
         [SerializeField] private int randomSeed = -1;
 
@@ -52,13 +52,10 @@ namespace GE.MiniGames.Snake
             }
 #endif
             // 같은 프레임에 여러 방향을 누르면 W→A→S→D 우선순위로 한 방향만 예약합니다.
-            bool turned = false;
-            if ((pressed & GameButtons.W) != 0) turned = Model.QueueDirection(Vector2Int.up);
-            else if ((pressed & GameButtons.A) != 0) turned = Model.QueueDirection(Vector2Int.left);
-            else if ((pressed & GameButtons.S) != 0) turned = Model.QueueDirection(Vector2Int.down);
-            else if ((pressed & GameButtons.D) != 0) turned = Model.QueueDirection(Vector2Int.right);
-            // 받아들여진 방향 전환에만 짧은 효과음을 냅니다(역방향 등 무시된 입력은 무음).
-            if (turned) PlaySfx(RetroSound.SnakeTurn, 0.6f);
+            if ((pressed & GameButtons.W) != 0) Model.QueueDirection(Vector2Int.up);
+            else if ((pressed & GameButtons.A) != 0) Model.QueueDirection(Vector2Int.left);
+            else if ((pressed & GameButtons.S) != 0) Model.QueueDirection(Vector2Int.down);
+            else if ((pressed & GameButtons.D) != 0) Model.QueueDirection(Vector2Int.right);
         }
 
         protected override void OnGameTick(float deltaTime)
@@ -67,7 +64,11 @@ namespace GE.MiniGames.Snake
             if (elapsed + 0.000001f < moveInterval) return;
             // 프레임당 최대 한 칸만 이동해 일시적인 지연 뒤 여러 칸이 한꺼번에 진행되지 않게 합니다.
             elapsed = Mathf.Min(elapsed - moveInterval, moveInterval);
+            Vector2Int previousDirection = Model.Direction;
             SnakeStepResult result = Model.Step();
+            // 입력 예약과 실제 회전 사이의 시차를 없애고, 충돌한 칸에서는 충돌음만 냅니다.
+            if (Model.Direction != previousDirection && result != SnakeStepResult.HitWall && result != SnakeStepResult.HitBody)
+                PlaySfx(RetroSound.SnakeTurn, 0.6f);
             // 실패 Finish는 Completed를 통해 MainGame의 MiniGameManager.OnMiniGameFailed로 연결되어 목숨을 차감합니다.
             // 목숨이 남으면 결과 화면에서 R 재시도를 받고, 성공 후 다음 씬 전환은 매니저가 담당합니다.
             if (result == SnakeStepResult.Won) Finish(MiniGameOutcome.Success, "사과 목표를 달성했습니다!");

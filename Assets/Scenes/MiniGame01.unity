@@ -15800,7 +15800,7 @@ MonoBehaviour:
     m_PersistentCalls:
       m_Calls: []
   m_text: "10 \xD7 7    /    \uC0AC\uACFC 18\uAC1C\uB97C \uBAA8\uC73C\uC138\uC694   
-    /    0.25\uCD08\uB9C8\uB2E4 \uC774\uB3D9"
+    /    0.2\uCD08\uB9C8\uB2E4 \uC774\uB3D9"
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: f8782cba8b704ed49bf435c8253a11cb, type: 2}
   m_sharedMaterial: {fileID: -2973578631793493199, guid: f8782cba8b704ed49bf435c8253a11cb, type: 2}
@@ -16188,8 +16188,8 @@ MonoBehaviour:
   m_EditorClassIdentifier: GE.MiniGames::GE.MiniGames.Snake.SnakeGame
   keyboardInputEnabled: 1
   sfxSource: {fileID: 963029286}
-  moveInterval: 0.25
-  initialLength: 5
+  moveInterval: 0.2
+  initialLength: 3
   randomSeed: -1
 --- !u!4 &2006248538
 Transform:

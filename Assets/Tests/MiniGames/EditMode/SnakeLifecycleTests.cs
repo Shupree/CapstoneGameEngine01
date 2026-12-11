@@ -95,14 +95,35 @@ namespace GE.MiniGames.Tests
             Assert.That(game.State, Is.EqualTo(MiniGameState.Failed));
         }
 
+        // 두 번의 입력을 먼저 받아도 실제 이동 박자마다 하나씩 실행하고, 첫 이동 전에는 회전음도 없어야 합니다.
+        [TestCase(30)]
+        [TestCase(60)]
+        public void BufferedTurnsFollowMovementAndSoundOnTheTick(int fps)
+        {
+            BeginRun();
+            Vector2Int start = game.Model.Body[0];
+            int frames = fps / 5;
+            for (int i = 1; i < frames; i++)
+                Frame(1f / fps, i == 1 ? GameButtons.W : i == 2 ? GameButtons.A : GameButtons.None);
+            Assert.That(game.LastSfx, Is.Null);
+            Assert.That(game.Model.Body[0], Is.EqualTo(start));
+            Frame(1f / fps);
+            Assert.That(game.Model.Body[0], Is.EqualTo(start + Vector2Int.up));
+            Assert.That(game.LastSfx, Is.EqualTo(RetroSound.SnakeTurn));
+            for (int i = 1; i < frames; i++) Frame(1f / fps);
+            Assert.That(game.Model.Direction, Is.EqualTo(Vector2Int.up));
+            Frame(1f / fps);
+            Assert.That(game.Model.Body[0], Is.EqualTo(start + Vector2Int.up + Vector2Int.left));
+        }
+
         [Test]
         public void Pause_PreservesFractionalTimerAndClearsQueuedTurn()
         {
             BeginRun();
             Vector2Int head = game.Model.Body[0];
             Frame(0.1f);
-            Frame(0.1f);
-            Frame(0.01f, GameButtons.W);
+            Frame(0.05f, GameButtons.W);
+            Frame(0.01f, GameButtons.A);
             Assert.That(game.Model.Body[0], Is.EqualTo(head));
             game.PauseGame();
             for (int i = 0; i < 50; i++) Frame(20f);
@@ -127,7 +148,6 @@ namespace GE.MiniGames.Tests
             Frame(0f, GameButtons.W);
             Frame(0.1f, GameButtons.W);
             Frame(0.1f, GameButtons.W);
-            Frame(0.05f, GameButtons.W);
             Assert.That(game.Model.Body[0], Is.EqualTo(head + Vector2Int.right));
 
             Frame(0f);
@@ -143,8 +163,9 @@ namespace GE.MiniGames.Tests
             Vector2Int head = game.Model.Body[0];
             Frame(20f);
             Assert.That(game.Model.Body[0], Is.EqualTo(head));
+            // 공통 컨트롤러가 긴 프레임도 최대 0.1초로 제한합니다.
             Frame(20f);
-            Assert.That(game.Model.Body[0], Is.EqualTo(head));
+            Assert.That(game.Model.Body[0], Is.EqualTo(head + Vector2Int.right));
             Frame(20f);
             Assert.That(game.Model.Body[0], Is.EqualTo(head + Vector2Int.right));
             Frame(0f);
@@ -205,7 +226,7 @@ namespace GE.MiniGames.Tests
             DriveToSuccess();
             Assert.That(game.State, Is.EqualTo(MiniGameState.Succeeded));
             Assert.That(game.Progress, Is.EqualTo(18));
-            Assert.That(game.Model.Body.Count, Is.EqualTo(23));
+            Assert.That(game.Model.Body.Count, Is.EqualTo(21));
             Assert.That(results.Count, Is.EqualTo(1));
             Assert.That(results[0].Outcome, Is.EqualTo(MiniGameOutcome.Success));
             Assert.That(results[0].Progress, Is.EqualTo(18));
@@ -221,7 +242,7 @@ namespace GE.MiniGames.Tests
             Assert.That(game.State, Is.EqualTo(MiniGameState.Ready));
             Assert.That(game.Progress, Is.Zero);
             Assert.That(game.ResultReason, Is.Empty);
-            Assert.That(game.Model.Body.Count, Is.EqualTo(5));
+            Assert.That(game.Model.Body.Count, Is.EqualTo(3));
             Assert.That(game.Model.Body[0], Is.EqualTo(new Vector2Int(5, 3)));
             Assert.That(game.Model.Direction, Is.EqualTo(Vector2Int.right));
             Assert.That(game.Model.IsFinished, Is.False);
@@ -230,7 +251,7 @@ namespace GE.MiniGames.Tests
             BeginRun();
             Vector2Int initialHead = game.Model.Body[0];
             Frame(0.1f);
-            Frame(0.1f);
+            Frame(0.05f);
             Assert.That(game.Model.Body[0], Is.EqualTo(initialHead), "Retry must reset fractional movement time.");
             Frame(0.05f);
             Assert.That(game.Model.Body[0], Is.EqualTo(initialHead + Vector2Int.right));
@@ -244,7 +265,7 @@ namespace GE.MiniGames.Tests
             SnakeModel model = game.Model;
             Vector2Int head = model.Body[0];
             Frame(0.1f);
-            Frame(0.1f, GameButtons.W);
+            Frame(0.05f, GameButtons.W);
             owner.SetActive(false);
             InvokeLifecycleHook("OnDisable");
             Assert.That(game.Model, Is.SameAs(model));
@@ -299,9 +320,8 @@ namespace GE.MiniGames.Tests
 
         private void AdvanceOneMove(GameButtons direction = GameButtons.None)
         {
-            Frame(0.1f, direction);
-            Frame(0.1f);
-            Frame(0.05f);
+            Frame(game.MoveInterval / 2, direction);
+            Frame(game.MoveInterval / 2);
         }
 
         private void RunIntoWall()

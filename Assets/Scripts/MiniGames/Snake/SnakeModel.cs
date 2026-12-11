@@ -27,8 +27,7 @@ namespace GE.MiniGames.Snake
         private readonly int minimumAppleDistance;
         private readonly int? seed;
         private System.Random random;
-        private Vector2Int pendingDirection;
-        private bool hasPendingDirection;
+        private readonly Queue<Vector2Int> turns = new Queue<Vector2Int>(2);
 
         public IReadOnlyList<Vector2Int> Body => bodyView;
         public Vector2Int Direction { get; private set; }
@@ -84,34 +83,27 @@ namespace GE.MiniGames.Snake
         }
 
         /// <summary>
-        /// 이동 한 번에 수직 방향 전환을 한 번만 예약합니다. 같은 방향 입력은 예약을 소비하지 않고,
-        /// 짧은 시간에 두 키를 눌러 정반대로 꺾는 것도 차단합니다.
+        /// 두 번까지 꺾을 방향을 예약합니다. 두 번째 입력은 첫 회전 후 방향을 기준으로 검증합니다.
         /// </summary>
         public bool QueueDirection(Vector2Int direction)
         {
-            if (IsFinished || hasPendingDirection || !IsCardinal(direction) ||
-                direction == Direction || direction == -Direction)
-                return false;
-
-            pendingDirection = direction;
-            hasPendingDirection = true;
+            if (IsFinished || turns.Count >= 2 || !IsCardinal(direction)) return false;
+            Vector2Int from = turns.Count == 0 ? Direction : turns.Peek();
+            if (direction == from || direction == -from) return false;
+            turns.Enqueue(direction);
             return true;
         }
 
-        public void ClearPendingInput()
-        {
-            pendingDirection = default;
-            hasPendingDirection = false;
-        }
+        // 정지·재시도·종료 시에는 아직 실행하지 않은 회전을 모두 버립니다.
+        public void ClearPendingInput() => turns.Clear();
 
         public SnakeStepResult Step()
         {
             if (IsFinished)
                 return SnakeStepResult.AlreadyFinished;
 
-            if (hasPendingDirection)
-                Direction = pendingDirection;
-            ClearPendingInput();
+            // 연속 입력도 한 칸에 하나씩 실행해 같은 칸에서 즉시 반전되지 않게 합니다.
+            if (turns.Count > 0) Direction = turns.Dequeue();
 
             Vector2Int next = body[0] + Direction;
             if (next.x < 0 || next.x >= Width || next.y < 0 || next.y >= Height)

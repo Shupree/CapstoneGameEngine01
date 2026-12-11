@@ -169,9 +169,9 @@ namespace GE.MiniGames.PlayModeTests
                 else if (head.x == snake.Model.Width - 1) direction = 4;
                 else if ((head.x & 1) == 0) direction = head.y < snake.Model.Height - 1 ? 1 : 8;
                 else direction = head.y > 1 ? 4 : 8;
-                Frame(0.1f, direction);
-                Frame(0.1f);
-                Frame(0.05f);
+                // 한 칸의 이동 주기를 누름과 해제 두 프레임으로 나눕니다.
+                Frame(snake.MoveInterval / 2, direction);
+                Frame(snake.MoveInterval / 2);
             }
             Assert.That(completion.HasValue, Is.True, "현재 목표 사과를 실제 이동 규칙으로 모두 먹어야 합니다.");
             Assert.That(completion.Value.Outcome, Is.EqualTo(MiniGameOutcome.Success));

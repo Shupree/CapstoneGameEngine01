@@ -239,24 +239,69 @@ namespace GE.MiniGames.Tests
             Assert.That(retry.SpawnedCount, Is.Zero);
             Assert.That(retry.HoldTimeLeft, Is.Zero);
         }
+        // 같은 시간 동안 움직인 거리를 화면 픽셀로 환산해 대각선 가속 여부를 검사합니다.
+        [TestCase(1, 0)]
+        [TestCase(0, -1)]
+        [TestCase(1, 1)]
+        [TestCase(-1, 1)]
+        public void Fly_SwatterMovesAtEightyPixelsPerSecond(int x, int y)
+        {
+            var model = new FlyModel(1);
+            var start = model.Swatter;
+            for (int i = 0; i < 15; ++i) model.Step(1f / 60, x, y);
+            Vector2 travel = (model.Swatter - start) / FlyModel.UnitsPerPixel;
+            Assert.That(travel.magnitude, Is.EqualTo(20f).Within(.001f));
+            Assert.That(Vector2.Dot(travel.normalized, new Vector2(x, y).normalized), Is.EqualTo(1f).Within(.001f));
+        }
+
+        // 실제 PNG의 그물 외곽부터 내부의 빈 칸, 손잡이까지 원본 픽셀별로 대조합니다.
+        [TestCase("17_player")]
+        [TestCase("17_player_shadow")]
+        public void Fly_StrikeFollowsFilledNetOutline(string sprite)
+        {
+            var texture = new Texture2D(2, 2);
+            try
+            {
+                texture.LoadImage(System.IO.File.ReadAllBytes($"Assets/_Art/Sprites/17_fly/{sprite}.png"));
+                for (int y = 0; y < texture.height; y++)
+                {
+                    int left = texture.width, right = -1;
+                    for (int x = 0; x < texture.width; x++)
+                    {
+                        if (texture.GetPixel(x, texture.height - 1 - y).a == 0) continue;
+                        left = Mathf.Min(left, x);
+                        right = x;
+                    }
+                    for (int x = 0; x < texture.width; x++)
+                    {
+                        Vector2 offset = new Vector2(x + .5f - 11.5f, y + .5f - 12f) * (.7f * 4);
+                        bool inside = y < 24 && x >= left && x <= right;
+                        Assert.That(FlyModel.InsideNet(offset), Is.EqualTo(inside), $"원화 ({x}, {y})");
+                    }
+                }
+            }
+            finally { Object.DestroyImmediate(texture); }
+        }
+
         [Test]
         public void Fly_SwingBoundaryAndFiveHitsFreezeUntilRetry()
         {
-            // 그림자 중심에서 정확히 반경에 걸치면 빗나가고, 바로 안쪽에서는 명중합니다.
+            // 원화 12행의 오른쪽 경계는 중심에서 모델 좌표 26.6만큼 떨어져 있습니다.
             var model = new FlyModel(4);
-            Set(model, "Position", model.StrikeCenter + Vector2.right * 17.5f);
+            Set(model.Flies[0], "Position", model.StrikeCenter + Vector2.right * 26.7f);
             Assert.That(model.Swing(), Is.False);
             for (int i = 0; i < 5; i++)
             {
                 model.Step(.5f, 0, 0);
-                Set(model, "Position", model.StrikeCenter + Vector2.right * 17.4f);
+                if (model.Flies.Count == 0) model.Step(3, 0, 0);
+                Set(model.Flies[0], "Position", model.StrikeCenter + Vector2.right * 26.5f);
                 Assert.That(model.Swing(), Is.True);
             }
             Assert.That(model.Success, Is.True); Assert.That(model.Hits, Is.EqualTo(5));
             var old = model.Swatter; model.Step(1, 1, 1); Assert.That(model.Swatter, Is.EqualTo(old));
             Assert.That(model.Swing(), Is.False); Assert.That(new FlyModel(4).Hits, Is.Zero);
         }
-        // 기존 머리 위쪽은 놓치고 그림자 아래쪽은 잡습니다. 두 경우 모두 같은 시간 동안 재타격을 막습니다.
+        // 좌우 대칭인 두 지점 중 왼쪽 아래만 타격 범위에 들어오며 후딜레이는 동일합니다.
         [TestCase(false)]
         [TestCase(true)]
         public void Fly_ImpactLocksOnlyTheSwatterForHalfASecond(bool hit)
@@ -264,13 +309,17 @@ namespace GE.MiniGames.Tests
             var model = new FlyModel(7);
             Vector2 raised = model.Swatter;
             Vector2 landing = model.StrikeCenter;
-            Set(model, "Position", hit ? landing + Vector2.up * 12 : raised - Vector2.up * 12);
+            // 한 마리를 잡아도 다른 개체는 파리채 복귀 중에 이동합니다.
+            typeof(FlyModel).GetMethod("Spawn", BindingFlags.Instance | BindingFlags.NonPublic).Invoke(model, null);
+            var other = model.Flies[1];
+            Set(other, "Position", new Vector2(40, 40));
+            Set(model.Flies[0], "Position", raised + new Vector2(hit ? -24 : 24, 11.2f));
             Assert.That(model.Swing(), Is.EqualTo(hit));
             Assert.That(model.HeadCenter, Is.EqualTo(landing));
-            Vector2 before = model.Position;
+            Vector2 before = other.Position;
             model.Step(.125f, 1, -1);
-            Assert.That(model.Position, Is.Not.EqualTo(before));
-            Set(model, "Position", landing);
+            Assert.That(other.Position, Is.Not.EqualTo(before));
+            Set(other, "Position", landing);
             Assert.That(model.Swing(), Is.False);
             model.Step(.365f, 1, -1);
             Assert.That(model.HeadCenter, Is.EqualTo(landing));
@@ -279,9 +328,9 @@ namespace GE.MiniGames.Tests
             // 0.49초에 시작한 0.03초 프레임에서는 마지막 0.02초만 이동합니다.
             model.Step(.03f, 1, 0);
             Assert.That(model.IsPressed, Is.False);
-            Assert.That(model.HeadCenter.x, Is.EqualTo(raised.x + 9).Within(.001));
+            Assert.That(model.HeadCenter.x, Is.EqualTo(raised.x + 6.4f).Within(.001));
             Assert.That(model.HeadCenter.y, Is.EqualTo(raised.y));
-            Set(model, "Position", model.StrikeCenter);
+            Set(model.Flies[0], "Position", model.StrikeCenter);
             Assert.That(model.Swing(), Is.True);
         }
 
@@ -290,12 +339,100 @@ namespace GE.MiniGames.Tests
         public void Fly_RecoveryEndsAtHalfSecondAt50Hz()
         {
             var model = new FlyModel(8);
+            Set(model.Flies[0], "Position", new Vector2(40, 40));
             model.Swing();
             for (int i = 0; i < 25; ++i) model.Step(.02f, 1, 0);
             Assert.That(model.IsPressed, Is.False);
             Assert.That(model.Swatter, Is.EqualTo(new Vector2(200, 150)));
-            Set(model, "Position", model.StrikeCenter);
+            Set(model.Flies[0], "Position", model.StrikeCenter);
             Assert.That(model.Swing(), Is.True);
+        }
+
+        // 정기 등장 시각 직전에 잡아도 1초를 채우고 3초 이내에 반드시 한 마리만 돌아옵니다.
+        [Test]
+        public void Fly_EmptyFieldWaitsEvenAcrossSpawnTick()
+        {
+            for (int seed = 0; seed < 100; seed++)
+            {
+                var model = new FlyModel(seed);
+                model.Step(4.75f, 0, 0);
+                Set(model.Flies[0], "Position", model.StrikeCenter);
+                Assert.That(model.Swing(), Is.True);
+                Assert.That(model.Flies, Is.Empty);
+                model.Step(.99f, 0, 0);
+                Assert.That(model.Flies, Is.Empty);
+                model.Step(2.01f, 0, 0);
+                Assert.That(model.Flies.Count, Is.EqualTo(1));
+                Assert.That(model.Flies[0].SpawnedAt, Is.InRange(5.75, 7.75));
+                Assert.That(model.Hits, Is.EqualTo(1));
+            }
+        }
+
+        // 고정된 시드 집합으로 두 확률과 개체별 퇴장 시각을 확인합니다.
+        [Test]
+        public void Fly_IndependentArrivalAndDepartureClocks()
+        {
+            int arrivals = 0, departures = 0, secondDepartures = 0, retries = 0;
+            for (int seed = 0; seed < 1000; seed++)
+            {
+                var model = new FlyModel(seed);
+                var first = model.Flies[0];
+                model.Step(4.99f,0,0);
+                Assert.That(model.Flies.Count, Is.EqualTo(1));
+                model.Step(.01f,0,0);
+                var second = model.Flies.Count == 2 ? model.Flies[1] : null;
+                if (second != null) arrivals++;
+                model.Step(2.99f,0,0);
+                Assert.That(first.Leaving, Is.False);
+                model.Step(.01f,0,0);
+                if (first.Leaving)
+                {
+                    departures++;
+                    model.Step(.25f,0,0);
+                    Assert.That(model.Flies, Has.No.Member(first));
+                    if (second == null)
+                    {
+                        Assert.That(model.Flies, Is.Empty);
+                        model.Step(3,0,0);
+                        Assert.That(model.Flies, Is.Not.Empty);
+                    }
+                    Assert.That(model.Hits, Is.Zero);
+                }
+                else
+                {
+                    model.Step(7.99f,0,0);
+                    Assert.That(first.Leaving, Is.False);
+                    model.Step(.01f,0,0);
+                    if (first.Leaving) retries++;
+                    continue;
+                }
+                if (second == null) continue;
+                model.Step(4.74f,0,0);
+                Assert.That(model.Flies, Has.Member(second));
+                Assert.That(second.Leaving, Is.False);
+                model.Step(.01f,0,0);
+                if (second.Leaving) secondDepartures++;
+            }
+            Assert.That(arrivals, Is.InRange(240, 360));
+            Assert.That(departures, Is.InRange(640, 760));
+            Assert.That(secondDepartures, Is.GreaterThan(0));
+            Assert.That(retries, Is.GreaterThan(0));
+        }
+
+        // 겹쳐 있는 파리 중 가장 가까운 한 마리만 잡으며 다른 개체의 퇴장 시계는 유지합니다.
+        [Test]
+        public void Fly_OverlappingTargetsGiveOneCatch()
+        {
+            var model = new FlyModel(3);
+            typeof(FlyModel).GetMethod("Spawn", BindingFlags.Instance | BindingFlags.NonPublic).Invoke(model, null);
+            var survivor = model.Flies[0];
+            Set(survivor, "Position", model.StrikeCenter + Vector2.right * 2);
+            Set(model.Flies[1], "Position", model.StrikeCenter);
+            Assert.That(model.Swing(), Is.True);
+            Assert.That(model.Hits, Is.EqualTo(1));
+            Assert.That(model.Flies.Count, Is.EqualTo(1));
+            Assert.That(model.Flies[0], Is.SameAs(survivor));
+            Assert.That(model.Catches[0].Position, Is.EqualTo(model.StrikeCenter));
         }
 
         [Test]
@@ -305,17 +442,25 @@ namespace GE.MiniGames.Tests
             for (int i = 0; i < 1000; i++)
             {
                 model.Step(.1f, 1, -1);
-                Assert.That(model.Position.x, Is.InRange(20, 380)); Assert.That(model.Position.y, Is.InRange(20, 280));
+                // 입장과 퇴장 경로만 가장자리를 통과할 수 있습니다.
+                foreach (var insect in model.Flies)
+                {
+                    if (insect.Leaving) continue;
+                    Assert.That(insect.Position.x, Is.InRange(0, 400));
+                    Assert.That(insect.Position.y, Is.InRange(0, 300));
+                }
             }
             Assert.That(model.Swatter, Is.EqualTo(new Vector2(380, 20))); Assert.That(model.Success, Is.False);
         }
         [Test]
         public void Fly_NearbySwatterScaresAfterPointThreeSeconds()
         {
-            var model = new FlyModel(1); Set(model, "Position", model.Swatter); Set(model, "Sitting", true);
-            typeof(FlyModel).GetField("sitTimer", BindingFlags.Instance | BindingFlags.NonPublic).SetValue(model, .8f);
-            model.Step(.2f, 0, 0); Assert.That(model.Sitting, Is.True);
-            model.Step(.1f, 0, 0); Assert.That(model.Sitting, Is.False);
+            var model = new FlyModel(1);
+            var fly = model.Flies[0];
+            Set(fly, "Position", model.Swatter); Set(fly, "Sitting", true);
+            typeof(FlyInsect).GetField("SitTimer", BindingFlags.Instance | BindingFlags.NonPublic).SetValue(fly, .8f);
+            model.Step(.2f, 0, 0); Assert.That(fly.Sitting, Is.True);
+            model.Step(.1f, 0, 0); Assert.That(fly.Sitting, Is.False);
         }
     }
 }

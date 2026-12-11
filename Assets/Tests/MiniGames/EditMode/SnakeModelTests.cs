@@ -38,7 +38,7 @@ namespace GE.MiniGames.Tests
         }
 
         [Test]
-        public void OnlyOneTurnCanBeQueuedPerTickAndFastInputsCannotReverse()
+        public void TwoTurnsAreValidatedInOrderAndExecutedOnSeparateTicks()
         {
             var model = new SnakeModel(10, 10, 5, seed: 7);
             Assert.That(model.QueueDirection(Vector2Int.left), Is.False);
@@ -46,13 +46,20 @@ namespace GE.MiniGames.Tests
             Assert.That(model.QueueDirection(Vector2Int.zero), Is.False);
             Assert.That(model.QueueDirection(new Vector2Int(1, 1)), Is.False);
             Assert.That(model.QueueDirection(Vector2Int.up), Is.True);
-            Assert.That(model.QueueDirection(Vector2Int.left), Is.False);
+            // 오른쪽에서 위로 꺾은 다음에는 왼쪽을 예약할 수 있지만 아래쪽은 역방향입니다.
+            Assert.That(model.QueueDirection(Vector2Int.up), Is.False);
+            Assert.That(model.QueueDirection(Vector2Int.down), Is.False);
+            Assert.That(model.QueueDirection(Vector2Int.left), Is.True);
             Assert.That(model.QueueDirection(Vector2Int.down), Is.False);
 
             model.Step();
             Assert.That(model.Body[0], Is.EqualTo(new Vector2Int(5, 6)));
             Assert.That(model.Direction, Is.EqualTo(Vector2Int.up));
-            Assert.That(model.QueueDirection(Vector2Int.left), Is.True);
+            Assert.That(model.QueueDirection(Vector2Int.down), Is.True);
+            model.Step();
+            Assert.That(model.Body[0], Is.EqualTo(new Vector2Int(4, 6)));
+            model.Step();
+            Assert.That(model.Body[0], Is.EqualTo(new Vector2Int(4, 5)));
         }
 
         [Test]
@@ -60,6 +67,7 @@ namespace GE.MiniGames.Tests
         {
             var model = new SnakeModel(10, 10, 5, seed: 7);
             model.QueueDirection(Vector2Int.up);
+            model.QueueDirection(Vector2Int.left);
             model.ClearPendingInput();
             model.Step();
             Assert.That(model.Body[0], Is.EqualTo(new Vector2Int(6, 5)));

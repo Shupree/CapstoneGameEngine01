@@ -46,7 +46,7 @@ namespace GE.MiniGames.PlayModeTests
         private static object Snapshot(MiniGameController game)
         {
             if (game is RopeGame rope) return (rope.Model.Angle, rope.Progress, rope.Model.HoldTimeLeft);
-            if (game is FlyGame fly) return fly.Model.Position;
+            if (game is FlyGame fly) return (fly.Model.Elapsed, fly.Model.Flies.Count, fly.Model.Swatter);
             if (game is SafeZoneGame safe) return (safe.Model.Player, safe.Model.Dodged); // 정지 중 이동과 회피 집계가 함께 멈추는지 확인합니다.
             return ((StackGame)game).Model.Current;
         }
@@ -247,11 +247,16 @@ namespace GE.MiniGames.PlayModeTests
             yield return Keys(Key.R); yield return Keys(); int results = 0; game.Completed += _ => results++;
             for (int i = 1; i <= 5; i++)
             {
-                yield return Keys(); Set(game.Model, "Position", game.Model.StrikeCenter);
+                yield return Keys(); Set(game.Model.Flies[0], "Position", game.Model.StrikeCenter);
                 yield return Keys(Key.Space); Assert.That(game.Model.Hits, Is.EqualTo(i));
                 // 후딜레이가 끝나도 Space를 계속 누르면 새 타격이 발생하지 않습니다.
                 game.Model.Step(.5f, 0, 0);
-                Set(game.Model, "Position", game.Model.StrikeCenter);
+                // 빈 화면의 확정 등장까지 진행한 뒤에도 누르고 있던 키가 다음 파리를 잡으면 안 됩니다.
+                if (!game.Model.Success)
+                {
+                    if (game.Model.Flies.Count == 0) game.Model.Step(3, 0, 0);
+                    Set(game.Model.Flies[0], "Position", game.Model.StrikeCenter);
+                }
                 yield return Keys(Key.Space); Assert.That(game.Model.Hits, Is.EqualTo(i));
             }
             Assert.That(game.State, Is.EqualTo(MiniGameState.Succeeded)); Assert.That(results, Is.EqualTo(1));
@@ -272,8 +277,10 @@ namespace GE.MiniGames.PlayModeTests
             yield return Keys();
             Vector2 raised = tool.anchoredPosition;
             Vector2 landing = shadow.anchoredPosition;
-            Assert.That(landing.y, Is.LessThan(raised.y));
-            Set(game.Model, "Position", new Vector2(40, 40));
+            // 화면 좌표에서 원화의 왼쪽 2칸, 아래 4칸에 공통 70% 배율을 적용합니다.
+            Assert.That(landing.x - raised.x, Is.EqualTo(-1.4f).Within(.001f));
+            Assert.That(landing.y - raised.y, Is.EqualTo(-2.8f).Within(.001f));
+            Set(game.Model.Flies[0], "Position", new Vector2(40, 40));
             yield return Keys(Key.Space, Key.D);
             Assert.That(tool.anchoredPosition, Is.EqualTo(landing));
             Assert.That(shadow.anchoredPosition, Is.EqualTo(landing));
@@ -287,6 +294,49 @@ namespace GE.MiniGames.PlayModeTests
             game.GetComponent<FlyView>().Refresh();
             Assert.That(tool.anchoredPosition, Is.EqualTo(raised));
             Assert.That(shadow.anchoredPosition, Is.EqualTo(landing));
+        }
+
+        [UnityTest]
+        public IEnumerator Fly_MultipleSpritesStayBehindSwatterAndReset()
+        {
+            yield return Load(17);
+            var game = Object.FindFirstObjectByType<FlyGame>();
+            game.StartGame(); game.enabled = false;
+            var view = game.GetComponent<FlyView>();
+            var field = game.GetComponent<MiniGameScreenUI>().field;
+            // 5초째 추가 등장이 성공하는 시드를 골라 실제 개체별 렌더링과 재시작을 확인합니다.
+            FlyModel model = null;
+            for (int seed = 0; seed < 100; seed++)
+            {
+                model = new FlyModel(seed);
+                model.Step(5.25f, 0, 0);
+                if (model.Flies.Count == 2) break;
+            }
+            Assert.That(model.Flies.Count, Is.EqualTo(2));
+            Set(game, "Model", model);
+            view.Refresh();
+            var images = field.GetComponentsInChildren<Image>().Where(i => i.name.StartsWith("Flying insect")).ToArray();
+            Assert.That(images.Length, Is.EqualTo(2));
+            for (int i = 0; i < images.Length; i++)
+            {
+                Assert.That(images[i].enabled, Is.True);
+                Assert.That(images[i].transform.GetSiblingIndex(), Is.LessThan(field.Find("Swatter").GetSiblingIndex()));
+                Vector2 p = model.Flies[i].Position;
+                Assert.That(images[i].rectTransform.anchoredPosition, Is.EqualTo(new Vector2(p.x-200,150-p.y)/4));
+            }
+            Capture(game,"Multiple");
+            Set(model.Flies[0], "Position", model.StrikeCenter);
+            Assert.That(model.Swing(), Is.True);
+            view.Refresh();
+            Assert.That(images.Count(i => i.enabled), Is.EqualTo(1));
+            model.Step(.51f,0,0);
+            Set(model.Flies[0], "Position", model.StrikeCenter);
+            Assert.That(model.Swing(), Is.True);
+            view.Refresh();
+            Assert.That(images.Any(i => i.enabled), Is.False);
+            game.ResetGame(); view.Refresh();
+            Assert.That(images.Count(i => i.enabled), Is.EqualTo(1));
+            Assert.That(game.Model.Hits, Is.Zero);
         }
 
         [UnityTest]
@@ -309,7 +359,7 @@ namespace GE.MiniGames.PlayModeTests
                 Assert.That(image.rectTransform.rect.size,Is.EqualTo(image.sprite.rect.size*.7f));
 
             // 타격 원점은 파리채 머리와 정렬되며 새 파리 위치가 아니라 잡힌 파리 위치에서 연출을 시작합니다.
-            Set(model,"Swatter",new Vector2(254,105)); Set(model,"Position",new Vector2(260,116));
+            Set(model,"Swatter",new Vector2(266,105)); Set(model.Flies[0],"Position",new Vector2(260,116));
             Assert.That(model.Swing(),Is.True);
             view.Refresh();
             Assert.That(corpse.sprite.name,Is.EqualTo("17_fly_death"));

@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -11,10 +12,8 @@ namespace GE.MiniGames.Fly
         [SerializeField] private Sprite wingUp, wingDown;
         [SerializeField] private Image[] fallen, ghosts;
         [SerializeField] private TMP_Text score;
+        private readonly List<Image> insects = new List<Image>();
         private const float GhostDelay = .10f, GhostDuration = 1.8f, GhostRise = 24f;
-
-        // 이미지의 좌상단에서 파리채 머리 중심까지의 거리를 모델의 타격 중심에 맞춥니다.
-        private static readonly Vector2 SwatterCenterOffset = new Vector2(4.5f,-8.5f);
 
         public void Configure(FlyGame owner, Image liveFly, Image tool, Image toolShadow, Sprite openWings,
             Sprite closedWings, Image[] bodies, Image[] spirits, TMP_Text label)
@@ -25,15 +24,36 @@ namespace GE.MiniGames.Fly
 
         private void LateUpdate() => Refresh();
 
+        // 씬의 첫 파리를 원본으로 재사용하고 추가 개체도 파리채 바로 뒤에 그립니다.
+        private void DrawFlies(FlyModel model)
+        {
+            if (insects.Count == 0) insects.Add(fly);
+            while (insects.Count < model.Flies.Count)
+            {
+                var image = Instantiate(fly, fly.transform.parent);
+                image.transform.SetSiblingIndex(swatter.transform.GetSiblingIndex());
+                insects.Add(image);
+            }
+            for (int i = 0; i < insects.Count; i++)
+            {
+                var image = insects[i];
+                image.enabled = i < model.Flies.Count;
+                if (!image.enabled) continue;
+                var insect = model.Flies[i];
+                image.rectTransform.anchoredPosition = ToCanvas(insect.Position);
+                double age = model.Elapsed - insect.SpawnedAt;
+                image.sprite = insect.Sitting || (int)(age * 14) % 2 == 0 ? wingUp : wingDown;
+            }
+        }
+
         public void Refresh()
         {
             var model=game.Model;
             if (model==null) return;
-            fly.enabled=!model.Success;
-            fly.rectTransform.anchoredPosition=ToCanvas(model.Position);
-            fly.sprite=model.Sitting || (int)(model.Elapsed*14)%2==0 ? wingUp : wingDown;
-            // 같은 원화 기준점을 사용해 내려찍는 동안 파리채 머리와 그림자가 판정 위치에 겹칩니다.
-            Vector2 offset = SwatterCenterOffset * FlyModel.ArtScale;
+            DrawFlies(model);
+            // 모델의 원화 좌표는 아래가 +Y이므로 UI에서만 세로 방향을 뒤집습니다.
+            Vector2 offset = (shadow.sprite.rect.size * .5f - FlyModel.HeadInSprite) * FlyModel.ArtScale;
+            offset.y = -offset.y;
             swatter.rectTransform.anchoredPosition = ToCanvas(model.HeadCenter) + offset;
             shadow.rectTransform.anchoredPosition = ToCanvas(model.StrikeCenter) + offset;
             score.text=$"{model.Hits}/{game.Target}";
