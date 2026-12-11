@@ -1,7 +1,7 @@
 using UnityEngine;
 
-// 화면 전환 소리: 일차 전환 화면의 시계 소리와, 게임오버 연출이 끝나 Retry 화면이 드러날 때의 스팅어를 재생합니다.
-// 세 게임오버 연출(발각·목숨 소진·잠듦)이 끝나 원인 화면(GameOverCauseScreen)이 드러날 때 한 번 냅니다. 연출 중 R·Retry?로 넘어가면(재시작 중) 내지 않습니다.
+// 화면 전환 소리: 일차 전환 화면의 시계 소리와, 게임오버 연출이 끝나 실패 원인 화면이 드러날 때의 스팅어를 재생합니다.
+// 세 게임오버 연출(발각·목숨 소진·잠듦)이 끝나 원인 화면(GameOverCauseScreen)이 드러날 때 한 번 냅니다. 원인 화면을 생략하는 설정에서는 내지 않습니다.
 // 매니저·일차 전환·두 게임오버 연출의 상태를 조회만 하며 전환 시간·게임오버 판정·오버레이 표시는 바꾸지 않습니다.
 // 두 AudioSource는 자식 오브젝트의 SoundSource(시계 UI, 스팅어 GameOver)이며 크기는 각 AudioSource Volume에서 조절합니다.
 // 배치는 Tools > Art > Place Screen Transition Audio가 만듭니다(저장 안 함).
@@ -61,7 +61,7 @@ public sealed class ScreenTransitionAudio : MonoBehaviour
     private void Update()
     {
         UpdateDayClock();
-        // 연출 중 R·Retry?나 즉시 진행 설정으로 바로 다음 일차로 넘어가면(재시작 중) 스팅어를 내지 않습니다.
+        // 즉시 진행 설정으로 바로 다음 일차로 넘어가면(재시작 중) 스팅어를 내지 않습니다.
         if (stingerPending && miniGameManager != null && miniGameManager.IsTransitioning) stingerPending = false;
         if (stingerPending && !CutscenePlaying())
         {

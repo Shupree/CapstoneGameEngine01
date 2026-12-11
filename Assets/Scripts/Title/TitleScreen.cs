@@ -20,9 +20,9 @@ public sealed class TitleScreen : MonoBehaviour
     [SerializeField] private Button previousDifficultyButton;
     [Tooltip("난이도를 높이는 오른쪽 화살표(>). 더 높일 수 없으면 숨깁니다.")]
     [SerializeField] private Button nextDifficultyButton;
-    [Tooltip("어려움 이름 글자색입니다. 보통은 씬에 저장된 원래 글자색을 씁니다.")]
+    [Tooltip("보통 이름 글자색입니다. 쉬움은 씬에 저장된 원래 글자색을 씁니다.")]
     [SerializeField] private Color hardLabelColor = new Color(1f, 0.55f, 0.78f);
-    [Tooltip("하드코어 이름 글자색입니다.")]
+    [Tooltip("어려움 이름 글자색입니다.")]
     [SerializeField] private Color hardcoreLabelColor = new Color(1f, 0.22f, 0.22f);
     private Color normalLabelColor = Color.white;
     private MainGameDifficulty selectedDifficulty;
@@ -33,6 +33,10 @@ public sealed class TitleScreen : MonoBehaviour
     [SerializeField] private GameObject creditsPanel;
     [SerializeField] private Slider masterVolumeSlider;
     [SerializeField] private TMP_Text masterVolumeValue;
+    [SerializeField] private Slider brightnessSlider;
+    [SerializeField] private TMP_Text brightnessValue;
+    [SerializeField] private RoomBrightness roomBrightness;
+    private bool brightnessChanged;
 
     [Header("버튼 클릭음")]
     [SerializeField, InspectorName("클릭음 전용 소스")] private AudioSource buttonClickSource;
@@ -65,6 +69,8 @@ public sealed class TitleScreen : MonoBehaviour
         float volume = SoundManager.Singleton.MasterVolume;
         if (masterVolumeSlider != null) masterVolumeSlider.SetValueWithoutNotify(volume);
         UpdateVolumeLabel(volume);
+        // 조명은 각 씬에서 저장값을 복원하므로 여기서는 변경 이벤트 없이 표시만 맞춥니다.
+        UpdateBrightnessUI(RoomBrightness.SavedValue);
         if (consoleGlow != null) glowBaseIntensity = consoleGlow.intensity;
         if (fadeOverlay != null)
         {
@@ -137,7 +143,7 @@ public sealed class TitleScreen : MonoBehaviour
         if (difficultyLabel != null)
         {
             difficultyLabel.text = MainGameDifficultySession.DisplayName(selectedDifficulty);
-            // 어려움은 분홍, 하드코어는 빨강으로 표시합니다. Button의 색 변화(마우스 올림 등)는 이 색에 곱해집니다.
+            // 보통은 분홍, 어려움은 빨강으로 표시합니다. Button의 색 변화(마우스 올림 등)는 이 색에 곱해집니다.
             difficultyLabel.color = selectedDifficulty switch
             {
                 MainGameDifficulty.Hard => hardLabelColor,
@@ -204,6 +210,12 @@ public sealed class TitleScreen : MonoBehaviour
     public void CloseAllPanels()
     {
         if (difficultySelector != null) difficultySelector.SetActive(false);
+        // 드래그 중 디스크 쓰기를 반복하지 않고 닫기 버튼과 Esc에서 한 번만 저장합니다.
+        if (brightnessChanged)
+        {
+            PlayerPrefs.Save();
+            brightnessChanged = false;
+        }
         if (settingsPanel != null) settingsPanel.SetActive(false);
         if (creditsPanel != null) creditsPanel.SetActive(false);
         if (!InputLocked) SetMenuInteractable(true);
@@ -215,6 +227,22 @@ public sealed class TitleScreen : MonoBehaviour
         value = Mathf.Clamp01(value);
         SoundManager.Singleton.SetMasterVolume(value);
         UpdateVolumeLabel(value);
+    }
+
+    // 백분율 표시와 실제 배율을 일치시켜 40%를 다시 선택하면 씬 원본과 정확히 같아집니다.
+    public void SetBrightness(float value)
+    {
+        float brightness = Mathf.RoundToInt(Mathf.Clamp01(value) * 100f) / 100f;
+        UpdateBrightnessUI(brightness);
+        if (roomBrightness != null) roomBrightness.Apply(brightness);
+        PlayerPrefs.SetFloat(RoomBrightness.PreferenceKey, brightness);
+        brightnessChanged = true;
+    }
+
+    private void UpdateBrightnessUI(float value)
+    {
+        if (brightnessSlider != null) brightnessSlider.SetValueWithoutNotify(value);
+        if (brightnessValue != null) brightnessValue.text = $"{Mathf.RoundToInt(value * 100f)}%";
     }
 
     // 종료 클릭도 같은 UI 그룹을 사용합니다. 재생 중 중복 클릭은 막고 실제 클릭 구간 뒤에 종료합니다.

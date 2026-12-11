@@ -102,13 +102,17 @@ namespace GE.MiniGames.PlayModeTests
             Assert.That(Property<bool>(manager,"IsTransitioning"),Is.False); receive(manager);
         }
         [UnityTest]
-        public IEnumerator MainGame_LivesFollowFailures_GameOverUsesExistingRestartButton()
+        public IEnumerator MainGame_LivesFollowFailures_GameOverHidesRestartButton()
         {
             MonoBehaviour manager=null; yield return LoadMain(m=>manager=m);
             var hudType=Type.GetType("MainGameArtworkHUD, Assembly-CSharp",true); var hud=manager.GetComponent(hudType);
             Assert.That(hud,Is.Not.Null);
+            // 안내 화면을 지나 실제 게임에서 마지막 목숨까지 실패시킵니다.
+            MainGameTestScenes.Load(manager,"MiniGame01");
+            while(Property<bool>(manager,"IsTransitioning")) yield return null;
             var game=Field<MiniGameController>(manager,"currentMiniGameController");
-            for(int lives=2;lives>=0;lives--)
+            int initialLives=Property<int>(manager,"StartingLives");
+            for(int lives=initialLives-1;lives>=0;lives--)
             {
                 game.StartGame(); Finish(game,MiniGameOutcome.Failure); yield return null;
                 Assert.That(Property<int>(manager,"CurrentLives"),Is.EqualTo(lives));
@@ -121,8 +125,8 @@ namespace GE.MiniGames.PlayModeTests
                 // 목숨 차감은 기존 매니저가 처리하고 하트만 채움/빈 상태로 바뀌어야 합니다.
                 var hearts=Field<RawImage[]>(hud,"hearts");
                 Assert.That(hearts.Count(x=>x.texture.name=="ui_2d_heart_full"),Is.EqualTo(lives));
-                Assert.That(hearts.Count(x=>x.texture.name=="ui_2d_heart_empty"),Is.EqualTo(3-lives));
-                // 총 목숨 하트 세 개의 화면 경계가 실제 게임 영역 안에 들어오는지 검증합니다.
+                Assert.That(hearts.Count(x=>x.texture.name=="ui_2d_heart_empty"),Is.EqualTo(initialLives-lives));
+                // 난이도별 목숨 하트의 화면 경계가 실제 게임 영역 안에 들어오는지 검증합니다.
                 var screen=game.GetComponent<MiniGameScreenUI>(); var corners=new Vector3[4];
                 screen.playArea.GetWorldCorners(corners); var camera=screen.surface.GetComponent<Canvas>().worldCamera;
                 var min=RectTransformUtility.WorldToScreenPoint(camera,corners[0]); var max=RectTransformUtility.WorldToScreenPoint(camera,corners[2]);
@@ -139,13 +143,11 @@ namespace GE.MiniGames.PlayModeTests
             yield return new WaitForSecondsRealtime(1f);
             Assert.That(Property<bool>(manager,"IsGameOver"),Is.True);
             Assert.That(Field<GameObject>(manager,"gameOverOverlay").activeSelf,Is.True);
-            Assert.That(Field<TMP_Text>(hud,"gameOverReason").text,Is.EqualTo("NO LIVES LEFT"));
-            var button=Field<Button>(manager,"gameOverRetryButton"); Assert.That(button.interactable,Is.True);
+            Assert.That(Field<TMP_Text>(hud,"gameOverReason").text,Is.EqualTo("실패 원인 · 목숨 소진"));
+            var button=Field<Button>(manager,"gameOverRetryButton");
+            Assert.That(button.interactable || button.gameObject.activeInHierarchy,Is.False);
             button.onClick.Invoke();
-            yield return new WaitForSecondsRealtime(2);
-            var replacement=(MonoBehaviour)Object.FindFirstObjectByType(manager.GetType());
-            Assert.That(replacement,Is.Not.Null); Assert.That(Property<int>(replacement,"CurrentLives"),Is.EqualTo(3));
-            Assert.That(Property<bool>(replacement,"IsGameOver"),Is.False);
+            Assert.That(Property<bool>(manager,"IsTransitioning"),Is.False);
         }
         [UnityTest]
         public IEnumerator MainGame_PassIsVisibleBeforeSingleSceneTransition()

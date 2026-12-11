@@ -694,6 +694,8 @@ namespace GE.MiniGames.PlayModeTests
         public IEnumerator LobbyVolumeAndStart_KeepExistingSettingsKeyAndOneAudioManager()
         {
             var original = audio;
+            // 로비를 거쳐도 본게임 시작 시 등록돼 있던 소스 수로 돌아와야 합니다.
+            int originalSourceCount = Property<int>(audio, "RegisteredSourceCount");
             // 로비에서 시작하는 실제 흐름도 검사하되 이전 MainGame 매니저는 정상 언로드 경로로 정리합니다.
             Call(manager, "CloseMiniGameImmediately");
             yield return WaitFor(() => !Property<bool>(manager, "IsTransitioning"));
@@ -705,8 +707,15 @@ namespace GE.MiniGames.PlayModeTests
             yield return null;
             var title = Find("TitleScreen");
             Assert.That(title, Is.Not.Null);
-            Assert.That(Field<UnityEngine.UI.Slider>(title, "masterVolumeSlider").value, Is.EqualTo(1f));
-            Call(title, "SetMasterVolume", 0.42f);
+            // 새 밝기 행을 함께 열고 실제 음량 슬라이더의 저장 연결과 두 값의 독립성을 검사합니다.
+            Call(title, "OpenSettings");
+            var volume = Field<UnityEngine.UI.Slider>(title, "masterVolumeSlider");
+            var brightness = Field<UnityEngine.UI.Slider>(title, "brightnessSlider");
+            float initialBrightness = brightness.value;
+            Assert.That(volume.value, Is.EqualTo(1f));
+            volume.value = 0.42f;
+            Assert.That(brightness.value, Is.EqualTo(initialBrightness));
+            Call(title, "CloseAllPanels");
             Assert.That(AudioListener.volume, Is.EqualTo(0.42f));
             Assert.That(PlayerPrefs.GetFloat("Settings.MasterVolume"), Is.EqualTo(0.42f));
             Call(title, "StartGame"); Call(title, "StartSelectedDifficulty");
@@ -715,7 +724,7 @@ namespace GE.MiniGames.PlayModeTests
             yield return WaitFor(() => !Property<bool>(manager, "IsTransitioning"));
             Assert.That(Find("SoundManager"), Is.SameAs(original));
             Assert.That(AudioListener.volume, Is.EqualTo(0.42f));
-            Assert.That(Property<int>(audio, "RegisteredSourceCount"), Is.EqualTo(24));
+            Assert.That(Property<int>(audio, "RegisteredSourceCount"), Is.EqualTo(originalSourceCount));
         }
 
         [UnityTest]

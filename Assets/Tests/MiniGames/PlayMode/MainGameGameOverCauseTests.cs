@@ -113,6 +113,10 @@ namespace GE.MiniGames.PlayModeTests
         // 원인 화면을 Hold Seconds 동안 보여 준 뒤 자동으로 다음 일차를 시작하고, 일차 화면이 준비되면 Retry 오버레이를 끄는지 확인합니다.
         private IEnumerator HoldThenNextDay()
         {
+            // 이벤트가 정리된 뒤에도 일차별 기록에는 실제 실패 화면에 표시한 문구가 그대로 남아야 합니다.
+            var run = TransitionType.GetProperty("Run").GetValue(null);
+            var records = Property<IList>(run, "Days");
+            Assert.That(Property<string>(records[0], "FailureReason"), Is.EqualTo(Property<string>(cause, "CauseText")));
             Set(cause, "holdSeconds", 0.6f);
             int day = CurrentDay;
             var overlay = Field<GameObject>(manager, "gameOverOverlay");

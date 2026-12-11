@@ -13,9 +13,9 @@ namespace GE.Art.Editor
     /// 열린 MainGame 씬에 게임오버 원인 화면(GameOverCauseScreen)을 배치하는 Editor 전용 도구(Tools > Art > Place Game Over Cause).
     /// 다시 실행하면 이 도구가 만든 MainGameEvents/GameOverCause와 GameOverOverlay/Game over cause만 지우고 새로 만듭니다. 저장은 하지 않습니다.
     ///
-    /// 먼저 Place MainGame Feedback FX(사망 원인·요약 Text), Place Mother Jumpscare, Place Lives Depleted Scene, Place Drowsiness가 배치돼 있어야 합니다.
-    /// - GameOverOverlay/Game over cause: 요약 Text를 복제한 원인 Text(사망 원인 아래, 요약 위). JumpscareView는 계속 마지막 자식입니다.
-    /// - 사망 원인·요약 Text는 원인 줄이 들어갈 자리만큼 위치만 옮깁니다(Feedback FX 도구와 같은 값).
+    /// 먼저 Place MainGame Feedback FX(실패 원인·요약 Text), Place Mother Jumpscare, Place Lives Depleted Scene, Place Drowsiness가 배치돼 있어야 합니다.
+    /// - GameOverOverlay/Game over cause: 요약 Text를 복제한 원인 Text(실패 원인 아래, 요약 위). JumpscareView는 계속 마지막 자식입니다.
+    /// - 실패 원인·요약 Text는 원인 줄이 들어갈 자리만큼 위치만 옮깁니다(Feedback FX 도구와 같은 값).
     /// - 목숨 소진·잠드는 장면의 Advance To Next Day를 꺼서 이 원인 화면을 거쳐 다음 일차로 넘어가게 합니다.
     /// 새 UI는 Text 하나뿐이며 Image는 만들지 않습니다.
     /// </summary>
@@ -49,10 +49,10 @@ namespace GE.Art.Editor
                 return "매니저·Director·MainGameEvents·GameOverOverlay 중 찾지 못한 것이 있어 중단했습니다.";
             var reason = overlay.transform.Find("Game over reason") as RectTransform;
             var summary = overlay.transform.Find("Game over summary") as RectTransform;
-            if (reason == null || summary == null) return "사망 원인·요약 Text가 없어 중단했습니다. Place MainGame Feedback FX를 먼저 실행하세요.";
+            if (reason == null || summary == null) return "실패 원인·요약 Text가 없어 중단했습니다. Place MainGame Feedback FX를 먼저 실행하세요.";
 
-            // 위에서부터 GAME OVER(y 100, 48) · 사망 원인(56, 34) · 원인 설명(14, 28) · 요약(-34, 36) · Retry?(-110) 순서로 둡니다.
-            // 가장 중요한 일차·클리어 수(요약)를 가장 크고 진하게, 사망 원인·원인 설명은 그 위에 조금 작게 둡니다.
+            // 위에서부터 GAME OVER(y 100, 48) · 실패 원인(56, 34) · 원인 설명(14, 28) · 요약(-34, 36) 순서로 둡니다.
+            // 가장 중요한 일차·클리어 수(요약)를 가장 크고 진하게, 실패 원인·원인 설명은 그 위에 조금 작게 둡니다.
             reason.anchoredPosition = new Vector2(0f, 56f);
             reason.sizeDelta = new Vector2(1000f, 46f);
             var reasonText = reason.GetComponent<TextMeshProUGUI>();
@@ -89,6 +89,10 @@ namespace GE.Art.Editor
             var root = new GameObject("GameOverCause");
             root.transform.SetParent(events.transform, false);
             var screen = root.AddComponent<GameOverCauseScreen>();
+            // 재설치한 원인 화면에서 매니저가 일차별 실패 문구를 받아갈 수 있도록 다시 연결합니다.
+            var managerData = new SerializedObject(manager);
+            managerData.FindProperty("gameOverCauseScreen").objectReferenceValue = screen;
+            managerData.ApplyModifiedPropertiesWithoutUndo();
             var so = new SerializedObject(screen);
             so.FindProperty("miniGameManager").objectReferenceValue = manager;
             so.FindProperty("eventDirector").objectReferenceValue = director;

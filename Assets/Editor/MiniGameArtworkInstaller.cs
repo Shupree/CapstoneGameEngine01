@@ -125,22 +125,16 @@ public static class MiniGameArtworkInstaller
         var retry=(Button)data.FindProperty("gameOverRetryButton").objectReferenceValue;
         var paused=(RectTransform)data.FindProperty("miniGamePauseOverlay").objectReferenceValue;
         var font=over.GetComponentInChildren<TMP_Text>(true).font;
-        // 기존 패널과 재시작 버튼의 이벤트 연결은 보존하고 텍스트 표지만 그림으로 교체합니다.
+        // 전체 게임오버는 다음 일차로 자동 진행합니다. 개별 미니게임의 재시도 UI만 유지합니다.
         foreach(var label in over.GetComponentsInChildren<TMP_Text>(true))
         {
-            // Retry 버튼과 자식 그림은 활성 상태를 유지하고, 교체된 글자 컴포넌트만 숨깁니다.
-            if(label.gameObject==retry.gameObject) label.enabled=false;
-            else label.gameObject.SetActive(false);
+            label.gameObject.SetActive(false);
         }
-        retry.gameObject.SetActive(true);
+        retry.interactable=false;
+        retry.gameObject.SetActive(false);
         foreach(var label in paused.GetComponentsInChildren<TMP_Text>(true)) label.gameObject.SetActive(false);
         Image("FAIL artwork",over.transform,Texture("fail"),new Vector2(0,100),280);
         var reason=Text("Game over reason",over.transform,font,"",Vector2.zero,new Vector2(600,60),24);
-        var retryRect=retry.GetComponent<RectTransform>(); retryRect.anchorMin=retryRect.anchorMax=Vector2.one*.5f;
-        retryRect.anchoredPosition=new Vector2(0,-110); retryRect.sizeDelta=new Vector2(88,88);
-        var existing=retry.GetComponent<Image>(); if(existing!=null) existing.color=Color.clear;
-        var retryArt=Image("Retry artwork",retry.transform,Texture("fail_retry"),Vector2.zero,70); retryArt.raycastTarget=true;
-        Text("Retry key",over.transform,font,"R / CLICK",new Vector2(0,-190),new Vector2(500,50),24);
         var icon=Image("PAUSE artwork",paused,Texture("pause"),new Vector2(0,28),280);
         // 부모 그림의 하단에 안내 상단을 고정해 캔버스 크기가 변해도 간격을 유지합니다.
         var key=Text("Pause key",icon.transform,font,"TAB",Vector2.zero,new Vector2(500,50),24).rectTransform;

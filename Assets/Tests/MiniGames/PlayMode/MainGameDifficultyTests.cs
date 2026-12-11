@@ -58,7 +58,7 @@ namespace GE.MiniGames.PlayModeTests
         }
 
         [UnityTest]
-        public IEnumerator Lobby_StartOnlyRevealsSelector_ArrowCycles_AndTextButtonsAreClickable()
+        public IEnumerator Lobby_StartOnlyRevealsSelector_ArrowSteps_AndTextButtonsAreClickable()
         {
             var title = Find("TitleScreen");
             var selector = Field<GameObject>(title, "difficultySelector");
@@ -68,16 +68,22 @@ namespace GE.MiniGames.PlayModeTests
             Assert.That(selector.activeSelf, Is.True);
             Assert.That(Property<bool>(title, "IsStarting"), Is.False);
             Assert.That(SceneManager.GetActiveScene().name, Is.EqualTo("Lobby"));
-            Assert.That(Field<TMP_Text>(title, "difficultyLabel").text, Is.EqualTo("보통"));
+            Assert.That(Field<TMP_Text>(title, "difficultyLabel").text, Is.EqualTo("쉬움"));
             Assert.That(selector.GetComponentsInChildren<UnityEngine.UI.Image>(true), Is.Empty);
             Capture("normal-selector.png");
             yield return null;
             Click("DifficultyArrowButton");
             yield return null;
-            Assert.That(Field<TMP_Text>(title, "difficultyLabel").text, Is.EqualTo("어려움"));
+            Assert.That(Field<TMP_Text>(title, "difficultyLabel").text, Is.EqualTo("보통"));
             Capture("hard-selector.png");
             yield return null;
             Click("DifficultyArrowButton");
+            // 표시명만 바뀌고 세 단계의 순서와 양 끝의 이동 제한은 유지됩니다.
+            Assert.That(Property<object>(title, "SelectedDifficulty").ToString(), Is.EqualTo("Hardcore"));
+            Assert.That(Field<TMP_Text>(title, "difficultyLabel").text, Is.EqualTo("어려움"));
+            Assert.That(Field<UnityEngine.UI.Button>(title, "nextDifficultyButton").interactable, Is.False);
+            Click("DifficultyLeftButton");
+            Click("DifficultyLeftButton");
             Assert.That(Property<object>(title, "SelectedDifficulty").ToString(), Is.EqualTo("Normal"));
             Click("SettingsButton");
             Assert.That(selector.activeSelf, Is.False);
@@ -99,11 +105,11 @@ namespace GE.MiniGames.PlayModeTests
             Assert.That(Property<object>(director, "AppliedDifficulty").ToString(), Is.EqualTo("Normal"));
             Assert.That(Field<Vector2>(director, "intervalSeconds"), Is.EqualTo(new Vector2(30f, 120f)));
             Assert.That(Field<float>(director, "minimumDelayReduction"), Is.EqualTo(1f));
-            // 보통의 기존 씬 설정(사용자가 조정한 1초·4초)을 어려움 프로필로 덮어쓰지 않아야 합니다.
+            // 쉬움의 기존 씬 설정(사용자가 조정한 1초·4초)을 어려움 프로필로 덮어쓰지 않아야 합니다.
             Assert.That(Field<float>(director, "maximumDelayReduction"), Is.EqualTo(4f));
             Assert.That(Field<float>(Find("MotherDoorRushEvent"), "watchSeconds"), Is.EqualTo(2f));
             Assert.That(Weights(director).Values.Sum(), Is.EqualTo(100));
-            // 천장에 10%p를 옮겨도 보통의 다른 설정과 총 엄마 등장 비중은 유지합니다.
+            // 천장에 10%p를 옮겨도 쉬움의 다른 설정과 총 엄마 등장 비중은 유지합니다.
             Assert.That(Weights(director)["MotherDoorVisitEvent"], Is.EqualTo(28));
             Assert.That(Weights(director)["MotherCeilingVisitEvent"], Is.EqualTo(10));
             yield return WaitFor(() => !Property<bool>(manager, "IsTransitioning"));

@@ -12,12 +12,16 @@ public sealed class MainGameArtworkHUD : MonoBehaviour
     [SerializeField] private GameObject lifeRoot;
     [SerializeField] private RawImage[] digits;
     [SerializeField] private Texture[] numbers;
+    // 엔딩 시계도 HUD에 연결된 Common 원본을 사용해 마지막 미니게임의 종류에 의존하지 않습니다.
+    public System.Collections.Generic.IReadOnlyList<Texture> CommonNumbers => numbers;
     [SerializeField] private TMP_Text gameOverReason;
     [SerializeField] private RawImage[] hearts;
     [SerializeField] private Texture heartFull, heartEmpty;
     [Tooltip("게임기 리그(Base/Main Camera/HandheldConsoleRig)입니다. 하트가 게임기 내림·떨림을 따라가게 합니다. 비우면 실행 중 찾습니다.")]
     [SerializeField] private HandheldConsoleView console;
     private MiniGameScreenUI activeScreen;
+    private const float FourHeartInset = 32f;
+    private const float FourHeartStride = 72f;
     public void Configure(MiniGameManager owner, RectTransform viewport, GameObject lives, RawImage[] images, Texture[] textures, TMP_Text reason)
     { manager=owner; area=viewport; lifeRoot=lives; digits=images; numbers=textures; gameOverReason=reason; }
     // 씬 설치 시 시작 목숨 수만큼 아이콘을 연결하며 원본 하트의 비율을 유지합니다.
@@ -36,13 +40,18 @@ public sealed class MainGameArtworkHUD : MonoBehaviour
         lifeRoot.SetActive(showLives);
         if(hearts!=null && hearts.Length>0)
         {
-            // 난이도별 시작 목숨(보통 4·어려움 3·하드코어 1) 칸만 보이고, 그 안에서 남은 목숨을 채운 하트로 표시합니다.
+            // 난이도별 시작 목숨(쉬움 4·보통 3·어려움 1) 칸만 보이고, 그 안에서 남은 목숨을 채운 하트로 표시합니다.
             for(int i=0;i<hearts.Length;i++)
             {
                 hearts[i].gameObject.SetActive(i<manager.StartingLives);
                 hearts[i].texture=i<manager.CurrentLives?heartFull:heartEmpty;
             }
-            if(activeScreen==null) activeScreen=Object.FindFirstObjectByType<MiniGameScreenUI>();
+            if (activeScreen == null)
+            {
+                activeScreen = Object.FindFirstObjectByType<MiniGameScreenUI>();
+                // 새 미니게임에 연결할 때 한 번만 배치합니다. 목숨을 잃어 빈 하트가 생겨도 줄이 움직이지 않습니다.
+                if (activeScreen != null && manager.StartingLives == 4) ArrangeFourHearts(activeScreen);
+            }
             // 게임 화면 UI가 없는 시작 안내(MiniGame00)에서는 게임기 밖에 떠 보이지 않도록 하트를 표시하지 않습니다.
             if(activeScreen==null) lifeRoot.SetActive(false);
             else
@@ -50,13 +59,13 @@ public sealed class MainGameArtworkHUD : MonoBehaviour
                 // 하트는 미니게임 화면 효과(청록 틴트) 뒤인 MainGame 오버레이에 그려 원래 색을 유지하고,
                 // 게임기 화면 위 위치는 게임기 리그의 내림·떨림을 따라 매 프레임 옮겨 게임기와 함께 움직이게 합니다.
                 // 고정 viewport 비율 대신 실제 게임 영역 좌표를 HUD 좌표로 변환합니다.
-                // 실제 필드 왼쪽 경계에서 40px 안으로 옮겨 CRT의 둥근 모서리에도 하트가 걸리지 않게 합니다.
+                // CRT 모서리 안쪽에 두되 네 칸일 때만 왼쪽 여백을 줄입니다. 세로 기준은 목표 숫자와 같습니다.
                 var play=activeScreen.playArea;
                 var camera=activeScreen.surface.GetComponent<Canvas>().worldCamera;
                 // 정사각 보드처럼 필드가 더 좁은 게임도 실제 그림 왼쪽 안에 하트가 들어오도록 합니다.
                 var field=activeScreen.field;
                 var fieldTopLeft=play.InverseTransformPoint(field.TransformPoint(new Vector3(field.rect.xMin,field.rect.yMax,0)));
-                var origin=fieldTopLeft+new Vector3(40,-28,0);
+                var origin=fieldTopLeft+new Vector3(manager.StartingLives == 4 ? FourHeartInset : 40f,-28,0);
                 // 미니게임 카메라가 게임기 화면 텍스처로 옮겨 그리는 동안에도 텍스처가 화면과 같은 크기라 든 자세 기준 좌표가 같습니다.
                 Vector2 point=RectTransformUtility.WorldToScreenPoint(camera,play.TransformPoint(origin));
                 Vector2 next=RectTransformUtility.WorldToScreenPoint(camera,play.TransformPoint(origin+Vector3.right));
@@ -74,8 +83,40 @@ public sealed class MainGameArtworkHUD : MonoBehaviour
                 activeScreen.SetExternalLives(true);
             }
         }
-        // 사망 원인은 발각·목숨 소진·잠듦으로만 구분합니다(어떤 엄마 이벤트였는지는 표시하지 않음). 글꼴은 한글이 있는 Galmuri11 SDF입니다.
-        if(manager.IsGameOver) gameOverReason.text=manager.GameOverReason==EGameOverReason.LivesDepleted?"사망 원인 · 목숨 소진":
-            manager.GameOverReason==EGameOverReason.FellAsleep?"사망 원인 · 잠들어 버림":"사망 원인 · 엄마에게 발각";
+        // 실패 유형만 제목에 표시하고, 미니게임 실패를 들킨 경우 등 상세 설명은 GameOverCauseScreen이 맡습니다.
+        if (manager.IsGameOver)
+        {
+            string reason = manager.GameOverReason switch
+            {
+                EGameOverReason.LivesDepleted => "목숨 소진",
+                EGameOverReason.FellAsleep => "잠들어 버림",
+                _ => "엄마에게 발각"
+            };
+            gameOverReason.text = "실패 원인 · " + reason;
+        }
+    }
+
+    // 하트 크기는 그대로 두고 네 칸의 간격만 좁힙니다. HUD 단위를 실제 필드 픽셀로 바꿔 바 앞에 두 픽셀을 비웁니다.
+    private void ArrangeFourHearts(MiniGameScreenUI screen)
+    {
+        for (int i = 0; i < hearts.Length; i++)
+            hearts[i].rectTransform.anchoredPosition = Vector2.right * (i * FourHeartStride);
+
+        if (screen.pixelBarFill == null || hearts.Length < 4) return;
+        var track = (RectTransform)screen.pixelBarFill.parent;
+        var field = screen.field.rect;
+        var last = hearts[3].rectTransform;
+        float right = FourHeartInset + last.anchoredPosition.x + last.rect.xMax;
+        float leftLimit = field.xMin + Mathf.Ceil(right * field.width / screen.playArea.rect.width + 2f);
+        float start = track.anchoredPosition.x + track.rect.xMin;
+        if (start >= leftLimit) return;
+
+        // 18번은 오른쪽 목표 숫자도 있으므로 시간 바의 중심을 유지합니다. 나머지는 길이를 유지한 채 옮깁니다.
+        if (screen.pixelCounter == MiniGameScreenUI.PixelCounter.Objective)
+        {
+            track.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal, 2f * (track.anchoredPosition.x - leftLimit));
+            screen.Refresh();
+        }
+        else track.anchoredPosition += Vector2.right * (leftLimit - start);
     }
 }

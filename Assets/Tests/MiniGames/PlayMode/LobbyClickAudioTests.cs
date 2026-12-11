@@ -89,6 +89,80 @@ namespace GE.MiniGames.PlayModeTests
         }
 
         [UnityTest]
+        public IEnumerator Settings_SquareSlidersPreviewBrightnessAndRestoreItInMainGame()
+        {
+            // 실제 로비의 저장값을 보존하고, 원본 조명 복원과 씬 전환 후 적용을 함께 검증합니다.
+            const string key = "Settings.Brightness";
+            bool saved = PlayerPrefs.HasKey(key);
+            float original = PlayerPrefs.GetFloat(key, 0.4f);
+            try
+            {
+                yield return Click(Button("SettingsButton"));
+                var slider = Field<UnityEngine.UI.Slider>(title, "brightnessSlider");
+                var volume = Field<UnityEngine.UI.Slider>(title, "masterVolumeSlider");
+                var label = Field<TMPro.TMP_Text>(title, "brightnessValue");
+                var moon = Find("RoomBrightness").GetComponent<Light>();
+                Assert.That(slider.value, Is.EqualTo(original).Within(0.001f));
+                Assert.That(slider.isActiveAndEnabled && volume.isActiveAndEnabled, Is.True);
+                foreach (var bar in new[] { volume, slider })
+                {
+                    Assert.That(bar.handleRect.rect.width, Is.EqualTo(bar.handleRect.rect.height).Within(0.01f));
+                    foreach (var image in bar.GetComponentsInChildren<UnityEngine.UI.Image>())
+                        Assert.That(image.sprite, Is.Null, image.name);
+                }
+
+                float volumeBefore = volume.value;
+                // 조절 범위 양 끝과 중간에서 달빛 및 위·수평·아래 방향의 주변광을 기록해 실제 방과 대조합니다.
+                var preview = new Dictionary<float, (float moon, Color sky, Color equator, Color ground)>();
+                foreach (float level in new[] { 0f, 0.2f, 0.4f, 0.8f, 1f })
+                {
+                    slider.value = level;
+                    Assert.That(moon.intensity, Is.EqualTo(2.56f * level / 0.4f).Within(0.001f));
+                    preview[level] = (moon.intensity, RenderSettings.ambientSkyColor,
+                        RenderSettings.ambientEquatorColor, RenderSettings.ambientGroundColor);
+                }
+                slider.value = 0.4f;
+                Assert.That(label.text, Is.EqualTo("40%"));
+                Assert.That(moon.intensity, Is.EqualTo(2.56f).Within(0.001f));
+                Color sky = RenderSettings.ambientSkyColor;
+
+                // 손잡이가 움직일 수 있는 영역의 80% 지점을 실제 포인터로 누릅니다.
+                var track = (RectTransform)slider.handleRect.parent;
+                var point = RectTransformUtility.WorldToScreenPoint(null, track.TransformPoint(
+                    new Vector2(Mathf.Lerp(track.rect.xMin, track.rect.xMax, 0.8f), track.rect.center.y)));
+                InputSystem.QueueStateEvent(mouse, new MouseState { position = point }); yield return null;
+                InputSystem.QueueStateEvent(mouse, new MouseState { position = point, buttons = 1 }); yield return null;
+                InputSystem.QueueStateEvent(mouse, new MouseState { position = point }); yield return null;
+                Assert.That(label.text, Is.EqualTo("80%"));
+                Assert.That(moon.intensity, Is.EqualTo(5.12f).Within(0.001f));
+                Assert.That(RenderSettings.ambientSkyColor.b, Is.EqualTo(sky.b * 2f).Within(0.001f));
+                Assert.That(volume.value, Is.EqualTo(volumeBefore));
+                yield return Click(Button("CloseButton", "SettingsPanel"));
+                Assert.That(PlayerPrefs.GetFloat(key), Is.EqualTo(0.8f).Within(0.001f));
+
+                yield return SceneManager.LoadSceneAsync("MainGame", LoadSceneMode.Single);
+                yield return null;
+                var room = Find("RoomBrightness");
+                var mainLight = room.GetComponent<Light>();
+                Assert.That(mainLight.intensity, Is.EqualTo(5.12f).Within(0.001f));
+                foreach (var entry in preview)
+                {
+                    Call(room, "Apply", entry.Key);
+                    Assert.That(mainLight.intensity, Is.EqualTo(entry.Value.moon).Within(0.001f));
+                    Assert.That(RenderSettings.ambientSkyColor, Is.EqualTo(entry.Value.sky));
+                    Assert.That(RenderSettings.ambientEquatorColor, Is.EqualTo(entry.Value.equator));
+                    Assert.That(RenderSettings.ambientGroundColor, Is.EqualTo(entry.Value.ground));
+                }
+            }
+            finally
+            {
+                if (saved) PlayerPrefs.SetFloat(key, original);
+                else PlayerPrefs.DeleteKey(key);
+                PlayerPrefs.Save();
+            }
+        }
+
+        [UnityTest]
         public IEnumerator InitialStateAndEscape_DoNotPlayClickSound()
         {
             Assert.That(source.outputAudioMixerGroup.name, Is.EqualTo("UI"));
@@ -111,7 +185,8 @@ namespace GE.MiniGames.PlayModeTests
             yield return ClickAndAssert(Button("DifficultyArrowButton"));
             Assert.That(Property<object>(title, "SelectedDifficulty").ToString(), Is.EqualTo("Hard"));
             yield return ClickAndAssert(Button("DifficultyArrowButton"));
-            Assert.That(Property<object>(title, "SelectedDifficulty").ToString(), Is.EqualTo("Normal"));
+            // 두 번째 오른쪽 클릭은 마지막 단계인 어려움으로 이동합니다.
+            Assert.That(Property<object>(title, "SelectedDifficulty").ToString(), Is.EqualTo("Hardcore"));
             yield return ClickAndAssert(Button("SettingsButton"));
             Assert.That(Field<GameObject>(title, "settingsPanel").activeSelf, Is.True);
             yield return ClickAndAssert(Button("CloseButton", "SettingsPanel"));

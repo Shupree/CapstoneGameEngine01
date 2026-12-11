@@ -6,9 +6,9 @@ using UnityEngine.UI;
 // 목숨을 모두 잃었을 때(EGameOverReason.LivesDepleted) 게임오버 화면 위에 "화가 나 게임기를 내리쳐 엄마를 깨우는" 장면을 보여 주고 다음 일차로 넘깁니다.
 //
 // 연결 계약
-// - MiniGameManager.GameOverTriggered만 구독합니다. 게임오버 판정·timeScale 0·Retry 화면 표시는 기존 매니저가 그대로 담당하고,
+// - MiniGameManager.GameOverTriggered만 구독합니다. 게임오버 판정·timeScale 0·실패 원인 화면 표시는 기존 매니저가 그대로 담당하고,
 //   이 컴포넌트는 GameOverOverlay의 마지막 자식(JumpscareView, 클릭을 받지 않는 RawImage)만 잠시 덮습니다.
-//   그래서 R·Retry?는 연출 중에도 그대로 동작하며(건너뛰기), 엄마 발각 게임오버는 MotherJumpscare가 따로 맡습니다.
+//   엄마 이벤트 중 마지막 목숨을 잃으면 매니저가 발각으로 분류해 MotherJumpscare를 재생합니다.
 // - 연출이 끝나면 GAME OVER 화면(원인 설명)이 드러나고, GameOverCauseScreen이 잠시 보여 준 뒤 다음 일차로 넘깁니다.
 //   advanceToNextDay를 켜면 예전처럼 이 연출이 끝나는 즉시 RestartMainGame()을 호출합니다(원인 화면을 건너뜀).
 // - 화면·연출 모델·충격 Volume은 MotherJumpscare가 쓰는 전용 카메라(JumpscareCamera)·JumpscareView·JumpscareMother를 함께 씁니다.

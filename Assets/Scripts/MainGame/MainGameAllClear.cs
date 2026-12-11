@@ -3,10 +3,10 @@ using GE.MiniGames;
 using UnityEngine;
 using UnityEngine.UI;
 
-// 목표 집계는 MiniGameManager가 소유합니다. 이 컴포넌트는 하이어라키에 준비한 엔딩 UI·시간·음향만 제어합니다.
+// 목표 집계는 MiniGameManager가 소유합니다. 게임기 축하 연출이 끝나면 같은 캔버스를 전체 화면 기록으로 전환합니다.
 public sealed class MainGameAllClear : MonoBehaviour
 {
-    public enum Phase { Hidden, BlackScreen, BackgroundOnly, Celebrating, ReturningHome, Progress }
+    public enum Phase { Hidden, BlackScreen, BackgroundOnly, Celebrating, ReturningHome, Progress, Ending, FadingOut, FadingIn }
     [SerializeField] private MiniGameManager miniGameManager;
     [UnityEngine.Serialization.FormerlySerializedAs("overlayCanvas")]
     [SerializeField] private Canvas screenCanvas;
@@ -16,15 +16,18 @@ public sealed class MainGameAllClear : MonoBehaviour
     [SerializeField] private RectTransform[] letters;
     [SerializeField] private RawImage[] progressGlyphs;
     [SerializeField] private AllClearCelebrationGraphic particles;
-    [SerializeField] private UnityEngine.UI.Button homeButton;
+    [SerializeField] private UnityEngine.UI.Button endingButton;
     [SerializeField] private AudioSource celebrationAudio;
     [Header("연출 시간 (초)")]
     [Tooltip("마지막 PASS·클리어음이 끝난 뒤 게임기 화면만 검게 유지하는 시간입니다.")]
     [SerializeField, Min(0f)] private float blackScreenSeconds = 0.5f;
     [Tooltip("배경을 공개한 뒤 ALL CLEAR 문구와 축하 효과를 시작하기까지의 시간입니다.")]
     [SerializeField, Min(0f)] private float backgroundOnlySeconds = 0.5f;
-    [Tooltip("ALL CLEAR 문구와 축하 효과가 시작된 뒤 홈 버튼을 공개하기까지의 시간입니다.")]
-    [SerializeField, Min(0f)] private float homeDelaySeconds = 1f;
+    [Tooltip("ALL CLEAR 문구와 축하 효과가 시작된 뒤 엔딩 버튼을 공개하기까지의 시간입니다.")]
+    [SerializeField, Min(0f)] private float endingDelaySeconds = 1f;
+    [Tooltip("게임기와 방이 함께 어두워지는 시간과 기록 화면이 다시 밝아지는 시간입니다.")]
+    [SerializeField, Min(0f)] private float fadeOutSeconds = .45f;
+    [SerializeField, Min(0f)] private float fadeInSeconds = .55f;
     [Header("HTML 효과음 배율")]
     [SerializeField, Range(0f, 1f)] private float fireworkVolume = 1f;
 
@@ -33,6 +36,8 @@ public sealed class MainGameAllClear : MonoBehaviour
         new Vector2(1,37), new Vector2(21,37), new Vector2(41,37), new Vector2(61,37), new Vector2(81,37)
     };
     private Coroutine routine;
+    private MainGameEnding ending;
+    private Image endingFade;
     private float celebrationStart;
     private AudioClip fireworkClip;
     public Phase CurrentPhase { get; private set; }
@@ -139,7 +144,7 @@ public sealed class MainGameAllClear : MonoBehaviour
         ShowBlackScreen(camera);
         GetComponent<UnityEngine.UI.GraphicRaycaster>().enabled = true;
         CurrentPhase = Phase.BlackScreen;
-        // timeScale과 무관한 연출 시간이며, 각 단계에서는 홈 버튼·축하음도 아직 시작하지 않습니다.
+        // timeScale과 무관한 연출 시간이며, 각 단계에서는 엔딩 버튼·축하음도 아직 시작하지 않습니다.
         yield return new WaitForSecondsRealtime(blackScreenSeconds);
         backgroundImage.gameObject.SetActive(true);
         CurrentPhase = Phase.BackgroundOnly;
@@ -151,12 +156,12 @@ public sealed class MainGameAllClear : MonoBehaviour
         fireworkClip = SoundManager.ResolveClip(SoundId.AllClearFirework);
         var clip = SoundManager.ResolveClip(SoundId.AllClearCelebration);
         if (celebrationAudio != null && clip != null) celebrationAudio.PlayOneShot(clip);
-        // 엔딩에서는 커서를 풀어 홈 버튼을 조작합니다. 카메라도 IsGameFinished 상태에서는 커서를 잡지 않습니다.
+        // 엔딩에서는 커서를 풀어 엔딩 버튼을 조작합니다. 카메라도 IsGameFinished 상태에서는 커서를 잡지 않습니다.
         Cursor.lockState = CursorLockMode.None;
         Cursor.visible = true;
-        yield return new WaitForSecondsRealtime(homeDelaySeconds);
-        homeButton.gameObject.SetActive(true);
-        homeButton.interactable = true;
+        yield return new WaitForSecondsRealtime(endingDelaySeconds);
+        endingButton.interactable = true;
+        endingButton.gameObject.SetActive(true);
         routine = null;
     }
 
@@ -183,32 +188,94 @@ public sealed class MainGameAllClear : MonoBehaviour
     private void LateUpdate()
     {
         // 어떤 해상도에서도 원본 4:3 비율을 유지합니다. 100×75 좌표와 글자 크기는 변형하지 않습니다.
-        if (pixelRoot == null || screenCanvas == null || !screenCanvas.enabled) return;
+        if (ending != null || pixelRoot == null || screenCanvas == null || !screenCanvas.enabled) return;
         var size = ((RectTransform)screenCanvas.transform).rect.size;
         pixelRoot.localScale = Vector3.one * Mathf.Min(size.x / 100f, size.y / 75f);
     }
 
-    // 하이어라키에 저장한 홈 Button OnClick의 진입점입니다. 중복 클릭과 연출 공개 전 호출을 차단합니다.
-    public void ReturnHome()
+    // ALL CLEAR의 버튼만 이 경로를 엽니다. 카메라의 게임기 영역을 벗어나 방 전체를 검게 덮습니다.
+    public void ShowEnding()
     {
-        if (CurrentPhase != Phase.Celebrating || !homeButton.gameObject.activeSelf || !homeButton.interactable) return;
-        var menu = MenuManager.Singleton;
-        if (menu == null || !menu.ReturnToLobby()) return;
-        homeButton.interactable = false;
-        CurrentPhase = Phase.ReturningHome;
+        if (CurrentPhase != Phase.Celebrating || !endingButton.isActiveAndEnabled || !endingButton.interactable) return;
+        CurrentPhase = Phase.FadingOut;
+        endingButton.interactable = false;
         if (celebrationAudio != null) celebrationAudio.Stop();
+        routine = StartCoroutine(TransitionToEnding());
+    }
+
+    // 게임기 카메라만 어둡게 하면 방이 남습니다. 전환 중에는 별도 전체 화면을 맨 위에 두고 클릭도 차단합니다.
+    private IEnumerator TransitionToEnding()
+    {
+        var cover = new GameObject("EndingFade", typeof(RectTransform), typeof(Canvas), typeof(GraphicRaycaster), typeof(Image));
+        cover.layer = gameObject.layer;
+        var overlay = cover.GetComponent<Canvas>();
+        overlay.renderMode = RenderMode.ScreenSpaceOverlay;
+        overlay.sortingOrder = short.MaxValue;
+        endingFade = cover.GetComponent<Image>();
+        endingFade.color = Color.clear;
+        yield return Fade(0, 1, fadeOutSeconds);
+
+        // 완전히 검어진 뒤에만 렌더링 영역을 바꿔 게임기 그림이 전체 화면으로 확대되는 프레임을 막습니다.
+        pixelRoot.gameObject.SetActive(false);
+        screenCanvas.worldCamera = null;
+        screenCanvas.renderMode = RenderMode.ScreenSpaceOverlay;
+        screenCanvas.sortingOrder = short.MaxValue - 1;
+        celebrationRoot.GetComponent<Image>().raycastTarget = true;
+        var font = endingButton.GetComponentInChildren<TMPro.TMP_Text>(true).font;
+        var numbers = miniGameManager.GetComponent<MainGameArtworkHUD>().CommonNumbers;
+        ending = MainGameEnding.Show(celebrationRoot.transform, MainGameDayTransition.Run, font, numbers, ReturnHome);
+        CurrentPhase = Phase.FadingIn;
+        yield return Fade(1, 0, fadeInSeconds);
+        Destroy(cover);
+        endingFade = null;
+        CurrentPhase = Phase.Ending;
+        ending.BeginScroll();
+        routine = null;
+    }
+
+    // 일시정지 상태에서도 같은 시간에 양 끝이 부드럽게 이어지도록 실제 프레임 시간을 씁니다.
+    private IEnumerator Fade(float from, float to, float seconds)
+    {
+        for (float t = 0; t < seconds; t += Time.unscaledDeltaTime)
+        {
+            endingFade.color = new Color(0, 0, 0, Mathf.SmoothStep(from, to, t / seconds));
+            yield return null;
+        }
+        endingFade.color = new Color(0, 0, 0, to);
+    }
+
+    // 엔딩 목록 하단 버튼에서만 로비로 이동하고, 비동기 로드가 시작되면 추가 입력을 막습니다.
+    private void ReturnHome()
+    {
+        if (CurrentPhase != Phase.Ending) return;
+        var menu = MenuManager.Singleton;
+        if (menu != null && menu.ReturnToLobby()) CurrentPhase = Phase.ReturningHome;
     }
 
     private void Hide()
     {
         CurrentPhase = Phase.Hidden;
+        if (endingFade != null)
+        {
+            Destroy(endingFade.gameObject);
+            endingFade = null;
+        }
+        // 컴포넌트를 다시 켰을 때 기록과 게임기용 UI가 중첩되지 않게 원래 상태를 복원합니다.
+        if (ending != null)
+        {
+            Destroy(ending.gameObject);
+            ending = null;
+            pixelRoot.gameObject.SetActive(true);
+            celebrationRoot.GetComponent<Image>().raycastTarget = false;
+            screenCanvas.sortingOrder = 30000;
+        }
         if (screenCanvas != null) screenCanvas.enabled = false;
         if (TryGetComponent<UnityEngine.UI.GraphicRaycaster>(out var raycaster)) raycaster.enabled = false;
         if (celebrationRoot != null) celebrationRoot.SetActive(false);
         // 다음 진행도나 마지막 축하 화면에 이전 숫자가 남지 않게 정리합니다.
         if (progressGlyphs != null)
             foreach (var glyph in progressGlyphs) glyph.gameObject.SetActive(false);
-        if (homeButton != null) { homeButton.interactable = false; homeButton.gameObject.SetActive(false); }
+        if (endingButton != null) { endingButton.interactable = false; endingButton.gameObject.SetActive(false); }
     }
 
     private void OnDisable()

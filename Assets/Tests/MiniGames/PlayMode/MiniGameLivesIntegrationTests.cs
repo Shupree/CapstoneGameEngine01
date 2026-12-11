@@ -5,7 +5,6 @@ using System.Linq;
 using System.Reflection;
 using GE.MiniGames.Snake;
 using NUnit.Framework;
-using TMPro;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.InputSystem;
@@ -16,9 +15,10 @@ using Object = UnityEngine.Object;
 
 namespace GE.MiniGames.PlayModeTests
 {
-    // 실제 MainGame·스네이크 결과와 저장된 클릭 UI로 전체 실행의 목숨 및 재시작 경계를 검증합니다.
+    // 실제 스네이크 실패와 키 입력으로 개별 재시도와 게임오버 입력 잠금의 경계를 검증합니다.
     public sealed class MiniGameLivesIntegrationTests : InputTestFixture
     {
+        private int StartingLives => (int)managerType.GetProperty("StartingLives").GetValue(manager);
         private Keyboard keyboard;
         private Type managerType;
         private MonoBehaviour manager;
@@ -62,6 +62,8 @@ namespace GE.MiniGames.PlayModeTests
         [UnitySetUp]
         public IEnumerator LoadHost()
         {
+            // 실제 로비와 같이 시작하고 개별 목숨 소진과 일차 종료를 구분해 기록합니다.
+            Type.GetType("MainGameDayTransition, Assembly-CSharp", true).GetMethod("BeginNewSession").Invoke(null, null);
             managerType = Type.GetType("MiniGameManager, Assembly-CSharp", true);
             processFrame = typeof(MiniGameController).GetMethod("ProcessFrame", BindingFlags.Instance | BindingFlags.NonPublic);
             buttonsType = processFrame.GetParameters()[1].ParameterType;
@@ -72,7 +74,7 @@ namespace GE.MiniGames.PlayModeTests
             yield return WaitFor(() => !Field<bool>("isLoading") && Field<string>("currentLoadedMiniGame") != string.Empty);
             MainGameTestScenes.UseSnakeAndSecondGame(manager);
             yield return EnsureSnake();
-            Assert.That(Field<int>("currentLives"), Is.EqualTo(3));
+            Assert.That(Field<int>("currentLives"), Is.EqualTo(StartingLives));
             Assert.That(Field<bool>("isGameOver"), Is.False);
         }
 
@@ -107,7 +109,7 @@ namespace GE.MiniGames.PlayModeTests
         {
             snake.StartGame();
             FailRun();
-            Assert.That(Field<int>("currentLives"), Is.EqualTo(2));
+            Assert.That(Field<int>("currentLives"), Is.EqualTo(StartingLives - 1));
             Assert.That(snake.State, Is.EqualTo(MiniGameState.Failed));
             Assert.That(Field<string>("currentLoadedMiniGame"), Is.EqualTo("MiniGame01"));
             Assert.That(Field<GameObject>("gameOverOverlay").activeSelf, Is.False);
@@ -115,7 +117,7 @@ namespace GE.MiniGames.PlayModeTests
             var handler = Field<Action<MiniGameResult>>("currentResultHandler");
             handler(oldFailure);
             Call("OnMiniGameFailed");
-            Assert.That(Field<int>("currentLives"), Is.EqualTo(2), "동일 실행의 실패는 한 번만 차감합니다.");
+            Assert.That(Field<int>("currentLives"), Is.EqualTo(StartingLives - 1), "동일 실행의 실패는 한 번만 차감합니다.");
 
             // R 재시도가 다음 실행 번호를 만들며, 전체 게임의 남은 목숨은 초기화하지 않습니다.
             int failedRun = snake.RunId;
@@ -127,25 +129,37 @@ namespace GE.MiniGames.PlayModeTests
             Assert.That(snake.State, Is.EqualTo(MiniGameState.Playing));
             Assert.That(snake.RunId, Is.EqualTo(failedRun + 1));
             handler(oldFailure);
-            Assert.That(Field<int>("currentLives"), Is.EqualTo(2), "이전 재시도의 늦은 결과는 무시합니다.");
+            Assert.That(Field<int>("currentLives"), Is.EqualTo(StartingLives - 1), "이전 재시도의 늦은 결과는 무시합니다.");
             FailRun();
-            Assert.That(Field<int>("currentLives"), Is.EqualTo(1));
+            Assert.That(Field<int>("currentLives"), Is.EqualTo(StartingLives - 2));
             Assert.That(Field<bool>("isGameOver"), Is.False);
         }
 
         [UnityTest]
-        public IEnumerator ThirdFailure_ShowsFullScreenGameOver_UIClickRecreatesMainGame()
+        public IEnumerator LastFailure_BlocksRetryUntilAutomaticNextDay()
         {
             // 단순 변수 리셋이 아니라 MainGame의 모든 일반 씬 오브젝트가 재생성되는지 확인합니다.
             var marker = new GameObject("MainGame run marker");
             SceneManager.MoveGameObjectToScene(marker, SceneManager.GetSceneByName("MainGame"));
             managerType.GetField("currentClearedCount", BindingFlags.Instance | BindingFlags.NonPublic).SetValue(manager, 5);
-            for (int i = 0; i < 3; i++) { snake.StartGame(); FailRun(); }
+            var run = Type.GetType("MainGameDayTransition, Assembly-CSharp", true).GetProperty("Run").GetValue(null);
+            var results = (IList)run.GetType().GetProperty("Days").GetValue(run);
+            for (int i = 0; i < StartingLives; i++)
+            {
+                Assert.That(results, Is.Empty);
+                snake.StartGame();
+                FailRun();
+            }
             Assert.That(Field<int>("currentLives"), Is.Zero);
             // 매니저는 마지막 실패 화면을 잠시(0.8초) 보여 준 뒤 GAME OVER로 전환합니다.
             yield return WaitFor(() => Field<bool>("isGameOver"));
             Assert.That(Field<bool>("isGameOver"), Is.True);
             Assert.That(Field<object>("gameOverReason").ToString(), Is.EqualTo("LivesDepleted"));
+            // 무작위로 뽑힌 스네이크(01)에서 실패해도 기록에는 당일 진행 순번인 6번째로 한 번만 남습니다.
+            Assert.That(results.Count, Is.EqualTo(1));
+            Assert.That(results[0].GetType().GetProperty("Stage").GetValue(results[0]), Is.EqualTo(6));
+            Assert.That(results[0].GetType().GetProperty("MiniGameTitle").GetValue(results[0]), Is.EqualTo("스네이크"));
+            Assert.That(results[0].GetType().GetProperty("FailureReason").GetValue(results[0]), Is.EqualTo("'스네이크'에서 마지막 목숨을 잃었다"));
             Assert.That(snake.State, Is.EqualTo(MiniGameState.Stopped));
             var overlay = Field<GameObject>("gameOverOverlay");
             var button = Field<UnityEngine.UI.Button>("gameOverRetryButton");
@@ -153,33 +167,24 @@ namespace GE.MiniGames.PlayModeTests
             Assert.That(overlay.GetComponent<UnityEngine.UI.Image>().color, Is.EqualTo(Color.black));
             Assert.That(overlay.GetComponent<RectTransform>().anchorMin, Is.EqualTo(Vector2.zero));
             Assert.That(overlay.GetComponent<RectTransform>().anchorMax, Is.EqualTo(Vector2.one));
-            Assert.That(button.GetComponent<TMP_Text>().text, Is.EqualTo("Retry?"));
-            Assert.That(button.GetComponent<UnityEngine.UI.Image>(), Is.Null, "Retry? 버튼에는 별도 Image를 만들지 않습니다.");
             Assert.That(Time.timeScale, Is.Zero);
-            snake.StartGame();
-            // 외부에서 로컬 재시도를 시도해도 매니저가 추가 결과나 다음 씬을 처리해서는 안 됩니다.
-            Call("OnMiniGameFailed");
-            Call("OnMiniGameCleared");
-            Assert.That(Field<int>("currentLives"), Is.Zero);
-            Assert.That(Field<int>("currentClearedCount"), Is.EqualTo(5));
-
-            // 활성화 프레임 뒤 실제 Canvas 렌더 순서가 갱신되어야 GraphicRaycaster의 depth가 유효해집니다.
-            yield return null;
-            yield return null;
-            Canvas.ForceUpdateCanvases();
-            Vector2 center = RectTransformUtility.WorldToScreenPoint(null, button.transform.position);
-            var raycasts = new List<RaycastResult>();
-            var eventSystem = Object.FindFirstObjectByType<EventSystem>();
-            eventSystem.RaycastAll(new PointerEventData(eventSystem) { position = center }, raycasts);
-            Assert.That(raycasts.Count, Is.GreaterThan(0));
-            Assert.That(raycasts[0].gameObject, Is.SameAs(button.gameObject), "글자가 전체 화면 Image보다 먼저 클릭되어야 합니다.");
+            Assert.That(button.interactable || button.gameObject.activeInHierarchy, Is.False);
+            Assert.That(overlay.transform.Find("Retry key").gameObject.activeInHierarchy, Is.False);
             var oldManager = manager;
             var oldSnake = snake;
-            // 포인터 클릭 이벤트를 실제 Text의 Button에 전달해 저장된 UnityEvent 연결을 검증합니다.
-            // 입력 장치의 공유 에셋과 무관하게 0배 시간에서 클릭 콜백과 전체 씬 재생성이 동작해야 합니다.
-            Assert.That(ExecuteEvents.Execute(button.gameObject,
-                new PointerEventData(eventSystem) { position = center, button = PointerEventData.InputButton.Left },
-                ExecuteEvents.pointerClickHandler), Is.True);
+            // 실제 키와 저장된 버튼 콜백 모두 연출 및 실패 원인 표시 시간을 단축할 수 없습니다.
+            yield return Keys(Key.R, Key.LeftShift, Key.Tab);
+            button.onClick.Invoke();
+            Assert.That(Field<bool>("isRestarting"), Is.False);
+            Assert.That(Field<bool>("isMiniGameHidden"), Is.False);
+            Assert.That(snake.KeyboardInputEnabled, Is.False);
+            Assert.That(snake.State, Is.EqualTo(MiniGameState.Stopped));
+            var cause = FindMain("GameOverCauseScreen");
+            yield return WaitFor(() => (float)cause.GetType().GetProperty("ShownSeconds").GetValue(cause) > 0f);
+            yield return Keys();
+            yield return Keys(Key.R);
+            Assert.That(Field<bool>("isRestarting"), Is.False);
+            Assert.That(Field<int>("currentClearedCount"), Is.EqualTo(5));
             yield return WaitForNewHost(oldManager);
             Assert.That(marker == null, Is.True, "기존 MainGame의 일반 오브젝트가 제거되어야 합니다.");
             Assert.That(oldSnake == null, Is.True, "기존 Additive 씬도 제거되어야 합니다.");
@@ -187,14 +192,14 @@ namespace GE.MiniGames.PlayModeTests
         }
 
         [UnityTest]
-        public IEnumerator MotherCaughtDuringLoading_RequiresNewRPressToRetry()
+        public IEnumerator MotherCaughtDuringLoading_IgnoresRepeatedRUntilNextDay()
         {
             // 게임오버 전에 눌러 둔 R과 기존 Space는 Retry를 시작할 수 없습니다.
             yield return Keys(Key.R);
             Call("LoadRandomMiniGame");
             Assert.That(Field<bool>("isLoading"), Is.True);
             TriggerMotherGameOver();
-            Assert.That(Field<int>("currentLives"), Is.EqualTo(3), "엄마에게 발각되는 패배는 목숨 차감과 독립적입니다.");
+            Assert.That(Field<int>("currentLives"), Is.EqualTo(StartingLives), "엄마에게 발각되는 패배는 목숨 차감과 독립적입니다.");
             Assert.That(Field<object>("gameOverReason").ToString(), Is.EqualTo("CaughtByMother"));
             TriggerMotherGameOver();
             var oldManager = manager;
@@ -203,16 +208,51 @@ namespace GE.MiniGames.PlayModeTests
             yield return Keys(Key.Space);
             Assert.That(Field<bool>("isRestarting"), Is.False);
             yield return Keys(Key.R);
+            Assert.That(Field<bool>("isRestarting"), Is.False);
+            yield return WaitFor(() => !Field<bool>("isLoading"));
+            Assert.That(Field<MiniGameController>("currentMiniGameController").KeyboardInputEnabled, Is.False);
             yield return WaitForNewHost(oldManager);
             AssertFreshHost();
             // 새 일차 화면 동안에는 R 입력을 받지 않으므로, 화면이 끝나 입력이 복원된 뒤에 검사합니다.
             yield return WaitFor(() => !(bool)managerType.GetProperty("IsTransitioning").GetValue(manager));
-            // 전체 재시작에 쓴 R을 계속 누르고 있어도 새 미니게임은 시작 대기를 유지합니다.
+            // 발각 연출 중 누른 R을 유지해도 다음 일차의 시작 안내는 대기합니다.
             var freshGame = Field<MiniGameController>("currentMiniGameController");
             Assert.That(freshGame.State, Is.EqualTo(MiniGameState.Ready));
+            Assert.That(freshGame.KeyboardInputEnabled, Is.True);
             yield return Keys();
             yield return Keys(Key.R);
-            Assert.That(freshGame.State, Is.EqualTo(MiniGameState.Playing));
+            yield return WaitFor(() => Field<string>("currentLoadedMiniGame") != "MiniGame00");
+        }
+
+        private static MonoBehaviour FindMain(string name) =>
+            Object.FindFirstObjectByType(Type.GetType(name + ", Assembly-CSharp", true)) as MonoBehaviour;
+
+        [UnityTest]
+        public IEnumerator HiddenLastFailure_DuringVisit_UsesJumpscareEvenIfVisitEndsDuringFail()
+        {
+            // 실제 방문 중 게임기를 숨기고 마지막 목숨을 잃은 뒤, FAIL 표시 중에 이벤트가 끝나는 경계를 재현합니다.
+            var director = FindMain("MainGameEventDirector");
+            var visit = FindMain("MotherDoorVisitEvent");
+            yield return Keys(Key.LeftShift);
+            Assert.That(Field<bool>("isMiniGameHidden"), Is.True);
+            Assert.That(director.GetType().GetMethod("TryRunEventForDevelopment").Invoke(director, new object[] { visit }), Is.True);
+            yield return WaitFor(() => visit.GetType().GetProperty("Phase").GetValue(visit).ToString() == "Watching");
+            for (int i = 0; i < StartingLives; i++) { snake.StartGame(); FailRun(); }
+            Assert.That(Field<int>("currentLives"), Is.Zero);
+            Assert.That(Field<bool>("isGameOver"), Is.False);
+            director.GetType().GetMethod("StopEvents").Invoke(director, null);
+            yield return WaitFor(() => Field<bool>("isGameOver"));
+            Assert.That(Field<object>("gameOverReason").ToString(), Is.EqualTo("CaughtByMother"));
+            var jump = FindMain("MotherJumpscare");
+            var depletion = FindMain("MotherLivesDepletedScene");
+            var cause = FindMain("GameOverCauseScreen");
+            Assert.That(jump.GetType().GetProperty("IsPlaying").GetValue(jump), Is.True);
+            Assert.That(depletion.GetType().GetProperty("IsPlaying").GetValue(depletion), Is.False);
+            Assert.That(cause.GetType().GetProperty("CauseText").GetValue(cause), Is.EqualTo("미니게임에 실패한 걸 엄마에게 들켰다"));
+            yield return null;
+            var hud = FindMain("MainGameArtworkHUD");
+            var label = (TMPro.TMP_Text)hud.GetType().GetField("gameOverReason", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(hud);
+            Assert.That(label.text, Is.EqualTo("실패 원인 · 엄마에게 발각"));
         }
 
         [UnityTest]
@@ -220,16 +260,16 @@ namespace GE.MiniGames.PlayModeTests
         {
             snake.StartGame();
             FailRun();
-            Assert.That(Field<int>("currentLives"), Is.EqualTo(2));
+            Assert.That(Field<int>("currentLives"), Is.EqualTo(StartingLives - 1));
             Call("LoadRandomMiniGame");
             yield return WaitFor(() => !Field<bool>("isLoading") && Field<string>("currentLoadedMiniGame") == "MiniGame02");
-            Assert.That(Field<int>("currentLives"), Is.EqualTo(2));
+            Assert.That(Field<int>("currentLives"), Is.EqualTo(StartingLives - 1));
             Assert.That(Array.FindAll(Object.FindObjectsByType<EventSystem>(FindObjectsSortMode.None),
                 e => e.enabled).Length, Is.EqualTo(1), "미완성 씬에도 MainGame의 입력 시스템 하나만 활성화되어야 합니다.");
             yield return EnsureSnake();
             snake.StartGame();
             FailRun();
-            Assert.That(Field<int>("currentLives"), Is.EqualTo(1));
+            Assert.That(Field<int>("currentLives"), Is.EqualTo(StartingLives - 2));
         }
 
         // 실제 벽 충돌 규칙을 실행해 정상 실패 결과를 발생시킵니다. 매니저 메서드만 호출하는 모의 실패는 사용하지 않습니다.
@@ -280,7 +320,7 @@ namespace GE.MiniGames.PlayModeTests
 
         private void AssertFreshHost()
         {
-            Assert.That(Field<int>("currentLives"), Is.EqualTo(3));
+            Assert.That(Field<int>("currentLives"), Is.EqualTo(StartingLives));
             Assert.That(Field<int>("currentClearedCount"), Is.Zero);
             Assert.That(Field<bool>("isGameOver"), Is.False);
             Assert.That(Field<GameObject>("gameOverOverlay").activeSelf, Is.False);

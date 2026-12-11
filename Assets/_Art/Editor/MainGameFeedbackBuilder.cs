@@ -26,7 +26,7 @@ namespace GE.Art.Editor
         private const string ImpactProfilePath = "Assets/_Art/Settings/JumpscareImpactProfile.asset";
         private const string WarningProfilePath = "Assets/_Art/Settings/DetectionWarningProfile.asset";
         private const string GapMaterialPath = "Assets/_Art/Materials/Room/M_DoorGapGlow.mat";
-        // 검은 화면의 사망 원인·시계는 안내 문구라 둥근모를 씁니다(없는 기호는 대체 폰트인 갈무리가 그림).
+        // 검은 화면의 실패 원인·시계는 안내 문구라 둥근모를 씁니다(없는 기호는 대체 폰트인 갈무리가 그림).
         private const string KoreanFontPath = DungGeunMoFontApplier.FontPath;
 
         [MenuItem("Tools/Art/Place MainGame Feedback FX")]
@@ -161,7 +161,7 @@ namespace GE.Art.Editor
         {
             var reason = overlay.transform.Find("Game over reason")?.GetComponent<TextMeshProUGUI>();
             if (reason == null) return "Game over reason Text가 없어 게임오버 문구는 건너뜀; ";
-            // 사망 원인 문구는 MainGameArtworkHUD가 채웁니다. 한글 글꼴과 크기·위치만 바꿉니다.
+            // 실패 원인 문구는 MainGameArtworkHUD가 채웁니다. 한글 글꼴과 크기·위치만 바꿉니다.
             reason.font = font;
             // 배치·크기는 Place Game Over Cause와 같게 둡니다(가장 중요한 일차·클리어 수 요약을 가장 크게).
             reason.fontSize = 34;

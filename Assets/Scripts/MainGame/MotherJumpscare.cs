@@ -6,9 +6,9 @@ using UnityEngine.UI;
 // 엄마에게 발각됐을 때(EGameOverReason.CaughtByMother) 게임오버 화면 위에 짧은 점프스케어를 보여 줍니다.
 //
 // 연결 계약
-// - MiniGameManager.GameOverTriggered만 구독합니다. 게임오버 판정·timeScale 0·Retry 화면 표시는 기존 매니저가 그대로 담당하고,
+// - MiniGameManager.GameOverTriggered만 구독합니다. 게임오버 판정·timeScale 0·실패 원인 화면 표시는 기존 매니저가 그대로 담당하고,
 //   이 컴포넌트는 그 위를 덮는 표시(GameOverOverlay의 마지막 자식 RawImage)만 잠시 켰다가 끕니다.
-//   그래서 Retry 버튼·R 입력은 연출 중에도 그대로 동작하며(연출을 건너뛰는 효과), 목숨 소진 게임오버에는 재생하지 않습니다.
+//   일반 발각과 엄마 이벤트 중 마지막 목숨을 잃은 경우에 재생합니다. 입력 잠금은 매니저가 담당합니다.
 // - 전역 시간이 0이므로 모든 진행은 unscaled time으로 합니다. Animator도 UnscaledTime으로 돌립니다.
 // - 공용 엄마 배우(MotherActorController)는 Director가 이벤트를 취소하며 숨기므로 건드리지 않고, 연출 전용 모델 인스턴스를 씁니다.
 // - 전용 카메라는 MainGame 카메라의 현재 위치·회전·FOV를 복사해 RenderTexture에 그립니다.
@@ -44,7 +44,7 @@ public sealed class MotherJumpscare : MonoBehaviour
     [SerializeField, Min(0.01f)] private float lungeSeconds = 0.16f;
     [Tooltip("얼굴이 화면을 채운 채 떨리는 시간입니다.")]
     [SerializeField, Min(0f)] private float holdSeconds = 1.0f;
-    [Tooltip("마지막 노이즈 화면 시간입니다. 끝나면 기존 Retry 화면이 드러납니다.")]
+    [Tooltip("마지막 노이즈 화면 시간입니다. 끝나면 실패 원인 화면이 드러납니다.")]
     [SerializeField, Min(0f)] private float staticSeconds = 0.45f;
 
     [Header("움직임")]

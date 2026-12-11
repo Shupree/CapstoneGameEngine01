@@ -181,7 +181,7 @@ namespace GE.MiniGames.PlayModeTests
             Assert.That(Property<bool>(console, "IsForceLowered"), Is.True);
             Assert.That(PublicField<float>(Field<Component>(drowsiness, "volume"), "weight"), Is.EqualTo(1f));
             var hud = Find("MainGameArtworkHUD");
-            Assert.That(Field<TMPro.TMP_Text>(hud, "gameOverReason").text, Is.EqualTo("사망 원인 · 잠들어 버림"));
+            Assert.That(Field<TMPro.TMP_Text>(hud, "gameOverReason").text, Is.EqualTo("실패 원인 · 잠들어 버림"));
 
             // 눈을 완전히 감았다가 다시 뜨는 깜빡임이 있고, 연출 동안에는 게임오버 스팅어가 나지 않습니다.
             bool closed = false, reopened = false;
@@ -196,7 +196,7 @@ namespace GE.MiniGames.PlayModeTests
                 yield return null;
             }
             Assert.That(closed && reopened, Is.True, "잠들기 전에 눈을 감았다 뜨는 깜빡임이 있어야 합니다.");
-            // 연출이 끝나면 원인 화면에 잠든 이유를 보여 준 뒤 Retry와 같은 경로로 다음 일차를 시작합니다.
+            // 연출이 끝나면 원인 화면에 잠든 이유를 보여 준 뒤 자동으로 다음 일차를 시작합니다.
             Assert.That(Property<string>(cause, "CauseText"), Is.EqualTo("게임기를 내려놓고 버티다 잠들어 버렸다"));
             yield return WaitFor(() => Property<bool>(manager, "IsTransitioning"));
             Assert.That(CurrentDay, Is.EqualTo(day + 1), "잠든 뒤 다음 일차가 시작돼야 합니다.");
@@ -208,7 +208,7 @@ namespace GE.MiniGames.PlayModeTests
             Connect();
             Assert.That(drowsiness, Is.Not.Null);
             Assert.That(Value, Is.Zero, "새 일차는 졸음 0에서 시작합니다.");
-            Assert.That(Property<int>(manager, "CurrentLives"), Is.EqualTo(3));
+            Assert.That(Property<int>(manager, "CurrentLives"), Is.EqualTo(Property<int>(manager, "StartingLives")));
             yield return WaitFor(() => !Property<bool>(manager, "IsTransitioning"));
             Assert.That(Time.timeScale, Is.EqualTo(1f));
             Assert.That(Property<bool>(manager, "IsGameOver"), Is.False);

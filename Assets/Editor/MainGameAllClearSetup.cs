@@ -5,7 +5,7 @@ using UnityEditor.Events;
 using UnityEditor.SceneManagement;
 using UnityEngine;
 
-// 연출용 UI는 편집 모드에서 미리 배치합니다. 플레이 중에는 오브젝트를 만들지 않습니다.
+// 게임기 안의 축하 화면을 미리 배치합니다. 전체 화면 기록은 엔딩 진입 시 실제 일차 수에 맞춰 구성합니다.
 public static class MainGameAllClearSetup
 {
     [MenuItem("Tools/Art/Configure All Clear Ending")]
@@ -48,17 +48,26 @@ public static class MainGameAllClearSetup
             var image=Component<UnityEngine.UI.RawImage>(rect.gameObject); image.texture=Texture("clear_"+glyphs[i]); image.raycastTarget=false;
             letters[i]=rect;
         }
-        var home=Rect(pixels,"HomeButton"); home.anchorMin=home.anchorMax=new Vector2(0,1); home.pivot=new Vector2(0.5f,0.5f);
-        home.sizeDelta=new Vector2(70,10); home.anchoredPosition=new Vector2(50,-66);
-        bool createHomeText=home.GetComponent<TextMeshProUGUI>()==null;
-        var text=Component<TextMeshProUGUI>(home.gameObject); text.text="홈으로"; text.font=AssetDatabase.LoadAssetAtPath<TMP_FontAsset>("Assets/MiniGames/Fonts/Galmuri/Galmuri11 SDF.asset");
-        // 기존 홈 글자 크기는 사용자가 조정한 값을 보존하고, 신규 배치에서만 기본 크기를 넣습니다.
-        if(createHomeText) text.fontSize=7;
-        text.color=Color.white; text.alignment=TextAlignmentOptions.Center; text.raycastTarget=true;
-        var button=Component<UnityEngine.UI.Button>(home.gameObject); button.targetGraphic=text;
+        var ending=Rect(pixels,"EndingButton"); ending.anchorMin=ending.anchorMax=new Vector2(0,1); ending.pivot=new Vector2(0.5f,0.5f);
+        ending.sizeDelta=new Vector2(34,12); ending.anchoredPosition=new Vector2(50,-66);
+        // 글자와 배경을 분리해 박스의 빈 곳도 클릭되고, 호버 시에는 배경만 밝아지게 합니다.
+        var oldText=ending.GetComponent<TextMeshProUGUI>();
+        if(oldText!=null) UnityEngine.Object.DestroyImmediate(oldText);
+        var box=Component<UnityEngine.UI.Image>(ending.gameObject);
+        box.color=Color.white; box.raycastTarget=true;
+        var caption=Rect(ending,"Label"); Stretch(caption);
+        var text=Component<TextMeshProUGUI>(caption.gameObject); text.text="엔딩"; text.font=AssetDatabase.LoadAssetAtPath<TMP_FontAsset>("Assets/MiniGames/Fonts/DungGeunMo/DungGeunMo SDF.asset");
+        text.fontSize=6; text.color=Color.black; text.alignment=TextAlignmentOptions.Center; text.raycastTarget=false;
+        var button=Component<UnityEngine.UI.Button>(ending.gameObject); button.targetGraphic=box;
+        button.transition=UnityEngine.UI.Selectable.Transition.ColorTint;
+        var colors=button.colors;
+        colors.normalColor=colors.disabledColor=new Color(1f,.8f,.32f);
+        colors.highlightedColor=colors.selectedColor=new Color(1f,.92f,.59f);
+        colors.pressedColor=new Color(.84f,.62f,.2f);
+        colors.fadeDuration=.1f; button.colors=colors;
         var navigation=button.navigation; navigation.mode=UnityEngine.UI.Navigation.Mode.None; button.navigation=navigation;
         while(button.onClick.GetPersistentEventCount()>0) UnityEventTools.RemovePersistentListener(button.onClick,0);
-        UnityEventTools.AddPersistentListener(button.onClick,controller.ReturnHome);
+        UnityEventTools.AddPersistentListener(button.onClick,controller.ShowEnding);
         var audioRect=Rect(root.transform,"EndingAudio"); var audio=Component<AudioSource>(audioRect.gameObject);
         audio.playOnAwake=false; audio.loop=false; audio.spatialBlend=0; audio.volume=1;
         GameAudioSetup.ConfigureSource(audio,SoundBus.UI);
@@ -66,7 +75,7 @@ public static class MainGameAllClearSetup
         Set(so,"miniGameManager",manager);
         Set(so,"screenCanvas",canvas); Set(so,"celebrationRoot",celebration.gameObject); Set(so,"pixelRoot",pixels);
         Set(so,"backgroundImage",backgroundImage);
-        Set(so,"particles",particles); Set(so,"homeButton",button); Set(so,"celebrationAudio",audio);
+        Set(so,"particles",particles); Set(so,"endingButton",button); Set(so,"celebrationAudio",audio);
         var list=so.FindProperty("letters"); list.arraySize=letters.Length;
         for(int i=0;i<letters.Length;i++) list.GetArrayElementAtIndex(i).objectReferenceValue=letters[i];
         so.ApplyModifiedPropertiesWithoutUndo();
@@ -76,9 +85,9 @@ public static class MainGameAllClearSetup
         // 미니게임 카메라는 UI 레이어만 그립니다. 기존 Overlay 배치의 기본 레이어도 함께 이관합니다.
         foreach (var child in root.GetComponentsInChildren<Transform>(true)) child.gameObject.layer = LayerMask.NameToLayer("UI");
         canvas.enabled=false; root.GetComponent<UnityEngine.UI.GraphicRaycaster>().enabled=false;
-        celebration.gameObject.SetActive(false); home.gameObject.SetActive(false); button.interactable=false;
+        celebration.gameObject.SetActive(false); ending.gameObject.SetActive(false); button.interactable=false;
         EditorSceneManager.MarkSceneDirty(scene); EditorSceneManager.SaveScene(scene);
-        Debug.Log("ALL CLEAR 연출·HTML 효과음·Galmuri 홈 버튼 배치 완료");
+        Debug.Log("ALL CLEAR 연출·HTML 효과음·둥근모 엔딩 버튼 배치 완료");
     }
 
     // 이미 조정한 엔딩 시간과 음향을 그대로 둔 채 중간 진행도만 설치할 수 있습니다.

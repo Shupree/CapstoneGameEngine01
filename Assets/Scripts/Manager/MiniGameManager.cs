@@ -19,11 +19,11 @@ public class MiniGameManager : SingletonMono<MiniGameManager>
 
     [Header("MainGame Lives")]
     // 시작 목숨은 로비에서 확정한 난이도(MainGameDifficultySession)로 고릅니다. Retry는 같은 난이도라 같은 수로 다시 시작합니다.
-    [Tooltip("보통 난이도의 시작 목숨입니다.")]
+    [Tooltip("쉬움 난이도의 시작 목숨입니다.")]
     [SerializeField, Min(1)] private int startingLives = 4;
-    [Tooltip("어려움 난이도의 시작 목숨입니다.")]
+    [Tooltip("보통 난이도의 시작 목숨입니다.")]
     [SerializeField, Min(1)] private int hardStartingLives = 3;
-    [Tooltip("하드코어 난이도의 시작 목숨입니다.")]
+    [Tooltip("어려움 난이도의 시작 목숨입니다.")]
     [SerializeField, Min(1)] private int hardcoreStartingLives = 1;
     [SerializeField] private int currentLives = 4;
     private int appliedStartingLives = 4;
@@ -32,6 +32,7 @@ public class MiniGameManager : SingletonMono<MiniGameManager>
     [Tooltip("MainGame 하이어라키에 배치한 전체 화면 게임오버 Image입니다.")]
     [SerializeField] private GameObject gameOverOverlay;
     [SerializeField] private UnityEngine.UI.Button gameOverRetryButton;
+    [SerializeField] private GameOverCauseScreen gameOverCauseScreen;
     [Header("MainGame Day Transition")]
     [Tooltip("MainGame 하이어라키에 배치한 일차 표시 화면입니다. 최초 진입과 전체 Retry에서 사용합니다.")]
     [SerializeField] private MainGameDayTransition dayTransition;
@@ -39,11 +40,14 @@ public class MiniGameManager : SingletonMono<MiniGameManager>
     private bool keyboardInputBeforeIntro;
     private bool isStartingSession;
     private bool isGameOver;
+    private double? lastLifeLostAt;
     private bool isRestarting;
     private float timeScaleBeforeGameOver = 1f;
     private EGameOverReason gameOverReason = EGameOverReason.None;
-    private int gameOverFrame;
+    [Tooltip("마지막 목숨을 잃은 순간 엄마 이벤트가 진행 중인지 확인합니다.")]
+    [SerializeField] private MainGameEventDirector eventDirector;
     private int lastFailedRunId = -1;
+    private string currentMiniGameTitle;
 
     private string currentLoadedMiniGame = string.Empty;            // 현재 로드된 미니게임 씬 이름
     private List<string> remainingMiniGames = new List<string>();   // 아직 로드되지 않은 미니게임 씬 이름 목록
@@ -73,6 +77,8 @@ public class MiniGameManager : SingletonMono<MiniGameManager>
     public bool IsGameOver => isGameOver;
     public bool IsGameFinished { get; private set; }
     public EGameOverReason GameOverReason => gameOverReason;
+    // 발각 연출은 공유하되 원인 화면에는 미니게임 실패를 들킨 경우를 따로 표시합니다.
+    public bool CaughtOnLastFailure { get; private set; }
 
     // 목숨 표시나 엄마 시스템은 이 이벤트를 구독할 수 있습니다. UI 오브젝트를 코드로 만들지는 않습니다.
     public event System.Action<int> LivesChanged;
@@ -133,6 +139,8 @@ public class MiniGameManager : SingletonMono<MiniGameManager>
         base.Awake();
         if (Singleton != this) return;
         SceneManager.sceneLoaded += HandleMiniGameSceneLoaded;
+        // 새 일차의 실제 씬 진입부터 잽니다. Tab 정지와 데스신의 timeScale 변경은 총시간에 영향을 주지 않습니다.
+        MainGameDayTransition.Run.BeginDay(MainGameDayTransition.CurrentDay, Time.realtimeSinceStartupAsDouble);
 
         // MainGame을 새로 생성할 때마다 진행도와 목숨을 초기화합니다. 미니게임 로컬 재시도에는 적용하지 않습니다.
         currentClearedCount = 0;
@@ -168,10 +176,6 @@ public class MiniGameManager : SingletonMono<MiniGameManager>
 
     private void Update()
     {
-        // 게임오버가 시작된 프레임의 입력은 넘기고, 이후에 새로 누른 R을 Retry 버튼과 같은 경로로 처리합니다.
-        if (isGameOver && Time.frameCount != gameOverFrame && Keyboard.current?.rKey.wasPressedThisFrame == true)
-            RestartMainGame();
-
         // 미니게임이 동작 중일 때, Inspector에서 바꾼 Viewport Rect 수치를 실시간 반영 (디버깅용 코드)
         if (IsMiniGameActive && currentMiniGameCamera != null)
         {
@@ -424,7 +428,7 @@ public class MiniGameManager : SingletonMono<MiniGameManager>
         BindMiniGameResult(loadedScene);
         if (isMiniGameHidden) CaptureAndHidePresentation(loadedScene);
         // 엄마의 발각이 로딩 중 발생했어도, 뒤늦게 로드된 미니게임을 플레이할 수 없게 합니다.
-        if (isGameOver && currentMiniGameController != null) currentMiniGameController.StopGame();
+        if (isGameOver) StopMiniGameForGameOver();
     }
 
     // 추가 연결부: MainGame이 로드한 씬에서만 결과를 구독합니다. 단독 테스트 씬은 매니저를 만들지 않습니다.
@@ -437,6 +441,8 @@ public class MiniGameManager : SingletonMono<MiniGameManager>
             if (controller == null) continue;
 
             currentMiniGameController = controller;
+            // 게임 교체와 최종 클리어는 컨트롤러부터 해제하므로 안내 화면의 제목은 새 게임이 연결될 때 갱신합니다.
+            currentMiniGameTitle = controller.GetComponent<MiniGameScreenUI>()?.startTitle?.Trim();
             if (IsDayIntroActive)
             {
                 introInputController = controller;
@@ -531,6 +537,12 @@ public class MiniGameManager : SingletonMono<MiniGameManager>
 
         lastFailedRunId = currentMiniGameController.RunId;
         currentLives = Mathf.Max(0, currentLives - 1);
+        // 마지막 FAIL 표시 대기 시간은 일차별 실패 시각에 포함하지 않습니다.
+        if (currentLives == 0) lastLifeLostAt = Time.realtimeSinceStartupAsDouble;
+        // FAIL을 보여 주는 0.8초 사이에 엄마가 퇴장할 수 있어 숨김·발각 가능 여부와 무관하게 실패 순간을 기록합니다.
+        CaughtOnLastFailure = currentLives == 0 && eventDirector != null &&
+            eventDirector.State == MainGameEventDirector.DirectorState.Running &&
+            eventDirector.ActiveEvent != null && eventDirector.ActiveEvent.IsRunning;
         Debug.Log($"[MainGame] 미니게임 실패: 남은 목숨 {currentLives}/{appliedStartingLives}");
         LivesChanged?.Invoke(currentLives);
         if (currentLives == 0)
@@ -554,25 +566,41 @@ public class MiniGameManager : SingletonMono<MiniGameManager>
     {
         if (reason == EGameOverReason.None || isGameOver || isRestarting || IsGameFinished) return;
 
+        // FAIL 대기 중 발각·잠듦 판정이 먼저 들어와도 마지막 목숨을 잃을 때 확정된 발각 연출을 유지합니다.
+        if (CaughtOnLastFailure) reason = EGameOverReason.CaughtByMother;
         isGameOver = true;
+        // 무작위 씬 번호 대신 당일 진행 순번을 남깁니다. CLEAR 표시 중에는 방금 끝낸 게임에 해당합니다.
+        int stage = currentClearedCount + (currentClearHandled ? 0 : 1);
+        // GameOverTriggered 구독자가 엄마 이벤트를 정리하기 전에 실패 화면과 엔딩에 쓸 원인을 한 번만 확정합니다.
+        double failedAt = lastLifeLostAt ?? Time.realtimeSinceStartupAsDouble;
+        string cause = gameOverCauseScreen != null ? gameOverCauseScreen.CaptureCause(reason, currentMiniGameTitle) : "실패";
+        MainGameDayTransition.Run.EndDay(stage, false, failedAt, currentMiniGameTitle, cause);
         if (miniGameBgm != null) miniGameBgm.StopPlayback();
         CancelClearPresentation();
-        gameOverFrame = Time.frameCount;
         gameOverReason = reason;
         if (dayTransition != null) dayTransition.HideImmediately();
         // 전역 시간 정지는 MainGame 게임오버에서만 수행합니다. Shift와 Tab은 이 값에 관여하지 않습니다.
         timeScaleBeforeGameOver = Time.timeScale;
         if (isMiniGameHidden) SetMiniGameHidden(false);
-        if (currentMiniGameController != null) currentMiniGameController.StopGame();
+        StopMiniGameForGameOver();
         RefreshPauseOverlay();
         Time.timeScale = 0f;
-        if (gameOverRetryButton != null) gameOverRetryButton.interactable = true;
+        // 원인 화면까지 자동 진행하므로 이곳에서 재시도 버튼을 다시 켜지 않습니다.
+        if (gameOverRetryButton != null) gameOverRetryButton.interactable = false;
         if (gameOverOverlay != null) gameOverOverlay.SetActive(true);
         Debug.Log($"[MainGame] 게임오버: {reason}");
         GameOverTriggered?.Invoke(reason);
     }
 
-    // Retry? 버튼과 R 입력이 이 경로를 공유합니다. 먼저 들어온 요청만 재로드를 시작합니다.
+    // 로드 중 발각되어 뒤늦게 연결된 게임도 키보드와 결과 화면 클릭을 함께 잠급니다.
+    private void StopMiniGameForGameOver()
+    {
+        if (currentMiniGameController == null) return;
+        currentMiniGameController.KeyboardInputEnabled = false;
+        currentMiniGameController.StopGame();
+    }
+
+    // 연출과 원인 화면의 자동 진행에서만 호출합니다. 새 일차의 입력 복원은 Start가 담당합니다.
     public void RestartMainGame()
     {
         if (!isGameOver || isRestarting) return;
@@ -585,10 +613,9 @@ public class MiniGameManager : SingletonMono<MiniGameManager>
         }
 
         isRestarting = true;
-        // 재시작 요청이 확정된 지점에서만 일차를 올립니다. 버튼 연타와 R 동시 입력은 위 가드에서 제외됩니다.
+        // 자동 진행 요청이 겹치더라도 일차는 한 번만 올립니다.
         MainGameDayTransition.AdvanceDay();
         if (dayTransition != null) dayTransition.Prepare();
-        if (gameOverRetryButton != null) gameOverRetryButton.interactable = false;
         StartCoroutine(RoutineRestartMainGame(mainScene));
     }
 
@@ -738,6 +765,8 @@ public class MiniGameManager : SingletonMono<MiniGameManager>
     {
         if (IsGameFinished) return;
         IsGameFinished = true;
+        // ALL CLEAR 연출과 엔딩 버튼을 기다리는 시간은 확정된 플레이 기록에 더하지 않습니다.
+        MainGameDayTransition.Run.EndDay(currentClearedCount, true, Time.realtimeSinceStartupAsDouble, currentMiniGameTitle, string.Empty);
         GameFinished?.Invoke();
         Debug.Log("게임 승리! 엄마 몰래 18개의 미니게임을 모두 클리어했습니다.");
     }

@@ -102,6 +102,8 @@ namespace GE.MiniGames.PlayModeTests
         [UnitySetUp]
         public IEnumerator LoadHost()
         {
+            // 로비를 거치지 않는 테스트도 매번 새 1일차로 시작합니다.
+            DayTransition.GetMethod("BeginNewSession").Invoke(null, null);
             yield return SceneManager.LoadSceneAsync("MainGame", LoadSceneMode.Single);
             yield return null;
             manager = Find("MiniGameManager");
@@ -446,7 +448,7 @@ namespace GE.MiniGames.PlayModeTests
         }
 
         [UnityTest]
-        public IEnumerator MouseRetry_RestartsMainGame_AndNewDeveloperMenuStillReceivesClicks()
+        public IEnumerator AutomaticNextDay_RejectsMouseRetry_AndRestoresDeveloperMenu()
         {
             // 재시작 전 실제 발생 기록을 만들고 새 MainGame에서 확률 이력이 초기화되는지 함께 확인합니다.
             Assert.That((bool)Call(director, "TryRunEventForDevelopment", visit), Is.True);
@@ -457,7 +459,15 @@ namespace GE.MiniGames.PlayModeTests
             Call(manager, "TriggerGameOver", Enum.Parse(reason, "CaughtByMother"));
             Assert.That(Time.timeScale, Is.Zero);
             var oldManager = manager;
-            yield return PointerClick(Field<UnityEngine.UI.Button>(manager, "gameOverRetryButton"));
+            // 기존 재시도 위치를 클릭해도 자동 전환 전에 새 일차가 시작되어서는 안 됩니다.
+            var retry = Field<UnityEngine.UI.Button>(manager, "gameOverRetryButton");
+            Assert.That(retry.isActiveAndEnabled || retry.interactable, Is.False);
+            Vector2 position = RectTransformUtility.WorldToScreenPoint(null, retry.transform.position);
+            InputSystem.QueueStateEvent(mouse, new MouseState { position = position, buttons = 1 });
+            yield return null;
+            InputSystem.QueueStateEvent(mouse, new MouseState { position = position });
+            yield return null;
+            Assert.That(Property<bool>(manager, "IsTransitioning"), Is.False);
             yield return WaitFor(() => Find("MiniGameManager") != null && Find("MiniGameManager") != oldManager);
             manager = Find("MiniGameManager");
             director = Find("MainGameEventDirector");
@@ -465,7 +475,7 @@ namespace GE.MiniGames.PlayModeTests
             tools = Find("MainGameDeveloperTools");
             Call(director, "StopEvents");
             yield return WaitFor(() => !Property<bool>(manager, "IsTransitioning"));
-            Assert.That(Property<int>(manager, "CurrentLives"), Is.EqualTo(3));
+            Assert.That(Property<int>(manager, "CurrentLives"), Is.EqualTo(Property<int>(manager, "StartingLives")));
             Assert.That(Time.timeScale, Is.EqualTo(1f));
             foreach (var entry in MainGameTestEvents.Entries(director))
             {
@@ -667,13 +677,14 @@ namespace GE.MiniGames.PlayModeTests
             Assert.That(game.State, Is.EqualTo(MiniGameState.Stopped));
             Assert.That(Property<object>(director, "State").ToString(), Is.EqualTo("Stopped"));
             Assert.That(game.gameObject.scene.GetRootGameObjects().SelectMany(root => root.GetComponentsInChildren<Canvas>(true)).All(canvas => !canvas.enabled), Is.True);
-            var home = Field<UnityEngine.UI.Button>(ending, "homeButton");
+            var openEnding = Field<UnityEngine.UI.Button>(ending, "endingButton");
+            long finishedAt = Property<long>(CurrentRun, "TotalSeconds");
             var background = Field<UnityEngine.UI.RawImage>(ending, "backgroundImage");
             var surround = Field<GameObject>(ending, "celebrationRoot").GetComponent<UnityEngine.UI.Image>();
             var glyphs = Field<RectTransform[]>(ending, "letters");
             var effects = Field<MonoBehaviour>(ending, "particles");
             float blackAt = Time.unscaledTime;
-            // 단계 사이에 배경·문구·축하 효과가 먼저 새어 나오거나 홈 버튼을 클릭할 수 없어야 합니다.
+            // 단계 사이에 배경·문구·축하 효과가 먼저 새어 나오거나 엔딩 버튼을 클릭할 수 없어야 합니다.
             while (Property<object>(ending, "CurrentPhase").ToString() == "BlackScreen")
             {
                 Assert.That(background.gameObject.activeInHierarchy, Is.False);
@@ -681,7 +692,7 @@ namespace GE.MiniGames.PlayModeTests
                 Assert.That(glyphs.All(glyph => !glyph.gameObject.activeInHierarchy), Is.True);
                 Assert.That(effects.gameObject.activeInHierarchy, Is.False);
                 Assert.That(Field<AudioSource>(ending, "celebrationAudio").isPlaying, Is.False);
-                Assert.That(home.gameObject.activeInHierarchy, Is.False);
+                Assert.That(openEnding.gameObject.activeInHierarchy, Is.False);
                 yield return null;
             }
             Assert.That(Time.unscaledTime - blackAt, Is.GreaterThanOrEqualTo(0.44f));
@@ -695,23 +706,23 @@ namespace GE.MiniGames.PlayModeTests
                 Assert.That(glyphs.All(glyph => !glyph.gameObject.activeInHierarchy), Is.True);
                 Assert.That(effects.gameObject.activeInHierarchy, Is.False);
                 Assert.That(Field<AudioSource>(ending, "celebrationAudio").isPlaying, Is.False);
-                Assert.That(home.gameObject.activeInHierarchy, Is.False);
+                Assert.That(openEnding.gameObject.activeInHierarchy, Is.False);
                 yield return null;
             }
             Assert.That(Time.unscaledTime - backgroundAt, Is.GreaterThanOrEqualTo(0.44f));
             Assert.That(Property<object>(ending, "CurrentPhase").ToString(), Is.EqualTo("Celebrating"));
             float visibleAt = Time.unscaledTime;
             Assert.That(surround.color, Is.EqualTo(Color.black));
-            Assert.That(home.gameObject.activeSelf, Is.False);
+            Assert.That(openEnding.gameObject.activeSelf, Is.False);
             Assert.That(Field<AudioSource>(ending, "celebrationAudio").isPlaying, Is.True);
             Assert.That(effects.gameObject.activeInHierarchy, Is.True);
             Assert.That(glyphs.Length, Is.EqualTo(8));
             Assert.That(glyphs[0].GetComponent<UnityEngine.UI.RawImage>().texture.name, Is.EqualTo("clear_A"));
             // 화면 밖 안내 문구는 둥근모(DungGeunMo SDF)를 씁니다.
-            Assert.That(home.GetComponent<TMPro.TMP_Text>().font.name, Does.Contain("DungGeunMo"));
-            yield return WaitFor(() => home.gameObject.activeInHierarchy && home.interactable);
+            Assert.That(openEnding.GetComponentInChildren<TMPro.TMP_Text>(true).font.name, Does.Contain("DungGeunMo"));
+            yield return WaitFor(() => openEnding.gameObject.activeInHierarchy && openEnding.interactable);
             Assert.That(Time.unscaledTime - visibleAt, Is.GreaterThanOrEqualTo(0.94f));
-            Assert.That(home.GetComponent<TMPro.TMP_Text>().text, Is.EqualTo("홈으로"));
+            Assert.That(openEnding.GetComponentInChildren<TMPro.TMP_Text>(true).text, Is.EqualTo("엔딩"));
             // 방 전체가 아닌 미니게임 viewport 안에 네 모서리가 들어가는지 실제 화면 좌표로 검사합니다.
             var corners = new Vector3[4];
             ((RectTransform)endingCanvas.transform).GetWorldCorners(corners);
@@ -723,6 +734,50 @@ namespace GE.MiniGames.PlayModeTests
             }
             Assert.That(Property<float>(handheld, "LoweredAmount"), Is.Zero);
             var oldManager = manager;
+            // 글자 오른쪽의 빈 박스도 실제 포인터 진입과 클릭을 받고, 호버하면 배경만 밝아져야 합니다.
+            var box = openEnding.GetComponent<UnityEngine.UI.Image>();
+            Assert.That(openEnding.targetGraphic, Is.SameAs(box));
+            Assert.That(box.raycastTarget, Is.True);
+            Assert.That(openEnding.GetComponentInChildren<TMPro.TMP_Text>().raycastTarget, Is.False);
+            InputSystem.QueueStateEvent(mouse, new MouseState { position = Vector2.zero });
+            yield return new WaitForSecondsRealtime(.2f);
+            float normal = box.canvasRenderer.GetColor().grayscale;
+            var edge = RectTransformUtility.WorldToScreenPoint(miniCamera, box.rectTransform.TransformPoint(new Vector3(14, 0, 0)));
+            InputSystem.QueueStateEvent(mouse, new MouseState { position = edge });
+            yield return new WaitForSecondsRealtime(.2f);
+            Assert.That(box.canvasRenderer.GetColor().grayscale, Is.GreaterThan(normal));
+            yield return PointerClick(openEnding, edge);
+            Assert.That(Property<object>(ending, "CurrentPhase").ToString(), Is.EqualTo("FadingOut"));
+            var fade = Field<UnityEngine.UI.Image>(ending, "endingFade");
+            Assert.That(fade.canvas.renderMode, Is.EqualTo(RenderMode.ScreenSpaceOverlay));
+            yield return WaitFor(() => fade.color.a > .25f);
+            Assert.That(fade.color.a, Is.LessThan(1));
+            Assert.That(endingCanvas.renderMode, Is.EqualTo(RenderMode.ScreenSpaceCamera));
+            Call(ending, "ShowEnding");
+            yield return WaitFor(() => Property<object>(ending, "CurrentPhase").ToString() == "FadingIn");
+            Assert.That(fade.color.a, Is.GreaterThan(.9f));
+            Assert.That(fade.canvas.sortingOrder, Is.GreaterThan(endingCanvas.sortingOrder));
+            yield return WaitFor(() => fade.color.a < .6f);
+            yield return WaitFor(() => Property<object>(ending, "CurrentPhase").ToString() == "Ending");
+            yield return null;
+            Assert.That(fade == null, Is.True);
+            // 첫 클릭은 검은 전체 화면에 기록을 펼치고, 두 번째 버튼에서만 로비로 돌아갑니다.
+            Assert.That(endingCanvas.renderMode, Is.EqualTo(RenderMode.ScreenSpaceOverlay));
+            Assert.That(Property<object>(ending, "CurrentPhase").ToString(), Is.EqualTo("Ending"));
+            Assert.That(Property<long>(CurrentRun, "TotalSeconds"), Is.EqualTo(finishedAt));
+            Assert.That(Field<AudioSource>(ending, "celebrationAudio").isPlaying, Is.False);
+            Assert.That(surround.color, Is.EqualTo(Color.black));
+            var records = Find("MainGameEnding").transform;
+            Assert.That(records.parent.Find("EndingScrollControls"), Is.Null, "한 화면에 들어오면 조작부가 필요 없습니다.");
+            Assert.That(records.Find("ClearDay").GetComponent<TMPro.TMP_Text>().text, Is.EqualTo("1일차 클리어"));
+            Assert.That(records.Find("Day1Stage").GetComponent<TMPro.TMP_Text>().text, Is.EqualTo("18번째"));
+            Assert.That(records.Find("Day1Title").GetComponent<TMPro.TMP_Text>().text, Is.EqualTo("스네이크"));
+            Assert.That(records.Find("Day1Result").GetComponent<TMPro.TMP_Text>().text, Is.EqualTo("클리어"));
+            Assert.That(records.Find("Day1Time").GetComponent<TMPro.TMP_Text>().font.name, Does.Contain("DungGeunMo"));
+            Assert.That(records.GetComponentsInChildren<UnityEngine.UI.RawImage>().Select(g => g.texture.name),
+                Is.EqualTo($"{finishedAt / 60:00}{finishedAt % 60:00}".Select(d => "ui_2d_" + d)));
+            var home = records.Find("HomeButton").GetComponent<UnityEngine.UI.Button>();
+            Assert.That(home.GetComponentInChildren<TMPro.TMP_Text>().text, Is.EqualTo("홈으로"));
             yield return PointerClick(home);
             yield return WaitFor(() => SceneManager.GetActiveScene().name == "Lobby");
             Assert.That(oldManager == null, Is.True, "완료한 매니저가 Lobby까지 살아남으면 다음 MainGame 진입이 막힙니다.");
@@ -740,7 +795,115 @@ namespace GE.MiniGames.PlayModeTests
             Assert.That(Field<MiniGameController>(manager, "currentMiniGameController").GameId, Is.EqualTo("MiniGame00"));
             var transition = Find("MainGameDayTransition");
             Assert.That(Property<int>(transition, "DisplayedDay"), Is.EqualTo(1));
+            Assert.That(Property<IEnumerable>(CurrentRun, "Days"), Is.Empty);
             Assert.That(Find("MainGameAllClear").GetComponent<Canvas>().enabled, Is.False);
+        }
+
+        // 하루씩 실제로 기다리지 않고 과거 시각을 넣어 세 자리 분, 일차별 경과 시간과 긴 목록의 양 끝을 검증합니다.
+        [UnityTest]
+        public IEnumerator AllClear_LongRun_ShowsDifficultyAndScrollsAfterFiveSeconds()
+        {
+            Call(director, "StopEvents");
+            Assert.That((bool)Call(manager, "TryLoadMiniGameForDevelopment", "MiniGame01"), Is.True);
+            yield return WaitFor(() => !Property<bool>(manager, "IsTransitioning"));
+            var session = Type.GetType("MainGameDifficultySession, Assembly-CSharp", true);
+            var selected = session.GetProperty("Selected").GetValue(null);
+            var select = session.GetMethod("Select");
+            double start = Time.realtimeSinceStartupAsDouble - 6123.1;
+            DayTransition.GetMethod("BeginNewSession").Invoke(null, null);
+            var run = CurrentRun;
+            try
+            {
+                select.Invoke(null, new[] { Enum.Parse(selected.GetType(), "Hardcore") });
+                for (int i = 1; i <= 8; i++)
+                {
+                    double dayStart = start + (i - 1) * 860;
+                    Call(run, "BeginDay", i, dayStart);
+                    if (i == 8) break;
+                    Call(run, "EndDay", i + 1, false, dayStart + 61 * i, "물고기 헤엄치기",
+                        i % 2 == 0 ? "방문을 벌컥 열고 뛰어든 엄마에게 들켰다" : "'물고기 헤엄치기'에서 마지막 목숨을 잃었다");
+                    DayTransition.GetMethod("AdvanceDay").Invoke(null, null);
+                }
+            }
+            finally
+            {
+                // 로비의 선택이 바뀌어도 현재 기록에는 시작 시 확정한 난이도가 남아야 합니다.
+                select.Invoke(null, new[] { selected });
+            }
+            Set(manager, "currentClearedCount", 17);
+            Call(manager, "OnMiniGameCleared");
+            var ending = Find("MainGameAllClear");
+            var button = Field<UnityEngine.UI.Button>(ending, "endingButton");
+            yield return WaitFor(() => button.isActiveAndEnabled && button.interactable);
+            yield return PointerClick(button);
+            yield return WaitFor(() => Property<object>(ending, "CurrentPhase").ToString() == "Ending");
+            var records = (RectTransform)Find("MainGameEnding").transform;
+            Assert.That(records.Find("Difficulty").GetComponent<TMPro.TMP_Text>().text, Is.EqualTo("난이도  어려움"));
+            Assert.That(records.Find("ClearDay").GetComponent<TMPro.TMP_Text>().text, Is.EqualTo("8일차 클리어"));
+            Assert.That(records.Find("Day1Time").GetComponent<TMPro.TMP_Text>().text, Is.EqualTo("01분 01초"));
+            Assert.That(records.Find("Day7Time").GetComponent<TMPro.TMP_Text>().text, Is.EqualTo("07분 07초"));
+            Assert.That(records.Find("Day7Stage").GetComponent<TMPro.TMP_Text>().text, Is.EqualTo("8번째"));
+            Assert.That(records.Find("Day7Title").GetComponent<TMPro.TMP_Text>().text, Is.EqualTo("물고기 헤엄치기"));
+            Assert.That(records.Find("Day7Result").GetComponent<TMPro.TMP_Text>().text, Is.EqualTo("'물고기 헤엄치기'에서 마지막 목숨을 잃었다"));
+            foreach (var label in records.GetComponentsInChildren<TMPro.TMP_Text>())
+                Assert.That(label.isTextOverflowing, Is.False, label.name);
+            Assert.That(records.Find("Day8Time").GetComponent<TMPro.TMP_Text>().text, Is.EqualTo("01분 43초"));
+            Assert.That(records.GetComponentsInChildren<UnityEngine.UI.RawImage>().Select(g => g.texture.name),
+                Is.EqualTo("10203".Select(d => "ui_2d_" + d)));
+            Time.timeScale = 0;
+            // 자동 재생 대기 중에는 키나 휠로 기록을 건너뛸 수 없습니다.
+            yield return Keys(Key.S);
+            yield return Keys();
+            InputSystem.QueueStateEvent(mouse, new MouseState { scroll = Vector2.down });
+            yield return null;
+            Assert.That(records.parent.Find("EndingScrollControls"), Is.Null);
+            yield return new WaitForSecondsRealtime(4.5f);
+            Assert.That(records.anchoredPosition.y, Is.Zero);
+            yield return WaitFor(() => records.anchoredPosition.y > 0);
+            float end = records.rect.height - ((RectTransform)records.parent).rect.height;
+            Assert.That(records.anchoredPosition.y, Is.LessThan(end));
+            yield return WaitFor(() => records.anchoredPosition.y >= end);
+            yield return new WaitForSecondsRealtime(.3f);
+            Assert.That(records.anchoredPosition.y, Is.EqualTo(end).Within(.1f));
+            var home = records.Find("HomeButton").GetComponent<UnityEngine.UI.Button>();
+            Assert.That(ButtonScreenPosition(home).y, Is.InRange(1f, Screen.height * .2f));
+            // 실제 입력을 섞어서 조작해도 고정된 스크롤바와 본문이 같은 위치를 가리켜야 합니다.
+            var controls = records.parent.Find("EndingScrollControls");
+            var bar = controls.GetComponentInChildren<UnityEngine.UI.Scrollbar>();
+            var up = controls.Find("Up").GetComponent<UnityEngine.UI.Button>();
+            var down = controls.Find("Down").GetComponent<UnityEngine.UI.Button>();
+            var upPosition = ButtonScreenPosition(up);
+            Assert.That(bar.value, Is.EqualTo(1f));
+            yield return Keys(Key.W);
+            yield return Keys();
+            Assert.That(records.anchoredPosition.y, Is.LessThan(end));
+            Assert.That(records.anchoredPosition.y, Is.EqualTo(end * bar.value).Within(.1f));
+            yield return Keys(Key.S);
+            yield return Keys();
+            Assert.That(records.anchoredPosition.y, Is.EqualTo(end).Within(.1f));
+            yield return PointerClick(up);
+            Assert.That(records.anchoredPosition.y, Is.LessThan(end));
+            Assert.That(ButtonScreenPosition(up), Is.EqualTo(upPosition));
+            yield return PointerClick(down);
+            Assert.That(records.anchoredPosition.y, Is.EqualTo(end).Within(.1f));
+            InputSystem.QueueStateEvent(mouse, new MouseState { scroll = Vector2.up });
+            yield return null;
+            yield return null;
+            Assert.That(bar.value, Is.LessThan(1f));
+            InputSystem.QueueStateEvent(mouse, new MouseState { scroll = Vector2.down });
+            yield return null;
+            yield return null;
+            Assert.That(bar.value, Is.EqualTo(1f).Within(.001f));
+            yield return Keys(Key.W);
+            yield return WaitFor(() => bar.value == 0);
+            yield return Keys();
+            Assert.That(records.anchoredPosition.y, Is.Zero);
+            yield return Keys(Key.S);
+            yield return WaitFor(() => bar.value == 1);
+            yield return Keys();
+            Assert.That(records.anchoredPosition.y, Is.EqualTo(end).Within(.1f));
+            Time.timeScale = 1;
+            DayTransition.GetMethod("BeginNewSession").Invoke(null, null);
         }
 
         // Shift를 누른 채 마지막 게임을 끝낸 경우에도 카메라를 복원하고, 진행 중이던 엄마를 중단해야 합니다.
@@ -775,7 +938,7 @@ namespace GE.MiniGames.PlayModeTests
             yield return Keys();
         }
 
-        private IEnumerator PointerClick(UnityEngine.UI.Button button)
+        private IEnumerator PointerClick(UnityEngine.UI.Button button, Vector2? screenPoint = null)
         {
             Assert.That(button.isActiveAndEnabled && button.interactable, Is.True,
                 $"{button.name} 버튼을 클릭할 수 없습니다. 활성={button.isActiveAndEnabled}, 상호작용={button.interactable}");
@@ -784,7 +947,7 @@ namespace GE.MiniGames.PlayModeTests
             Assert.That(module.isActiveAndEnabled, Is.True);
             Assert.That(module.leftClick.action.enabled, Is.True);
             Assert.That(module.leftClick.action.controls.Any(control => control.device == mouse), Is.True);
-            Vector2 position = ButtonScreenPosition(button);
+            Vector2 position = screenPoint ?? ButtonScreenPosition(button);
             InputSystem.QueueStateEvent(mouse, new MouseState { position = position });
             yield return null;
             yield return null;
@@ -838,6 +1001,8 @@ namespace GE.MiniGames.PlayModeTests
             yield return null;
         }
 
+        private static Type DayTransition => Type.GetType("MainGameDayTransition, Assembly-CSharp", true);
+        private static object CurrentRun => DayTransition.GetProperty("Run").GetValue(null);
         private static MonoBehaviour Find(string name) => Object.FindFirstObjectByType(Type.GetType(name + ", Assembly-CSharp", true)) as MonoBehaviour;
         private static T Field<T>(object target, string name) => (T)target.GetType().GetField(name, BindingFlags.NonPublic | BindingFlags.Instance).GetValue(target);
         private static T Property<T>(object target, string name) => (T)target.GetType().GetProperty(name).GetValue(target);

@@ -5,8 +5,8 @@ using UnityEngine.UI;
 // 졸음 게이지가 가득 차 잠들었을 때(EGameOverReason.FellAsleep) 게임오버 화면 위에 "눈을 몇 번 깜빡이다 잠드는" 장면을 보여 주고 다음 일차로 넘깁니다.
 //
 // 연결 계약
-// - MiniGameManager.GameOverTriggered만 구독합니다. 판정(PlayerDrowsiness)·timeScale 0·Retry 화면 표시는 기존 경로 그대로이며,
-//   이 컴포넌트는 GameOverOverlay의 마지막 자식(JumpscareView, 클릭을 받지 않는 RawImage)만 잠시 덮습니다. 그래서 R·Retry?로 건너뛸 수 있습니다.
+// - MiniGameManager.GameOverTriggered만 구독합니다. 판정(PlayerDrowsiness)·timeScale 0·실패 원인 화면 표시는 기존 경로 그대로이며,
+//   이 컴포넌트는 GameOverOverlay의 마지막 자식(JumpscareView, 클릭을 받지 않는 RawImage)만 잠시 덮습니다. 다음 일차까지 입력은 매니저가 잠급니다.
 // - 화면은 발각 점프스케어·목숨 소진 장면과 같은 연출 전용 카메라(JumpscareCamera)와 JumpscareView를 빌려 씁니다. 게임오버 원인이 달라 동시에 재생되지 않습니다.
 //   연출 카메라는 MainGame 카메라처럼 후처리가 켜져 있어 졸음 비네트(PlayerDrowsiness의 전역 Volume)가 그대로 보입니다.
 // - 눈꺼풀은 새 Image 없이 JumpscareView의 색(흰색 → 검정)으로 표현합니다.

@@ -260,7 +260,8 @@ namespace GE.Art.Editor
             selectorLayout.childForceExpandHeight = false;
             var leftArrow = TextButton("DifficultyLeftButton", difficultySelector, font, "<", 48f, screen.PreviousDifficulty);
             ((RectTransform)leftArrow.transform).sizeDelta = new Vector2(48f, 67.2f);
-            var difficultyButton = TextButton("DifficultyButton", difficultySelector, font, "보통", 48f, screen.StartSelectedDifficulty);
+            // 씬 재설치 시에도 로비와 엔딩의 첫 단계 표시명을 공유합니다.
+            var difficultyButton = TextButton("DifficultyButton", difficultySelector, font, MainGameDifficultySession.DisplayName(MainGameDifficulty.Normal), 48f, screen.StartSelectedDifficulty);
             ((RectTransform)difficultyButton.transform).sizeDelta = new Vector2(208f, 67.2f);
             difficultyButton.GetComponent<TMP_Text>().alignment = TextAlignmentOptions.Center;
             var arrow = TextButton("DifficultyArrowButton", difficultySelector, font, ">", 48f, screen.NextDifficulty);
@@ -270,15 +271,13 @@ namespace GE.Art.Editor
             TextButton("CreditsButton", menu, font, "크레딧", 48f, screen.OpenCredits);
             TextButton("QuitButton", menu, font, "게임 종료", 48f, screen.QuitGame);
 
-            // 설정 패널: 전체 음량
+            // 타이틀을 다시 만들어도 저장된 로비와 같은 두 설정 행과 조명 참조를 연결합니다.
             var settings = NewPanel("SettingsPanel", canvasGo.transform, font, "설정");
-            var volumeLabel = NewText("MasterVolumeLabel", settings, font, "전체 음량", 36f, TextColor, TextAlignmentOptions.Left);
-            Place(volumeLabel.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, 0.5f), new Vector2(-320f, 10f), new Vector2(220f, 50f));
-            var slider = NewSlider(settings);
-            Place((RectTransform)slider.transform, new Vector2(0.5f, 0.5f), new Vector2(0f, 0.5f), new Vector2(-90f, 10f), new Vector2(300f, 28f));
-            var volumeValue = NewText("MasterVolumeValue", settings, font, "100%", 34f, DimTextColor, TextAlignmentOptions.Right);
-            Place(volumeValue.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(1f, 0.5f), new Vector2(320f, 10f), new Vector2(120f, 50f));
-            UnityEventTools.AddPersistentListener(slider.onValueChanged, screen.SetMasterVolume);
+            var slider = NewSettingRow(settings, font, "MasterVolume", "전체 음량", 50f, 1f, screen.SetMasterVolume, out var volumeValue);
+            var brightness = NewSettingRow(settings, font, "Brightness", "밝기", -40f, RoomBrightness.DefaultValue, screen.SetBrightness, out var brightnessValue);
+            var moon = FindInScene(lobby, "Base/Directional Light");
+            var room = moon != null ? moon.GetComponent<RoomBrightness>() : null;
+            if (moon != null && room == null) room = moon.AddComponent<RoomBrightness>();
             AddCloseButton(settings, font, screen);
 
             // 크레딧 패널
@@ -310,6 +309,9 @@ namespace GE.Art.Editor
             so.FindProperty("creditsPanel").objectReferenceValue = credits.gameObject;
             so.FindProperty("masterVolumeSlider").objectReferenceValue = slider;
             so.FindProperty("masterVolumeValue").objectReferenceValue = volumeValue;
+            so.FindProperty("brightnessSlider").objectReferenceValue = brightness;
+            so.FindProperty("brightnessValue").objectReferenceValue = brightnessValue;
+            so.FindProperty("roomBrightness").objectReferenceValue = room;
             so.FindProperty("fadeOverlay").objectReferenceValue = fadeGroup;
             so.FindProperty("consoleGlow").objectReferenceValue = glow;
             so.ApplyModifiedPropertiesWithoutUndo();
@@ -366,28 +368,47 @@ namespace GE.Art.Editor
             return button;
         }
 
-        private static Slider NewSlider(Transform parent)
+        // 두 행은 같은 좌표와 색을 사용합니다. 값이 세 자리여도 손잡이와 겹치지 않게 오른쪽 칸을 분리합니다.
+        private static Slider NewSettingRow(RectTransform panel, TMP_FontAsset font, string key, string caption,
+            float y, float initial, UnityAction<float> changed, out TMP_Text value)
         {
-            var resources = new DefaultControls.Resources
-            {
-                standard = AssetDatabase.GetBuiltinExtraResource<Sprite>("UI/Skin/UISprite.psd"),
-                background = AssetDatabase.GetBuiltinExtraResource<Sprite>("UI/Skin/Background.psd"),
-                knob = AssetDatabase.GetBuiltinExtraResource<Sprite>("UI/Skin/Knob.psd"),
-            };
-            GameObject go = DefaultControls.CreateSlider(resources);
-            go.name = "MasterVolumeSlider";
-            go.transform.SetParent(parent, false);
+            var label = NewText(key + "Label", panel, font, caption, 36f, TextColor, TextAlignmentOptions.Left);
+            Place(label.rectTransform, Vector2.one * 0.5f, new Vector2(0f, 0.5f), new Vector2(-320f, y), new Vector2(184f, 50f));
+            value = NewText(key + "Value", panel, font, $"{Mathf.RoundToInt(initial * 100f)}%", 34f, DimTextColor, TextAlignmentOptions.Right);
+            Place(value.rectTransform, Vector2.one * 0.5f, new Vector2(1f, 0.5f), new Vector2(320f, y), new Vector2(108f, 50f));
+
+            // 둥근 기본 스프라이트 없이 사각형을 사용합니다. 보이는 트랙보다 넓은 영역에서 클릭과 드래그를 받습니다.
+            var go = DefaultControls.CreateSlider(new DefaultControls.Resources());
+            go.name = key + "Slider";
+            go.transform.SetParent(panel, false);
+            Place((RectTransform)go.transform, Vector2.one * 0.5f, new Vector2(0f, 0.5f), new Vector2(-124f, y), new Vector2(320f, 44f));
+            go.AddComponent<Image>().color = Color.clear;
             var slider = go.GetComponent<Slider>();
-            slider.minValue = 0f;
-            slider.maxValue = 1f;
-            slider.value = 1f;
-            foreach (var image in go.GetComponentsInChildren<Image>(true))
-            {
-                if (image.name == "Background") image.color = new Color(0.22f, 0.22f, 0.27f);
-                else if (image.name == "Fill") image.color = new Color(0.85f, 0.75f, 0.55f);
-                else if (image.name == "Handle") image.color = TextColor;
-            }
+            var background = go.transform.Find("Background").GetComponent<Image>();
+            var fill = slider.fillRect.GetComponent<Image>();
+            var handle = slider.handleRect.GetComponent<Image>();
+            background.type = fill.type = handle.type = Image.Type.Simple;
+            background.color = new Color(0.22f, 0.22f, 0.27f);
+            fill.color = new Color(0.85f, 0.75f, 0.55f);
+            handle.color = TextColor;
+            // 양 끝에서도 정사각형 손잡이가 트랙 안에 남고 채움의 끝점은 손잡이 중심을 따릅니다.
+            SetBarRect(background.rectTransform, 0f, 20f);
+            SetBarRect((RectTransform)slider.fillRect.parent, -28f, 20f);
+            SetBarRect((RectTransform)slider.handleRect.parent, -28f, 28f);
+            slider.fillRect.offsetMin = new Vector2(-14f, 0f);
+            slider.fillRect.offsetMax = Vector2.zero;
+            slider.handleRect.sizeDelta = new Vector2(28f, 0f);
+            slider.SetValueWithoutNotify(initial);
+            UnityEventTools.AddPersistentListener(slider.onValueChanged, changed);
             return slider;
+        }
+
+        private static void SetBarRect(RectTransform rect, float widthDelta, float height)
+        {
+            rect.anchorMin = new Vector2(0f, 0.5f);
+            rect.anchorMax = new Vector2(1f, 0.5f);
+            rect.anchoredPosition = Vector2.zero;
+            rect.sizeDelta = new Vector2(widthDelta, height);
         }
 
         private static TextMeshProUGUI NewText(string name, Transform parent, TMP_FontAsset font, string value, float size, Color color, TextAlignmentOptions alignment)

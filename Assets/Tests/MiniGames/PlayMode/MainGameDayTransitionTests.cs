@@ -101,17 +101,30 @@ namespace GE.MiniGames.PlayModeTests
         }
 
         [UnityTest]
-        public IEnumerator Retry_ShowsDayTwoAndThree_AndDuplicateClicksCountOnlyOnce()
+        public IEnumerator AutomaticRestart_ShowsDayTwoAndThree_AndIgnoresClicks()
         {
             yield return WaitFor(() => !Property<bool>(manager, "IsTransitioning"));
+            // 실제 씬 재시작과 timeScale 0 구간을 지나도 첫날 시작점과 일차별 기록이 남아야 합니다.
+            var run = TransitionType.GetProperty("Run").GetValue(null);
+            var days = Property<IList>(run, "Days");
+            double beforePause = Time.realtimeSinceStartupAsDouble;
+            Time.timeScale = 0;
+            yield return new WaitForSecondsRealtime(1.1f);
+            Time.timeScale = 1;
             for (int expected = 2; expected <= 3; expected++)
             {
                 var reason = Enum.Parse(Type.GetType("EGameOverReason, Assembly-CSharp", true), "CaughtByMother");
                 Call(manager, "TriggerGameOver", reason);
+                Assert.That(days.Count, Is.EqualTo(expected - 1));
+                Assert.That(Property<int>(days[expected - 2], "Day"), Is.EqualTo(expected - 1));
+                Assert.That(Property<bool>(days[expected - 2], "Cleared"), Is.False);
                 var oldManager = manager;
                 var button = Field<UnityEngine.UI.Button>(manager, "gameOverRetryButton");
                 button.onClick.Invoke();
                 button.onClick.Invoke();
+                // 2회 클릭으로는 연출을 건너뛰지 못하고, 자동 전환에서만 일차가 올라갑니다.
+                Assert.That(CurrentDay, Is.EqualTo(expected - 1));
+                yield return WaitFor(() => CurrentDay == expected);
                 Assert.That(CurrentDay, Is.EqualTo(expected));
                 Assert.That(Field<TMPro.TMP_Text>(transition, "dayText").text, Is.EqualTo($"{expected}일차"));
                 Assert.That(Field<CanvasGroup>(transition, "fadeGroup").alpha, Is.EqualTo(1f));
@@ -120,11 +133,16 @@ namespace GE.MiniGames.PlayModeTests
                 yield return WaitFor(() => Phase == "Holding");
                 Assert.That(Property<int>(transition, "DisplayedDay"), Is.EqualTo(expected));
                 Assert.That(Field<TMPro.TMP_Text>(transition, "dayText").text, Is.EqualTo($"{expected}일차"));
-                Assert.That(Property<int>(manager, "CurrentLives"), Is.EqualTo(3));
+                Assert.That(Property<int>(manager, "CurrentLives"), Is.EqualTo(Property<int>(manager, "StartingLives")));
                 Assert.That(Property<int>(manager, "CurrentClearedCount"), Is.Zero);
                 Assert.That(Field<MiniGameController>(manager, "currentMiniGameController").KeyboardInputEnabled, Is.False);
                 yield return WaitFor(() => !Property<bool>(manager, "IsTransitioning"));
             }
+            Assert.That(TransitionType.GetProperty("Run").GetValue(null), Is.SameAs(run));
+            double end = Time.realtimeSinceStartupAsDouble;
+            Call(run, "EndDay", 18, true, end, "스네이크", string.Empty);
+            Assert.That(Property<long>(run, "TotalSeconds"), Is.GreaterThanOrEqualTo((long)(end - beforePause) + 2));
+            Assert.That(Property<long>(days[2], "Seconds"), Is.LessThan(Property<long>(run, "TotalSeconds")));
             // 새 세션 시작은 누적 Retry와 분리되어 다시 1일차가 됩니다.
             TransitionType.GetMethod("BeginNewSession").Invoke(null, null);
             Assert.That(CurrentDay, Is.EqualTo(1));

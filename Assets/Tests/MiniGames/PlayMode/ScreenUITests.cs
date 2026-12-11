@@ -33,15 +33,27 @@ namespace GE.MiniGames.PlayModeTests
         }
         // 하트는 메인 캔버스, 진행도는 미니게임 카메라에 있으므로 최종 화면 좌표로 비교합니다.
         [UnityTest]
-        public IEnumerator MainGame_HeartsAlignWithGoalDigitsAndClearProgressBars()
+        public IEnumerator MainGame_HeartsAlignWithGoalDigitsAndClearProgressBars(
+            [Values("Normal", "Hard", "Hardcore")] string difficulty)
         {
-            yield return SceneManager.LoadSceneAsync("MainGame",LoadSceneMode.Single);
+            // 테스트 순서와 무관하게 세 가지 시작 목숨 수로 실제 씬을 열고, 선택값은 원래대로 돌립니다.
+            var session=Type.GetType("MainGameDifficultySession, Assembly-CSharp",true);
+            var selected=session.GetProperty("Selected").GetValue(null);
+            var select=session.GetMethod("Select");
+            try
+            {
+                select.Invoke(null,new[]{Enum.Parse(selected.GetType(),difficulty)});
+                yield return SceneManager.LoadSceneAsync("MainGame",LoadSceneMode.Single);
+            }
+            finally { select.Invoke(null,new[]{selected}); }
             var manager=Find("MiniGameManager");
             var director=Find("MainGameEventDirector");
             director.GetType().GetMethod("StopEvents").Invoke(director,null);
             yield return Wait(()=>!Property<bool>(manager,"IsTransitioning") && Property<bool>(manager,"IsMiniGameActive"));
             var hearts=Field<RawImage[]>(Find("MainGameArtworkHUD"),"hearts");
-            foreach(string scene in new[]{"MiniGame03","MiniGame08","MiniGame02","MiniGame04","MiniGame16"})
+            int slots=Property<int>(manager,"StartingLives");
+            Assert.That(slots,Is.EqualTo(difficulty=="Normal" ? 4 : difficulty=="Hard" ? 3 : 1));
+            foreach(string scene in new[]{"MiniGame03","MiniGame08","MiniGame02","MiniGame04","MiniGame16","MiniGame18"})
             {
                 Assert.That((bool)manager.GetType().GetMethod("TryLoadMiniGameForDevelopment").Invoke(manager,new object[]{scene}),Is.True);
                 yield return Wait(()=>!Property<bool>(manager,"IsTransitioning"));
@@ -52,7 +64,8 @@ namespace GE.MiniGames.PlayModeTests
                 var camera=ui.surface.GetComponent<Canvas>().worldCamera;
                 Vector2 FieldPoint(Vector2 p) => RectTransformUtility.WorldToScreenPoint(camera,ui.field.TransformPoint(p));
                 float unit=FieldPoint(Vector2.right).x-FieldPoint(Vector2.zero).x;
-                var heart=hearts.Last().rectTransform;
+                var heart=hearts[slots-1].rectTransform;
+                Assert.That(hearts.Count(h=>h.gameObject.activeInHierarchy),Is.EqualTo(slots));
                 Assert.That(heart.gameObject.activeInHierarchy,Is.True);
                 if(ui.pixelBarFill!=null)
                 {
@@ -60,6 +73,17 @@ namespace GE.MiniGames.PlayModeTests
                     float start=RectTransformUtility.WorldToScreenPoint(camera,track.TransformPoint(track.rect.min)).x;
                     float end=RectTransformUtility.WorldToScreenPoint(null,heart.TransformPoint(heart.rect.max)).x;
                     Assert.That((start-end)/unit,Is.GreaterThanOrEqualTo(2),scene);
+                    // 네 칸에서만 배치가 달라지며 18번은 중앙, 나머지 세 게임은 기존 길이를 유지합니다.
+                    if(scene=="MiniGame18")
+                    {
+                        Assert.That(track.anchoredPosition.x,Is.Zero);
+                        Assert.That(track.rect.width,Is.EqualTo(slots==4 ? 30f : 40f));
+                    }
+                    else
+                    {
+                        Assert.That(track.rect.width,Is.EqualTo(60));
+                        Assert.That(track.anchoredPosition.x,Is.EqualTo(slots==4 ? 15f : 9f));
+                    }
                 }
                 else
                 {

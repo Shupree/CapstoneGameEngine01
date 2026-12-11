@@ -20,6 +20,8 @@ public sealed class MainGameDayTransition : MonoBehaviour
 
     private static int currentDay = 1;
     public static int CurrentDay => currentDay;
+    // MainGame 씬이 일차마다 파괴되어도 같은 플레이의 기록은 누적합니다.
+    public static MainGameRunRecord Run { get; private set; } = new MainGameRunRecord();
     public int DisplayedDay { get; private set; }
     public TransitionPhase Phase => phase;
     public bool IsPlaying => IsConfigured && phase != TransitionPhase.Completed;
@@ -30,7 +32,11 @@ public sealed class MainGameDayTransition : MonoBehaviour
     private static void ResetForApplicationStart() => BeginNewSession();
 
     // 로비에서 새 게임으로 들어갈 때만 호출합니다. Retry는 이 초기화 대신 AdvanceDay를 사용합니다.
-    public static void BeginNewSession() => currentDay = 1;
+    public static void BeginNewSession()
+    {
+        currentDay = 1;
+        Run = new MainGameRunRecord();
+    }
 
     // 중복 요청을 차단한 MiniGameManager.RestartMainGame만 한 번 호출해야 합니다.
     public static void AdvanceDay()
