@@ -18,8 +18,15 @@ public class MiniGameManager : SingletonMono<MiniGameManager>
     [SerializeField] private int currentClearedCount = 0;
 
     [Header("MainGame Lives")]
-    [SerializeField, Min(1)] private int startingLives = 3;
-    [SerializeField] private int currentLives = 3;
+    // 시작 목숨은 로비에서 확정한 난이도(MainGameDifficultySession)로 고릅니다. Retry는 같은 난이도라 같은 수로 다시 시작합니다.
+    [Tooltip("보통 난이도의 시작 목숨입니다.")]
+    [SerializeField, Min(1)] private int startingLives = 4;
+    [Tooltip("어려움 난이도의 시작 목숨입니다.")]
+    [SerializeField, Min(1)] private int hardStartingLives = 3;
+    [Tooltip("하드코어 난이도의 시작 목숨입니다.")]
+    [SerializeField, Min(1)] private int hardcoreStartingLives = 1;
+    [SerializeField] private int currentLives = 4;
+    private int appliedStartingLives = 4;
 
     [Header("MainGame Game Over UI")]
     [Tooltip("MainGame 하이어라키에 배치한 전체 화면 게임오버 Image입니다.")]
@@ -61,6 +68,8 @@ public class MiniGameManager : SingletonMono<MiniGameManager>
     // 게임오버 요약 등 화면 표시용 조회. 목표 판정은 기존 OnMiniGameCleared가 그대로 담당합니다.
     public int TotalMiniGamesToClear => totalMiniGamesToClear;
     public int CurrentLives => currentLives;
+    /// <summary>이번 MainGame의 시작 목숨(난이도별)입니다. 하트 HUD가 표시할 칸 수로 조회합니다.</summary>
+    public int StartingLives => appliedStartingLives;
     public bool IsGameOver => isGameOver;
     public bool IsGameFinished { get; private set; }
     public EGameOverReason GameOverReason => gameOverReason;
@@ -123,7 +132,13 @@ public class MiniGameManager : SingletonMono<MiniGameManager>
 
         // MainGame을 새로 생성할 때마다 진행도와 목숨을 초기화합니다. 미니게임 로컬 재시도에는 적용하지 않습니다.
         currentClearedCount = 0;
-        currentLives = Mathf.Max(1, startingLives);
+        appliedStartingLives = Mathf.Max(1, MainGameDifficultySession.Selected switch
+        {
+            MainGameDifficulty.Hard => hardStartingLives,
+            MainGameDifficulty.Hardcore => hardcoreStartingLives,
+            _ => startingLives,
+        });
+        currentLives = appliedStartingLives;
         ResetMiniGamePool();
         RefreshPauseOverlay();
         if (gameOverOverlay != null) gameOverOverlay.SetActive(false);
@@ -507,7 +522,7 @@ public class MiniGameManager : SingletonMono<MiniGameManager>
 
         lastFailedRunId = currentMiniGameController.RunId;
         currentLives = Mathf.Max(0, currentLives - 1);
-        Debug.Log($"[MainGame] 미니게임 실패: 남은 목숨 {currentLives}/{startingLives}");
+        Debug.Log($"[MainGame] 미니게임 실패: 남은 목숨 {currentLives}/{appliedStartingLives}");
         LivesChanged?.Invoke(currentLives);
         if (currentLives == 0)
         {

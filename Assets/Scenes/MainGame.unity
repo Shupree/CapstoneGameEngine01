@@ -8385,6 +8385,7 @@ MonoBehaviour:
   - {fileID: 1067411284}
   - {fileID: 479601452}
   - {fileID: 108497132}
+  - {fileID: 2080931085}
   heartMaterial: {fileID: 2100000, guid: a13f00e575ede1943974a035a95c460c, type: 2}
   wobbleStart: 0.6
   maxScreenWobble: 0.3
@@ -13669,7 +13670,6 @@ MonoBehaviour:
   rustleSource: {fileID: 951161926}
   breathingSource: {fileID: 1428323960}
   breathingFadeInSeconds: 0.8
-  breathHoldSeconds: 0.25
   breathingFadeOutSeconds: 0.3
 --- !u!1 &1298716714 stripped
 GameObject:
@@ -14586,8 +14586,10 @@ MonoBehaviour:
   - MiniGame18
   totalMiniGamesToClear: 18
   currentClearedCount: 0
-  startingLives: 3
-  currentLives: 3
+  startingLives: 4
+  hardStartingLives: 3
+  hardcoreStartingLives: 1
+  currentLives: 4
   gameOverOverlay: {fileID: 199775528}
   gameOverRetryButton: {fileID: 61983013}
   dayTransition: {fileID: 828119315}
@@ -14642,6 +14644,7 @@ MonoBehaviour:
   - {fileID: 1067411284}
   - {fileID: 479601452}
   - {fileID: 108497132}
+  - {fileID: 2080931085}
   heartFull: {fileID: 2800000, guid: fa2df832e1a28f9468b9e046f9ea4998, type: 3}
   heartEmpty: {fileID: 2800000, guid: db0b49aa63203a4458c3b990363f3bc8, type: 3}
   console: {fileID: 0}
@@ -14941,12 +14944,13 @@ RectTransform:
   - {fileID: 1067411283}
   - {fileID: 479601451}
   - {fileID: 108497131}
+  - {fileID: 2080931084}
   m_Father: {fileID: 92441795}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 1}
   m_AnchorMax: {x: 0, y: 1}
   m_AnchoredPosition: {x: 18, y: -18}
-  m_SizeDelta: {x: 228, y: 64}
+  m_SizeDelta: {x: 304, y: 64}
   m_Pivot: {x: 0, y: 1}
 --- !u!1 &1446632201
 GameObject:
@@ -21334,6 +21338,78 @@ Light:
   m_LightUnit: 1
   m_LuxAtDistance: 1
   m_EnableSpotReflector: 1
+--- !u!1 &2080931083
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 2080931084}
+  - component: {fileID: 2080931086}
+  - component: {fileID: 2080931085}
+  m_Layer: 5
+  m_Name: Heart 3
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!224 &2080931084
+RectTransform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2080931083}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 1441247348}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+  m_AnchorMin: {x: 0, y: 1}
+  m_AnchorMax: {x: 0, y: 1}
+  m_AnchoredPosition: {x: 228, y: 0}
+  m_SizeDelta: {x: 64, y: 64}
+  m_Pivot: {x: 0, y: 1}
+--- !u!114 &2080931085
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2080931083}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 1344c3c82d62a2a41a3576d8abb8e3ea, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.RawImage
+  m_Material: {fileID: 0}
+  m_Color: {r: 1, g: 1, b: 1, a: 1}
+  m_RaycastTarget: 0
+  m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
+  m_Maskable: 1
+  m_OnCullStateChanged:
+    m_PersistentCalls:
+      m_Calls: []
+  m_Texture: {fileID: 2800000, guid: fa2df832e1a28f9468b9e046f9ea4998, type: 3}
+  m_UVRect:
+    serializedVersion: 2
+    x: 0
+    y: 0
+    width: 1
+    height: 1
+--- !u!222 &2080931086
+CanvasRenderer:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2080931083}
+  m_CullTransparentMesh: 1
 --- !u!1001 &2082168066
 PrefabInstance:
   m_ObjectHideFlags: 0

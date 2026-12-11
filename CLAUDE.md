@@ -35,7 +35,7 @@
 ```text
 Lobby(타이틀 화면)
 → TitleScreen.StartGame() (게임 시작 버튼, 난이도 선택 펼침)
-→ 난이도 선택 표시 → TitleScreen.StartSelectedDifficulty() (보통/어려움 확정, 검은 페이드)
+→ 난이도 선택 표시 → TitleScreen.StartSelectedDifficulty() (보통/어려움/하드코어 확정, 검은 페이드)
 → MenuManager.NextScene()
 → MainGame 로드
 → MiniGameManager.Start()
@@ -83,7 +83,7 @@ Lobby(타이틀 화면)
 | `Assets/Scripts/Commons/ComEnum.cs` | `ESceneType`, 확장 가능한 패배 원인 `EGameOverReason`. |
 | `Assets/Scripts/MainGame/MainGameEventDirector.cs` | 이벤트 완료 뒤 대기, 기본 가중치와 발생 이력으로 선택. 실제 시작 성공마다 다음 확률을 기본 4%p 줄이고 1% 하한·합계 100%를 보장한다. 동시 실행 방지와 숨김 상태 기반 공통 발각 판정을 담당한다. |
 | `Assets/Scripts/MainGame/MainGameEventBase.cs` | 개별 이벤트의 실행·완료·취소·발각 구간 계약. 새로운 이벤트는 이 타입을 상속해 Director 목록에 등록한다. `ApplyDifficulty`는 필요한 시간만 초기화할 때 사용한다. |
-| `Assets/Scripts/MainGame/MainGameDifficulty.cs`, `MainGameDifficultyProfile.cs` | 로비 확정 난이도와 어려움 전용 설정. 보통은 기존 씬 값을 보존하고 어려움은 `Assets/Settings/MainGame/HardDifficulty.asset`을 Director의 Awake에서 최초 예약 전에 적용한다. Retry는 난이도를 유지한다. 어려움 설정을 보통 씬에 덮어 저장하지 않는다. 미니게임·목숨·클리어 목표는 공통이다. |
+| `Assets/Scripts/MainGame/MainGameDifficulty.cs`, `MainGameDifficultyProfile.cs` | 로비 확정 난이도와 어려움 전용 설정. 보통은 기존 씬 값을 보존하고 어려움은 `Assets/Settings/MainGame/HardDifficulty.asset`을 Director의 Awake에서 최초 예약 전에 적용한다. Retry는 난이도를 유지한다. 어려움 설정을 보통 씬에 덮어 저장하지 않는다. 하드코어는 어려움 설정에 목숨 1개다(`UsesHardProfile`). 시작 목숨은 난이도별(보통 4·어려움 3·하드코어 1, 매니저 Inspector)이고 미니게임·클리어 목표는 공통이다. 로비는 `<`/`>` 화살표로 한 단계씩 바꾸며 끝 단계의 화살표는 숨긴다. |
 | `Assets/Scripts/MainGame/MotherDoorVisitEvent.cs` | 발걸음 → 문 열기 → 침대 관찰 → 퇴장 → 문 닫기의 순서와 발각 시간. |
 | `Assets/Scripts/MainGame/MotherDoorRushEvent.cs` | 같은 문 방문 경고 → 완전 개방 뒤 뜸 → 빠른 왕복·짧은 관찰. 별도 가중치 항목이며 공용 배우·문·경로를 사용한다. |
 | `Assets/Scripts/MainGame/MotherWindowPeekEvent.cs` | 노크 두 번 → 무음 개방 → 수평 상체·얼굴을 방 안으로 들이밀기(생성 클립 `Peek` 자세) → 퇴장 → 무음 닫힘. 표시 시작부터 완전 닫힘까지 발각 구간이다. |
@@ -99,7 +99,7 @@ Lobby(타이틀 화면)
 | `Assets/Scripts/MainGame/PlayerDrowsiness.cs`, `FallAsleepScene.cs`, `Assets/_Art/Editor/DrowsinessBuilder.cs` | 졸음 게이지와 잠드는 장면. `MainGameEvents/Drowsiness`의 `PlayerDrowsiness`는 Shift 숨김 동안 차고(기본 20초에 가득, Director 이벤트 실행 중에는 0.25배) 게임기를 든 동안 천천히 빠진다(60초). 전역 시간이라 게임오버·일차 전환 중에는 멈추고 새 MainGame마다 0이다. 표시는 UI 없이 검은 Vignette 전역 Volume(우선순위 30, `DrowsinessProfile.asset`) 가중치(50%까지 옅게, 이후 급격히)와 블러·울렁거림이다. 블러는 비네트 곡선을 따르며 화면 가장자리부터 흐리고(중앙은 또렷), 울렁거림은 60%부터 따로 늘어난다. 미니게임 화면은 `RetroScreenMiniGameApplier.SetDrowsyEffect`로 레트로 패스 안에서 블러·출렁임·비네트를 넣고(색·viewport·하트 위치 불변, 플레이 불이익), 목숨 하트는 졸음 동안만 `UI/GE/DrowsyBlur` 머티리얼 사본으로 같은 효과를 받는다(하트 코드 불변). 방은 `Drowsiness/Blur`의 `Retro Screen` blur로 흐리며 Lens Distortion 출렁임은 게임기를 내린 만큼만 넣는다. 가득 차면 `TriggerGameOver(EGameOverReason.FellAsleep)`를 한 번 요청한다. `MainGameEvents/FallAsleepScene`은 `FellAsleep`에만 점프스케어의 `JumpscareCamera`·`JumpscareView`를 빌려 깜빡임(`JumpscareView` 색)·고개 처짐 뒤 원인 화면(`GameOverCauseScreen`)을 거쳐 다음 일차를 시작한다(R·`Retry?`로 건너뜀). 게임기는 `SetForceLowered`로 내린 채 둔다. 숨김·발각 판정은 바꾸지 않는다. 배치는 `Tools > Art > Place Drowsiness`(저장 안 함). |
 | `Assets/Scripts/MainGame/GameOverSummary.cs`, `DayTransitionClock.cs`, `DetectionWarningVignette.cs`, `HallwayDoorLight.cs`, `Assets/_Art/Editor/MainGameFeedbackBuilder.cs` | 상태를 읽기만 하는 피드백 연출. 게임오버 화면 사망 원인 아래 `N일차 · 클리어 n/18`(`GameOverOverlay/Game over summary`, 목표 수는 매니저의 읽기 전용 `TotalMiniGamesToClear`), 일차 화면 아래 깜빡이는 밤 시계(`DayTransitionCanvas/ClockText`), Shift 숨김 중 발각 구간의 붉은 Vignette 전역 Volume 맥동(`MainGameEvents/DetectionWarningVignette`), 방문 아래 틈 불빛(`MainGameEvents/HallwayDoorLight`, 엄마가 올 때 자동 점등은 `Glow On Approach`로 기본 꺼짐, 목숨 소진 장면도 `Light Door Gap`으로 기본 끔). 사망 원인 문구(`사망 원인 · 엄마에게 발각`/`목숨 소진`/`잠들어 버림`)는 `MainGameArtworkHUD`가 쓰며 어떤 엄마 이벤트인지는 표시하지 않는다. 추가 UI는 Text뿐이고 Image는 없다. 배치는 `Tools > Art > Place MainGame Feedback FX`(저장 안 함, 도구가 만든 오브젝트만 재생성). |
 | `Assets/Scripts/MainGame/MainGameAmbience.cs`, `Assets/_Art/Editor/RoomAmbienceBuilder.cs` | `MainGameEvents/RoomAmbience`의 방 환경음 루프 4층(방 공기음 2D·창밖 풀벌레·복도 냉장고·책상 시계, 모두 MainEvent). 공용 목록 ID `AmbienceRoomTone·Crickets·Fridge·Clock`에서 음원을 받고, 시작 2초 페이드 인, 게임오버·목표 달성 시 0.4초(unscaled) 페이드 아웃한다. 상태 조회만 하며 Tab·Shift에 반응하지 않는다. 층별 크기는 자식 AudioSource, 배치는 `Tools > Art > Place Room Ambience`(저장 안 함). |
-| `Assets/Scripts/MainGame/PlayerFoley.cs`, `Assets/_Art/Editor/PlayerFoleyBuilder.cs` | `MainGameEvents/PlayerFoley`의 주인공 동작음(MainEvent, 2D). 숨김 상태가 바뀐 프레임에 이불 바스락(`PlayerBlanketLower`/`Raise`)을 한 번 내고, 숨긴 동안 숨소리(`PlayerBreathing`)를 반복한다. Director의 발각 구간에는 숨을 참듯 0.25초에 줄인다. 상태 조회만 하며 숨김·발각 판정과 게임기 연출을 바꾸지 않는다. 게임오버·완료로 풀릴 때는 바스락을 내지 않는다. 배치는 `Tools > Art > Place Player Foley`(저장 안 함). |
+| `Assets/Scripts/MainGame/PlayerFoley.cs`, `Assets/_Art/Editor/PlayerFoleyBuilder.cs` | `MainGameEvents/PlayerFoley`의 주인공 동작음(MainEvent, 2D). 숨김 상태가 바뀐 프레임에 이불 바스락(`PlayerBlanketLower`/`Raise`)을 한 번 내고, 숨긴 상태에서 엄마가 와 있을 때(Director의 발각 구간)만 숨소리(`PlayerBreathing`)를 반복한다. 상태 조회만 하며 숨김·발각 판정과 게임기 연출을 바꾸지 않는다. 게임오버·완료로 풀릴 때는 바스락을 내지 않는다. 배치는 `Tools > Art > Place Player Foley`(저장 안 함). |
 | `Assets/Scripts/MainGame/GameOverCauseScreen.cs`, `Assets/_Art/Editor/GameOverCauseBuilder.cs` | `MainGameEvents/GameOverCause`. 게임오버 화면의 `GameOverOverlay/Game over cause` Text(사망 원인과 요약 사이)에 이 판이 끝난 이유를 한 줄로 쓴다. 엄마 발각은 어떤 등장에 들켰는지(Inspector `Event Causes` 목록: 문 방문·돌진·창문·옷장·모니터·천장, 없으면 `엄마에게 들켰다`), 목숨 소진은 마지막 목숨을 잃은 미니게임 제목(로드된 `MiniGame##` 씬의 `MiniGameScreenUI.startTitle`), 잠듦은 고정 문구다. 발각 대상은 Director가 이벤트를 먼저 정리해도 되도록 직전 프레임의 `ActiveEvent`를 기억해 쓴다. 세 게임오버 연출(점프스케어·목숨 소진·잠듦)이 끝나면 원인 화면을 `Hold Seconds`(4초, 실제 시간) 보여 준 뒤 `RestartMainGame()`으로 다음 일차를 시작한다(`Auto Advance`로 끔, 그 전에 R·`Retry?`로 넘어갈 수 있음). 목숨 소진·잠드는 장면은 `Advance To Next Day`를 꺼 이 화면을 거친다. 재시작이 확정돼 일차 화면이 준비되면(`Phase == Prepared`) 오버레이를 끈다. 두 Canvas의 정렬 순서가 같아(32767) 검은 일차 화면 위에 Retry 화면이 잠깐 남던 문제를 막기 위해서다. 판정·`timeScale`·매니저 코드는 바꾸지 않는다. 배치는 `Tools > Art > Place Game Over Cause`(Feedback FX·점프스케어·목숨 소진·졸음 도구 다음, 저장 안 함). |
 | `Assets/Scripts/MainGame/ScreenTransitionAudio.cs`, `Assets/_Art/Editor/ScreenTransitionAudioBuilder.cs` | `MainGameEvents/ScreenTransitionAudio`의 화면 전환 소리(2D). 일차 문구가 보이는 동안 시계 소리(`TransitionDayClock`, UI)를 재생하고 페이드에 맞춰 줄인다. 게임오버 스팅어(`GameOverStinger`, GameOver)는 세 게임오버 연출(점프스케어·목숨 소진·잠듦)이 끝나 원인 화면이 드러날 때 한 번 낸다(연출 중 R·`Retry?`로 넘어가 재시작 중이면 내지 않음). 상태 조회만 하며 전환 시간·판정·오버레이를 바꾸지 않는다. 배치는 `Tools > Art > Place Screen Transition Audio`(저장 안 함). |
 | `Assets/Scripts/MainGame/MainGameHeartbeat.cs` | Shift 숨김 동안 심장 소리를 반복하고 Director의 발각 구간에 따라 음량만 바꾼다. 발각 판정을 하지 않는다. |
@@ -176,7 +176,7 @@ Lobby(타이틀 화면)
 
 ## 7. 목숨·게임오버·전체 재시작
 
-- 기본 목숨은 `startingLives = 3`, 현재 목숨은 매니저의 `currentLives` 정수로 관리한다. 외부 조회는 `CurrentLives`를 사용한다.
+- 시작 목숨은 로비 난이도로 정한다(보통 `startingLives = 4`, 어려움 `hardStartingLives = 3`, 하드코어 `hardcoreStartingLives = 1`). 현재 목숨은 매니저의 `currentLives` 정수로 관리한다. 외부 조회는 `CurrentLives`, 이번 시작 목숨은 `StartingLives`를 사용한다. 하트 HUD는 4칸 중 시작 목숨 칸만 보인다.
 - 유효한 실패 한 번에 `OnMiniGameFailed()`에서 1개만 차감한다. 미니게임이 별도로 목숨을 차감하지 않는다.
 - 목숨이 남으면 같은 씬에서 R 재시도를 허용한다. 다음 미니게임으로 자동 넘어가거나 전체 MainGame을 리셋하지 않는다.
 - 목숨이 0개면 `TriggerGameOver(EGameOverReason.LivesDepleted)`로 진입한다.
@@ -302,7 +302,7 @@ Unity Test Runner의 주요 테스트는 다음과 같다.
 4. 실패 한 번에 목숨이 정확히 하나 줄고, 중복·지난 결과는 반영되지 않는다.
 5. 목숨이 남으면 R로 같은 게임을 재시도하며 목숨·전체 진행도는 유지된다.
 6. 세 번째 실패 시 전체 화면 게임오버가 표시되고 R 또는 `Retry?` 클릭으로 재시작한다.
-7. Retry 후 기존 MainGame 오브젝트와 Additive 씬이 제거되고, 새 실행은 목숨 3개·클리어 수 0으로 시작한다.
+7. Retry 후 기존 MainGame 오브젝트와 Additive 씬이 제거되고, 새 실행은 난이도별 시작 목숨(보통 4)·클리어 수 0으로 시작한다.
 8. 엄마 발각에 해당하는 공통 진입점과 로딩 중 게임오버도 같은 종료·재시작 경로를 따른다.
 9. 미니게임 단독 실행과 다른 게임으로의 전환도 유지된다.
 

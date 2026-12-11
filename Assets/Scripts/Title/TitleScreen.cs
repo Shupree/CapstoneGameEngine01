@@ -16,6 +16,15 @@ public sealed class TitleScreen : MonoBehaviour
     [SerializeField] private CanvasGroup mainMenu;
     [SerializeField] private GameObject difficultySelector;
     [SerializeField] private TMP_Text difficultyLabel;
+    [Tooltip("난이도를 낮추는 왼쪽 화살표(<). 더 낮출 수 없으면 숨깁니다.")]
+    [SerializeField] private Button previousDifficultyButton;
+    [Tooltip("난이도를 높이는 오른쪽 화살표(>). 더 높일 수 없으면 숨깁니다.")]
+    [SerializeField] private Button nextDifficultyButton;
+    [Tooltip("어려움 이름 글자색입니다. 보통은 씬에 저장된 원래 글자색을 씁니다.")]
+    [SerializeField] private Color hardLabelColor = new Color(1f, 0.55f, 0.78f);
+    [Tooltip("하드코어 이름 글자색입니다.")]
+    [SerializeField] private Color hardcoreLabelColor = new Color(1f, 0.22f, 0.22f);
+    private Color normalLabelColor = Color.white;
     private MainGameDifficulty selectedDifficulty;
     public MainGameDifficulty SelectedDifficulty => selectedDifficulty;
 
@@ -63,6 +72,7 @@ public sealed class TitleScreen : MonoBehaviour
             fadeOverlay.blocksRaycasts = false;
         }
         CloseAllPanels();
+        if (difficultyLabel != null) normalLabelColor = difficultyLabel.color;
         selectedDifficulty = MainGameDifficulty.Normal;
         UpdateDifficultyLabel();
     }
@@ -97,11 +107,17 @@ public sealed class TitleScreen : MonoBehaviour
         if (difficultySelector != null) difficultySelector.SetActive(true);
     }
 
-    public void ToggleDifficulty()
+    // 왼쪽(<)은 한 단계 낮추고 오른쪽(>)은 한 단계 높입니다. 끝 단계에서는 해당 화살표가 숨겨져 눌리지 않습니다.
+    public void PreviousDifficulty() => StepDifficulty(-1);
+    public void NextDifficulty() => StepDifficulty(1);
+
+    private void StepDifficulty(int direction)
     {
         if (InputLocked) return;
+        int next = (int)selectedDifficulty + direction;
+        if (next < (int)MainGameDifficulty.Normal || next > (int)MainGameDifficulty.Hardcore) return;
         PlayClickSound();
-        selectedDifficulty = selectedDifficulty == MainGameDifficulty.Normal ? MainGameDifficulty.Hard : MainGameDifficulty.Normal;
+        selectedDifficulty = (MainGameDifficulty)next;
         UpdateDifficultyLabel();
     }
 
@@ -118,7 +134,27 @@ public sealed class TitleScreen : MonoBehaviour
 
     private void UpdateDifficultyLabel()
     {
-        if (difficultyLabel != null) difficultyLabel.text = selectedDifficulty == MainGameDifficulty.Normal ? "보통" : "어려움";
+        if (difficultyLabel != null)
+        {
+            difficultyLabel.text = MainGameDifficultySession.DisplayName(selectedDifficulty);
+            // 어려움은 분홍, 하드코어는 빨강으로 표시합니다. Button의 색 변화(마우스 올림 등)는 이 색에 곱해집니다.
+            difficultyLabel.color = selectedDifficulty switch
+            {
+                MainGameDifficulty.Hard => hardLabelColor,
+                MainGameDifficulty.Hardcore => hardcoreLabelColor,
+                _ => normalLabelColor,
+            };
+        }
+        // 그 방향으로 더 바꿀 수 있을 때만 화살표를 보입니다. 오브젝트는 켠 채 글자·클릭만 꺼서 가운데 이름이 옆으로 밀리지 않게 합니다.
+        SetArrowVisible(previousDifficultyButton, selectedDifficulty > MainGameDifficulty.Normal);
+        SetArrowVisible(nextDifficultyButton, selectedDifficulty < MainGameDifficulty.Hardcore);
+    }
+
+    private static void SetArrowVisible(Button arrow, bool visible)
+    {
+        if (arrow == null) return;
+        arrow.interactable = visible;
+        if (arrow.targetGraphic != null) arrow.targetGraphic.enabled = visible;
     }
 
     private IEnumerator StartRoutine()

@@ -221,8 +221,7 @@ MonoBehaviour:
     id: 25
     defaultCategory: 0
     clip: {fileID: 8300000, guid: 93078247484b88e40be9586a21f28c55, type: 3}
-    usage: "\uC228\uAE34 \uB3D9\uC548 \uBC18\uBCF5\uD558\uACE0 \uBC1C\uAC01 \uAD6C\uAC04\uC5D0\uB294
-      \uC228\uC744 \uCC38\uB4EF \uC904\uC785\uB2C8\uB2E4."
+    usage: "\uC228\uAE34 \uC0C1\uD0DC\uC5D0\uC11C \uC5C4\uB9C8\uAC00 \uC640 \uC788\uC744 \uB54C(\uBC1C\uAC01 \uAD6C\uAC04)\uB9CC \uBC18\uBCF5\uD569\uB2C8\uB2E4."
     legacyDefaultClip: {fileID: 8300000, guid: 93078247484b88e40be9586a21f28c55, type: 3}
   - name: "\uD654\uBA74 \uC804\uD658: \uC77C\uCC28 \uC2DC\uACC4"
     id: 26

@@ -781,9 +781,9 @@ namespace GE.MiniGames.PlayModeTests
         }
 
         [UnityTest]
-        public IEnumerator PlayerFoley_RustlesOnHideAndRaise_AndBreathesOnlyWhileHidden()
+        public IEnumerator PlayerFoley_RustlesOnHideAndRaise_AndBreathesOnlyWhileMotherIsHere()
         {
-            // Shift 숨김 전환마다 이불 바스락을 한 번 내고, 숨긴 동안에만 숨소리를 반복하는지 확인합니다.
+            // Shift 숨김 전환마다 이불 바스락을 한 번 내고, 숨긴 상태에서 엄마가 와 있을 때(발각 구간)만 숨소리를 반복하는지 확인합니다.
             var foley = Find("PlayerFoley");
             Assert.That(foley, Is.Not.Null);
             var rustle = Field<AudioSource>(foley, "rustleSource");
@@ -795,9 +795,16 @@ namespace GE.MiniGames.PlayModeTests
             yield return null; yield return null;
             Assert.That(rustle.isPlaying, Is.True);
             Assert.That(rustle.clip.name, Is.EqualTo(ExpectedClip("PlayerBlanketLower", null)));
+            // 엄마가 오기 전에는 숨어 있어도 숨소리가 없습니다.
+            yield return new WaitForSecondsRealtime(1.2f);
+            Assert.That(breathing.isPlaying, Is.False, "엄마가 오기 전에는 숨소리가 없습니다.");
+            // 문 방문 이벤트로 엄마가 들어와 발각 구간이 되면 숨소리가 커집니다(게임기를 숨겼으므로 발각되지 않음).
+            Assert.That(Call(director, "TryRunEventForDevelopment", Find("MotherDoorVisitEvent")), Is.True);
+            yield return WaitFor(() => Property<bool>(director, "IsDetectionActive"), "엄마 발각 구간 시작");
             yield return WaitFor(() => Property<float>(foley, "BreathingLevel") >= 1f, "숨소리 페이드 인");
             Assert.That(breathing.isPlaying && breathing.loop, Is.True);
             Assert.That(breathing.clip.name, Is.EqualTo(ExpectedClip("PlayerBreathing", null)));
+            Call(director, "StopEvents");
             PrivateCall(manager, "SetMiniGameHidden", false);
             yield return null; yield return null;
             Assert.That(rustle.isPlaying, Is.True);

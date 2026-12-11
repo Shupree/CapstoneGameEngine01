@@ -94,7 +94,8 @@ public sealed class MainGameEventDirector : MonoBehaviour
     private void Awake()
     {
         AppliedDifficulty = MainGameDifficultySession.Selected;
-        if (AppliedDifficulty != MainGameDifficulty.Hard) return;
+        // 하드코어도 어려움과 같은 이벤트 설정을 씁니다(차이는 매니저의 시작 목숨뿐).
+        if (!MainGameDifficultySession.UsesHardProfile(AppliedDifficulty)) return;
         if (hardDifficultyProfile == null)
         {
             Debug.LogError("[MainGame Difficulty] 어려움 난이도 설정 에셋이 필요합니다.", this);

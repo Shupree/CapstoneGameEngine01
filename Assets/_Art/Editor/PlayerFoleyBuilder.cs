@@ -22,7 +22,7 @@ public static class PlayerFoleyBuilder
 
         AddEntry(SoundId.PlayerBlanketLower, "주인공: 이불 바스락(내림)", "Player_BlanketLower.wav", "Shift로 게임기를 내릴 때 한 번 재생합니다.");
         AddEntry(SoundId.PlayerBlanketRaise, "주인공: 이불 바스락(듦)", "Player_BlanketRaise.wav", "Shift를 떼어 게임기를 들 때 한 번 재생합니다.");
-        AddEntry(SoundId.PlayerBreathing, "주인공: 숨소리", "Player_BreathingLoop.wav", "숨긴 동안 반복하고 발각 구간에는 숨을 참듯 줄입니다.");
+        AddEntry(SoundId.PlayerBreathing, "주인공: 숨소리", "Player_BreathingLoop.wav", "숨긴 상태에서 엄마가 와 있을 때(발각 구간)만 반복합니다.");
 
         var old = events.transform.Find("PlayerFoley");
         if (old != null) Undo.DestroyObjectImmediate(old.gameObject);

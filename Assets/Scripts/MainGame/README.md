@@ -39,11 +39,13 @@ MainGame 하이어라키의 `DayTransitionCanvas`에는 검은 `BlackBackground`
 
 ## 로비 난이도 선택
 
-로비의 `게임 시작`은 옆의 난이도 선택을 펼치며, 화살표로 `보통 ↔ 어려움`을 전환한다. 난이도 문구 자체를 클릭하면 기존 검은 페이드와 1일차 화면을 거쳐 시작한다. `TitleCanvas/MainMenu/StartRow/DifficultySelector`에 버튼과 화살표를 미리 저장하며 추가 Image는 없다. 설정·크레딧을 열거나 Esc를 누르면 선택 UI를 접는다. `TitleScreenBuilder`로 로비를 다시 생성해도 이 구조와 버튼 연결이 유지된다.
+로비의 `게임 시작`은 옆의 난이도 선택(`<` 이름 `>`)을 펼친다. 왼쪽(`DifficultyLeftButton`, `PreviousDifficulty`)은 한 단계 낮추고 오른쪽(`DifficultyArrowButton`, `NextDifficulty`)은 높여 `보통 → 어려움 → 하드코어` 순서로 바꾼다. 그 방향으로 더 바꿀 수 없으면 화살표 글자·클릭을 꺼 숨긴다(이름 위치는 그대로). 이름 색은 보통 기존색, 어려움 분홍, 하드코어 빨강(`TitleScreen`의 `Hard/Hardcore Label Color`). 난이도 문구 자체를 클릭하면 기존 검은 페이드와 1일차 화면을 거쳐 시작한다. `TitleCanvas/MainMenu/StartRow/DifficultySelector`에 버튼과 화살표를 미리 저장하며 추가 Image는 없다. 설정·크레딧을 열거나 Esc를 누르면 선택 UI를 접는다. `TitleScreenBuilder`로 로비를 다시 생성해도 이 구조와 버튼 연결이 유지된다.
 
 - **보통**: MainGame 씬의 기존 Director·각 이벤트 설정을 그대로 사용한다. 현재 저장된 주기는 30~120초, 2개 클리어당 감소량은 1초·4초다. 코드의 새 컴포넌트 기본 감소량(0.5초·1초)과 구분한다.
 - **어려움**: Project 창의 `Assets/Settings/MainGame/HardDifficulty.asset`을 선택해 Inspector에서 조절한다. `MainGameEvents/Main Game Event Director/Hard Difficulty Profile`에도 같은 에셋이 연결되어 있다. 주기·클리어당 단축·반복 확률 감소와 열 이벤트의 경고·대기·관찰·연출 시간을 한곳에서 설정한다. 변경값은 다음 MainGame 진입 또는 전체 Retry에 반영된다.
-- `MainGameDifficultySession`은 이번 실행의 선택만 보관한다. Retry는 난이도를 유지하고 새 앱 실행은 보통으로 초기화한다. 로비는 매번 보통 선택부터 표시한다. 미니게임 종류·규칙·R 시작·목숨 3개·목표 18회는 난이도와 무관하다.
+- **하드코어**: 엄마 이벤트는 어려움과 같은 `HardDifficulty.asset`을 쓰고 목숨만 1개다.
+- **목숨**: 매니저의 `Starting Lives`(보통 4)·`Hard Starting Lives`(3)·`Hardcore Starting Lives`(1)에서 정한다. 하트 HUD는 4칸을 두고 이번 난이도의 시작 목숨 칸만 표시한다(`StartingLives` 조회).
+- `MainGameDifficultySession`은 이번 실행의 선택만 보관한다. Retry는 난이도를 유지하고 새 앱 실행은 보통으로 초기화한다. 로비는 매번 보통 선택부터 표시한다. 미니게임 종류·규칙·R 시작·목표 18회는 난이도와 무관하다.
 
 어려움의 현재 저장된 초기 대기는 15~60초이며 2개 클리어마다 0.5초·4초씩 줄어든다. 소리 자체의 길이는 유지하고 소리 종료 뒤 대응 시간을 줄인다. 문 방문 발각 유예는 0.6초, 돌진 방문은 0.5초다. 일반 문 방문 관찰은 5~8초, 창문·옷장·컴퓨터 등장은 2.5초이며 천장 등장은 아래 전용 설정을 사용한다.
 
@@ -383,13 +385,13 @@ Shift를 놓으면 화면이 돌아오고 기존 Tab 상태를 유지한다. 숨
 | 자식 | 공용 목록 ID | 음원 | 동작 |
 | --- | --- | --- | --- |
 | BlanketRustle | PlayerBlanketLower / PlayerBlanketRaise | Player_BlanketLower.wav(0.6초) / Player_BlanketRaise.wav(0.35초) | 숨김 상태가 실제로 바뀐 프레임에 한 번. 빠르게 반복하면 이전 소리를 끊고 새로 낸다. Volume 0.8 |
-| Breathing | PlayerBreathing | Player_BreathingLoop.wav(6.55초 루프) | 숨긴 동안 0.8초에 걸쳐 커진다. 발각 구간이 시작되면 0.25초 만에 숨을 참듯 사라지고 구간이 끝나면 다시 들린다. 게임기를 들거나 게임이 끝나면 0.3초에 사라진다. Volume 0.35 |
+| Breathing | PlayerBreathing | Player_BreathingLoop.wav(6.55초 루프) | 게임기를 숨긴 상태에서 엄마가 와 있을 때(Director 발각 구간)만 0.8초에 걸쳐 커진다. 엄마가 나가거나 게임기를 들거나 게임이 끝나면 0.3초에 사라진다. Volume 0.35 |
 
 - 게임오버·목표 달성으로 숨김이 풀리는 경우에는 바스락을 내지 않는다. 시간 값은 `PlayerFoley` Inspector에서 조절한다(실제 시간 기준).
 - 숨김·발각 판정, 게임기 내림 연출(`HandheldConsoleView`)과 심장 소리(`MainGameHeartbeat`)는 바꾸지 않는다.
 - 받은 이불 파일(Pixabay "Movement in bed, blanket")은 약 -50dB로 작아서, 바스락이 뚜렷한 두 구간(21.2~21.8초, 0.95~1.3초)을 잘라 피크 0.5로 키웠다. 숨소리(Pixabay "Scared Breathing 2")는 숨 사이 조용한 2.2~8.75초를 크로스페이드 루프로 만들었다.
 - 배치 도구는 `Tools > Art > Place Player Foley`(`Assets/_Art/Editor/PlayerFoleyBuilder.cs`)다. 저장하지 않는다.
-- PlayMode `GameAudioIntegrationTests.PlayerFoley_…`가 숨김·해제 바스락과 숨김 중에만 나는 숨소리를 검증한다.
+- PlayMode `GameAudioIntegrationTests.PlayerFoley_…`가 숨김·해제 바스락과, 숨긴 상태에서 엄마가 와 있을 때만 나는 숨소리를 검증한다.
 
 ### 화면 전환 소리
 

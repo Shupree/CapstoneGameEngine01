@@ -149,7 +149,8 @@ public static class MiniGameScreenInstaller
         // 일시정지에서도 게임 화면이 비쳐 보이도록 기존 패널의 배경 농도만 조정합니다.
         var pause=(RectTransform)data.FindProperty("miniGamePauseOverlay").objectReferenceValue;
         var tint=pause.GetComponent<Image>(); if(tint!=null) tint.color=new Color(0,0,0,.35f);
-        int count=data.FindProperty("startingLives").intValue;
+        // 난이도별 시작 목숨(보통·어려움·하드코어) 중 가장 많은 수만큼 하트를 둡니다. 실행 중에는 HUD가 그 난이도 칸만 보입니다.
+        int count=Mathf.Max(data.FindProperty("startingLives").intValue,Mathf.Max(data.FindProperty("hardStartingLives").intValue,data.FindProperty("hardcoreStartingLives").intValue));
         var rect=(RectTransform)life.transform; rect.anchoredPosition=new Vector2(18,-18); rect.sizeDelta=new Vector2(count*76,64);
         var hearts=Enumerable.Range(0,count).Select(i=>Image("Heart "+i,life.transform,Tex("heart_full"),new Vector2(0,1),new Vector2(i*76,0),64)).ToArray();
         hud.ConfigureHearts(hearts,Tex("heart_full"),Tex("heart_empty"));

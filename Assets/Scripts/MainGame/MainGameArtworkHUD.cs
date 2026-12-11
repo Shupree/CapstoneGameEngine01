@@ -36,7 +36,12 @@ public sealed class MainGameArtworkHUD : MonoBehaviour
         lifeRoot.SetActive(showLives);
         if(hearts!=null && hearts.Length>0)
         {
-            for(int i=0;i<hearts.Length;i++) hearts[i].texture=i<manager.CurrentLives?heartFull:heartEmpty;
+            // 난이도별 시작 목숨(보통 4·어려움 3·하드코어 1) 칸만 보이고, 그 안에서 남은 목숨을 채운 하트로 표시합니다.
+            for(int i=0;i<hearts.Length;i++)
+            {
+                hearts[i].gameObject.SetActive(i<manager.StartingLives);
+                hearts[i].texture=i<manager.CurrentLives?heartFull:heartEmpty;
+            }
             if(activeScreen==null) activeScreen=Object.FindFirstObjectByType<MiniGameScreenUI>();
             // 게임 화면 UI가 없는 시작 안내(MiniGame00)에서는 게임기 밖에 떠 보이지 않도록 하트를 표시하지 않습니다.
             if(activeScreen==null) lifeRoot.SetActive(false);
