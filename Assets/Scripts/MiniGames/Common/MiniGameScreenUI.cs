@@ -121,6 +121,8 @@ namespace GE.MiniGames
             shownUnit = unit;
             // 현재값과 목표값 모두 두 자리를 확보해 09에서 10으로 넘어가도 숫자와 배경 폭이 같습니다.
             string display = clock ? $"{value / 10}.{value % 10}" : $"{value:D2}/{target:D2}";
+            // 낚시 시계와 같은 높이에 놓이는 하트 외곽선이 게임기 상단에 닿지 않도록 두 픽셀을 비웁니다.
+            int digitTop = clock ? 2 : 4;
             int right = 3;
             for (int i = display.Length - 1; i >= 0; i--)
             {
@@ -133,8 +135,7 @@ namespace GE.MiniGames
                 if (c == '/') right++;
                 image.texture = texture;
                 image.rectTransform.sizeDelta = new Vector2(width, height) * unit;
-                // 100×75 화면에서 하트 중심은 위에서 6.25픽셀입니다. 5픽셀 숫자는 가장 가까운 정수 격자에 놓습니다.
-                int top = clock ? 1 : 4;
+                int top = digitTop;
                 if (c == '/') top--;
                 if (c == '.') top += 4;
                 image.rectTransform.anchoredPosition = new Vector2(-right, -top) * unit;
@@ -143,7 +144,7 @@ namespace GE.MiniGames
             }
             for (int i = display.Length; i < progressDigits.Length; i++) progressDigits[i].gameObject.SetActive(false);
             progressBackground.sizeDelta = new Vector2(right - 1, 8) * unit;
-            progressBackground.anchoredPosition = new Vector2(-1, clock ? 0 : -2) * unit;
+            progressBackground.anchoredPosition = new Vector2(-1, clock ? -1 : -2) * unit;
         }
 
         private void RefreshStartPanel()

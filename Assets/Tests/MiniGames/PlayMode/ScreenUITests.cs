@@ -33,7 +33,7 @@ namespace GE.MiniGames.PlayModeTests
         }
         // 하트는 메인 캔버스, 진행도는 미니게임 카메라에 있으므로 최종 화면 좌표로 비교합니다.
         [UnityTest]
-        public IEnumerator MainGame_HeartsAlignWithGoalDigitsAndClearProgressBars(
+        public IEnumerator MainGame_HeartsAlignWithVisibleProgressAndClearBars(
             [Values("Normal", "Hard", "Hardcore")] string difficulty)
         {
             // 테스트 순서와 무관하게 세 가지 시작 목숨 수로 실제 씬을 열고, 선택값은 원래대로 돌립니다.
@@ -53,7 +53,7 @@ namespace GE.MiniGames.PlayModeTests
             var hearts=Field<RawImage[]>(Find("MainGameArtworkHUD"),"hearts");
             int slots=Property<int>(manager,"StartingLives");
             Assert.That(slots,Is.EqualTo(difficulty=="Normal" ? 4 : difficulty=="Hard" ? 3 : 1));
-            foreach(string scene in new[]{"MiniGame03","MiniGame08","MiniGame02","MiniGame04","MiniGame16","MiniGame18"})
+            foreach(string scene in new[]{"MiniGame03","MiniGame08","MiniGame02","MiniGame04","MiniGame16","MiniGame11","MiniGame18"})
             {
                 Assert.That((bool)manager.GetType().GetMethod("TryLoadMiniGameForDevelopment").Invoke(manager,new object[]{scene}),Is.True);
                 yield return Wait(()=>!Property<bool>(manager,"IsTransitioning"));
@@ -67,9 +67,32 @@ namespace GE.MiniGames.PlayModeTests
                 var heart=hearts[slots-1].rectTransform;
                 Assert.That(hearts.Count(h=>h.gameObject.activeInHierarchy),Is.EqualTo(slots));
                 Assert.That(heart.gameObject.activeInHierarchy,Is.True);
+                // 하트 중심 높이에서 셰이더가 원본의 어느 행을 읽는지 순방향으로 검증합니다.
+                // 숫자 사이의 슬래시와 낚시 소수점은 높이가 달라 양끝 숫자의 중심을 사용합니다.
+                Vector2 Center(RectTransform r) => RectTransformUtility.WorldToScreenPoint(camera,r.TransformPoint(r.rect.center));
+                var view=camera.pixelRect;
+                float heartY=RectTransformUtility.WorldToScreenPoint(null,heart.TransformPoint(heart.rect.center)).y;
+                var applier=Find("GE.Rendering.RetroScreenMiniGameApplier");
+                var settings=Property<object>(applier,"MiniGameSettings");
+                float k=(float)settings.GetType().GetField("curvature").GetValue(settings)*Property<float>(applier,"Intensity");
+                void CheckRow(Vector2 target, float tolerance)
+                {
+                    Vector2 offset=target-view.center;
+                    Vector2 visible=offset*((heartY-view.center.y)/offset.y);
+                    var uv=new Vector2(2f*visible.x/view.width,2f*visible.y/view.height);
+                    float sampledY=visible.y*(1f+k*uv.sqrMagnitude)/(1f+2f*k);
+                    Assert.That((sampledY-offset.y)/unit,Is.EqualTo(0f).Within(tolerance),scene);
+                }
+                if (ui.pixelCounter != MiniGameScreenUI.PixelCounter.None)
+                {
+                    var last=ui.progressDigits.Last(d=>d.gameObject.activeSelf);
+                    CheckRow((Center(ui.progressDigits[0].rectTransform)+Center(last.rectTransform))*.5f,.1f);
+                }
                 if(ui.pixelBarFill!=null)
                 {
                     var track=(RectTransform)ui.pixelBarFill.parent;
+                    // 숫자와 시간 바가 함께 있는 18번은 정수 픽셀에 배치한 트랙의 반 픽셀 이내 오차만 허용합니다.
+                    CheckRow(Center(track),scene=="MiniGame18" ? .5f : .1f);
                     float start=RectTransformUtility.WorldToScreenPoint(camera,track.TransformPoint(track.rect.min)).x;
                     float end=RectTransformUtility.WorldToScreenPoint(null,heart.TransformPoint(heart.rect.max)).x;
                     Assert.That((start-end)/unit,Is.GreaterThanOrEqualTo(2),scene);
@@ -84,13 +107,6 @@ namespace GE.MiniGames.PlayModeTests
                         Assert.That(track.rect.width,Is.EqualTo(60));
                         Assert.That(track.anchoredPosition.x,Is.EqualTo(slots==4 ? 15f : 9f));
                     }
-                }
-                else
-                {
-                    var digit=ui.progressDigits[0].rectTransform;
-                    float digitY=RectTransformUtility.WorldToScreenPoint(camera,digit.TransformPoint(digit.rect.center)).y;
-                    float heartY=RectTransformUtility.WorldToScreenPoint(null,heart.TransformPoint(heart.rect.center)).y;
-                    Assert.That(Mathf.Abs(digitY-heartY)/unit,Is.LessThanOrEqualTo(.5f),scene);
                 }
             }
         }

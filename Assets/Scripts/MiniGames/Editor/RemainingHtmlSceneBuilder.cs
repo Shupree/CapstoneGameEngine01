@@ -131,11 +131,11 @@ namespace GE.MiniGames.Editor
             BuildPuzzleTimer(game.GetComponent<MiniGameScreenUI>());
         }
 
-        // 세 하트와 두 자리 목표 수 사이에 남은 시간을 표시합니다.
+        // CRT에서 중앙이 더 높게 보이므로 시간 바를 위에서 7픽셀에 두어 하트와 목표 숫자의 중심에 맞춥니다.
         public static void BuildPuzzleTimer(MiniGameScreenUI screen)
         {
             Sprite Load(string name) => AssetDatabase.LoadAssetAtPath<Sprite>("Assets/_Art/Sprites/08_dance/timer_"+name+".png");
-            var track=Panel("Time track",screen.field,new Vector2(0,31.5f),new Vector2(40,2),Color.white);
+            var track=Panel("Time track",screen.field,new Vector2(0,30.5f),new Vector2(40,2),Color.white);
             track.sprite=Load("track"); track.type=Image.Type.Tiled;
             var fill=Panel("Time fill",track.transform,Vector2.zero,track.rectTransform.sizeDelta,Color.white);
             fill.sprite=Load("fill"); fill.type=Image.Type.Tiled;

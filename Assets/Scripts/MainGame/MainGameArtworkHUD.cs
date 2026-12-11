@@ -2,6 +2,7 @@ using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 using GE.MiniGames;
+using GE.Rendering;
 
 // 목숨은 매니저의 실제 값을 읽기만 합니다. 차감·게임오버·재시작 책임은 기존 매니저에 남깁니다.
 [DefaultExecutionOrder(450)]
@@ -59,16 +60,22 @@ public sealed class MainGameArtworkHUD : MonoBehaviour
                 // 하트는 미니게임 화면 효과(청록 틴트) 뒤인 MainGame 오버레이에 그려 원래 색을 유지하고,
                 // 게임기 화면 위 위치는 게임기 리그의 내림·떨림을 따라 매 프레임 옮겨 게임기와 함께 움직이게 합니다.
                 // 고정 viewport 비율 대신 실제 게임 영역 좌표를 HUD 좌표로 변환합니다.
-                // CRT 모서리 안쪽에 두되 네 칸일 때만 왼쪽 여백을 줄입니다. 세로 기준은 목표 숫자와 같습니다.
                 var play=activeScreen.playArea;
                 var camera=activeScreen.surface.GetComponent<Canvas>().worldCamera;
                 // 정사각 보드처럼 필드가 더 좁은 게임도 실제 그림 왼쪽 안에 하트가 들어오도록 합니다.
                 var field=activeScreen.field;
                 var fieldTopLeft=play.InverseTransformPoint(field.TransformPoint(new Vector3(field.rect.xMin,field.rect.yMax,0)));
-                var origin=fieldTopLeft+new Vector3(manager.StartingLives == 4 ? FourHeartInset : 40f,-28,0);
+                // 공통 진행도가 없는 게임은 기존 위쪽 여백을 유지하고, 네 칸일 때만 왼쪽 여백을 줄입니다.
+                var origin=fieldTopLeft+new Vector3(manager.StartingLives == 4 ? FourHeartInset : 40f,-21f,0);
                 // 미니게임 카메라가 게임기 화면 텍스처로 옮겨 그리는 동안에도 텍스처가 화면과 같은 크기라 든 자세 기준 좌표가 같습니다.
                 Vector2 point=RectTransformUtility.WorldToScreenPoint(camera,play.TransformPoint(origin));
                 Vector2 next=RectTransformUtility.WorldToScreenPoint(camera,play.TransformPoint(origin+Vector3.right));
+                // 게임기 내림·떨림을 적용하기 전에 하트의 좌상단 기준점을 진행도 중심선에 맞춥니다.
+                if (TryGetProgressCenterY(activeScreen, camera, out float centerY))
+                {
+                    float halfHeight = hearts[0].rectTransform.rect.height * .5f * (next - point).magnitude;
+                    point.y = next.y = centerY + halfHeight;
+                }
                 if(console==null) console=Object.FindFirstObjectByType<HandheldConsoleView>();
                 if(console!=null) { point=console.RestToCurrentScreenPoint(point); next=console.RestToCurrentScreenPoint(next); }
                 // 게임기를 끝까지 내려 감춘 동안(발각·목숨 소진 연출의 강제 내림)에는 하트도 함께 감춥니다.
@@ -94,6 +101,43 @@ public sealed class MainGameArtworkHUD : MonoBehaviour
             };
             gameOverReason.text = "실패 원인 · " + reason;
         }
+    }
+
+    // 숫자는 글자 묶음 가운데에서 실제 숫자의 높이를, 바는 채움량과 무관한 트랙의 중심을 읽습니다.
+    // 18번처럼 두 종류가 함께 있으면 다른 목표형 게임과 동일하게 오른쪽 숫자를 기준으로 삼습니다.
+    private static bool TryGetProgressCenterY(MiniGameScreenUI screen, Camera camera, out float centerY)
+    {
+        Vector2 Center(RectTransform rect) =>
+            RectTransformUtility.WorldToScreenPoint(camera, rect.TransformPoint(rect.rect.center));
+
+        centerY = 0f;
+        Vector2 target;
+        if (screen.pixelCounter != MiniGameScreenUI.PixelCounter.None)
+            target = new Vector2(Center(screen.progressBackground).x, Center(screen.progressDigits[0].rectTransform).y);
+        else if (screen.pixelBarFill != null)
+            target = Center((RectTransform)screen.pixelBarFill.parent);
+        else return false;
+
+        centerY = target.y;
+        if (camera == null || !camera.TryGetComponent<RetroScreenCamera>(out var retro)
+            || !retro.TryResolve(null, out var settings) || settings.curvature <= 0f) return true;
+
+        // RetroScreen.shader의 Curve는 출력 위치에서 원본을 찾습니다. 반대로 원본 진행도가 보일 위치를
+        // 구해야 곡률을 거치지 않는 오버레이 하트와 화면 해상도에 관계없이 같은 높이가 됩니다.
+        Rect view = camera.pixelRect;
+        if (view.width <= 0f || view.height <= 0f) return true;
+        Vector2 offset = target - view.center;
+        Vector2 uv = new Vector2(2f * offset.x / view.width, 2f * offset.y / view.height);
+        float k = settings.curvature;
+        float radial = k * uv.sqrMagnitude;
+        float scale = 1f;
+        for (int i = 0; i < 3; i++)
+        {
+            float term = radial * scale * scale;
+            scale -= (scale * (1f + term) - (1f + 2f * k)) / (1f + 3f * term);
+        }
+        centerY = view.center.y + offset.y * scale;
+        return true;
     }
 
     // 하트 크기는 그대로 두고 네 칸의 간격만 좁힙니다. HUD 단위를 실제 필드 픽셀로 바꿔 바 앞에 두 픽셀을 비웁니다.
