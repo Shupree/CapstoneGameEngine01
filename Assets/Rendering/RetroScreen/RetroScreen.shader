@@ -32,6 +32,25 @@ Shader "Hidden/GE/RetroScreen"
             float  _RetroVignetteSmoothness;
             float  _RetroScanlineIntensity;
             float  _RetroScanlineSize;
+            float  _RetroBlur;     // 0~1. 졸음 블러. 가장자리에서 가장 강하고(1이면 화면 높이의 약 2% 반경) 중앙은 또렷하다.
+            float  _RetroWobble;   // 0~1. 졸음 출렁임(화면이 물결치듯 휘어짐).
+            float  _RetroTime;     // 출렁임용 실제 시간(초).
+
+            // 졸음 블러: 중심 + 두 고리(6+6) 13탭 원형 평균. 반경은 화면 높이 기준이라 해상도와 무관하게 같은 정도로 보인다.
+            half3 SampleBlurred(float2 uv, float amount)
+            {
+                float radius = amount * 0.02 * _RetroResolution.y;
+                float2 texel = _RetroResolution.zw * radius;
+                half3 sum = SAMPLE_TEXTURE2D_X_LOD(_BlitTexture, sampler_LinearClamp, uv, 0).rgb;
+                [unroll] for (int i = 0; i < 6; i++)
+                {
+                    float a = i * 1.0471976;
+                    float2 dir = float2(cos(a), sin(a));
+                    sum += SAMPLE_TEXTURE2D_X_LOD(_BlitTexture, sampler_LinearClamp, uv + dir * texel * 0.5, 0).rgb;
+                    sum += SAMPLE_TEXTURE2D_X_LOD(_BlitTexture, sampler_LinearClamp, uv + float2(cos(a + 0.5236), sin(a + 0.5236)) * texel, 0).rgb;
+                }
+                return sum / 13.0;
+            }
 
             static const float kBayer4[16] =
             {
@@ -82,6 +101,13 @@ Shader "Hidden/GE/RetroScreen"
 
                 float2 screenUv = input.texcoord;
                 float2 uv = Curve(screenUv, _RetroCurvature);
+                // 졸음 출렁임: 느린 사인 물결로 좌표를 휘게 한다(가장자리는 Clamp 샘플러가 채운다).
+                if (_RetroWobble > 0.0)
+                {
+                    float t = _RetroTime;
+                    uv += float2(sin(uv.y * 5.0 + t * 1.7), cos(uv.x * 4.0 + t * 1.3)) * (_RetroWobble * 0.012);
+                    uv = saturate(uv);
+                }
 
                 float pixelSize = max(_RetroPixelSize, 1.0);
                 float2 cells = _RetroResolution.xy / pixelSize;
@@ -92,6 +118,13 @@ Shader "Hidden/GE/RetroScreen"
                 {
                     uv = (cell + 0.5) / cells;
                     color = SAMPLE_TEXTURE2D_X_LOD(_BlitTexture, sampler_PointClamp, uv, 0).rgb;
+                }
+                else if (_RetroBlur > 0.0)
+                {
+                    // 가장자리부터 흐려지게: 중앙(반지름 0.3 이내)은 또렷하고 모서리로 갈수록 최대 세기에 가까워진다.
+                    float2 fromCenter = screenUv * 2.0 - 1.0;
+                    float edge = smoothstep(0.3, 0.95, length(fromCenter) * 0.7071);
+                    color = SampleBlurred(uv, _RetroBlur * edge);
                 }
                 else
                 {

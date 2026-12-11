@@ -9,14 +9,15 @@ using UnityEngine.UI;
 // - MiniGameManager.GameOverTriggered만 구독합니다. 게임오버 판정·timeScale 0·Retry 화면 표시는 기존 매니저가 그대로 담당하고,
 //   이 컴포넌트는 GameOverOverlay의 마지막 자식(JumpscareView, 클릭을 받지 않는 RawImage)만 잠시 덮습니다.
 //   그래서 R·Retry?는 연출 중에도 그대로 동작하며(건너뛰기), 엄마 발각 게임오버는 MotherJumpscare가 따로 맡습니다.
-// - 연출이 끝나면 Retry와 같은 공개 경로 MiniGameManager.RestartMainGame()을 한 번 호출해 다음 일차로 넘깁니다(일차 증가·재로드는 매니저 책임).
-//   advanceToNextDay를 끄거나 매니저 참조가 없으면 예전처럼 GAME OVER 화면에서 멈춥니다.
+// - 연출이 끝나면 GAME OVER 화면(원인 설명)이 드러나고, GameOverCauseScreen이 잠시 보여 준 뒤 다음 일차로 넘깁니다.
+//   advanceToNextDay를 켜면 예전처럼 이 연출이 끝나는 즉시 RestartMainGame()을 호출합니다(원인 화면을 건너뜀).
 // - 화면·연출 모델·충격 Volume은 MotherJumpscare가 쓰는 전용 카메라(JumpscareCamera)·JumpscareView·JumpscareMother를 함께 씁니다.
 //   두 연출은 게임오버 원인으로 나뉘어 동시에 재생되지 않습니다. 공용 엄마 배우는 Director가 숨기므로 건드리지 않습니다.
 // - 전역 시간이 0이므로 모든 진행은 unscaled time으로 하고, 한 프레임에 더하는 시간을 1/30초로 제한합니다.
 // - 문은 DoorController.SetOpenImmediate로 한 번에 벌컥 열고, 끝나거나 취소되면 원래 닫힘 상태로 되돌립니다(문은 게임오버 중 timeScale 0이라 스스로 움직이지 않음).
 // - 게임기는 HandheldConsoleView의 외부 떨림(SetExternalShake)과 빠른 강제 내림(ForceLowerOver)만 요청합니다. 숨김·발각 판정은 바꾸지 않습니다.
 // - 문 너머 복도에는 연출 동안만 켜는 밝은 배경판(hallwayGlow)을 두어 문간의 엄마가 역광 실루엣으로 보이게 합니다.
+//   문 밑 틈 불빛(HallwayDoorLight)은 lightDoorGap을 켤 때만 함께 켭니다(기본 끔).
 // - 순서: 분노 떨림 → 게임기 내리치기(쿵) → 정적 → 점점 커지는 발소리(약 3초, 문 쪽으로 고개) → 문 벌컥(쾅)·복도 역광 → 문간 실루엣으로 줌인하며
 //   작게 시작해 커지는 이명(삐이잉) → 이명이 가장 클 때 끊기며 다음 일차 화면.
 // - 소리는 발소리(Step_Walk)만 기존 클립을 쓰고, 쿵·쾅·이명은 공용 목록과 Inspector가 비어 있으면 코드로 합성합니다.
@@ -80,8 +81,8 @@ public sealed class MotherLivesDepletedScene : MonoBehaviour
     [SerializeField, Min(0.1f)] private float footstepsSeconds = 3f;
     [Tooltip("문을 연 엄마 쪽으로 줌인하며 이명이 커지는 시간. 끝나면 다음 일차로 넘어갑니다.")]
     [SerializeField, Min(0f)] private float stareSeconds = 2.6f;
-    [Tooltip("연출이 끝나면 Retry와 같은 경로로 다음 일차를 시작합니다. 끄면 GAME OVER 화면에서 멈춥니다.")]
-    [SerializeField] private bool advanceToNextDay = true;
+    [Tooltip("켜면 연출이 끝나는 즉시 다음 일차를 시작합니다. 끄면(기본) 원인 화면(GameOverCauseScreen)을 거쳐 넘어갑니다.")]
+    [SerializeField] private bool advanceToNextDay = false;
 
     [Header("움직임")]
     [Tooltip("분노 떨림 끝의 게임기 떨림 각도.")]
@@ -98,7 +99,9 @@ public sealed class MotherLivesDepletedScene : MonoBehaviour
     [SerializeField, Range(0f, 40f)] private float stareZoomDegrees = 24f;
     [Tooltip("엄마 눈높이(문간 바닥 기준, m). 고개를 이 높이로 돌립니다.")]
     [SerializeField, Min(0f)] private float lookHeight = 1.3f;
-    [Tooltip("문이 열렸을 때 복도 불빛 세기 배율(1 = 평소 문틈 불빛).")]
+    [Tooltip("켜면 문이 열릴 때 문 밑 틈 불빛(HallwayDoorLight)도 함께 켭니다. 기본은 꺼서 복도 배경판의 역광만 씁니다.")]
+    [SerializeField] private bool lightDoorGap = false;
+    [Tooltip("Light Door Gap을 켰을 때 문틈 불빛 세기 배율(1 = 평소 문틈 불빛).")]
     [SerializeField, Min(0f)] private float hallwayBacklight = 3f;
     [Tooltip("실루엣 속 눈 밝기 배율. 공통 어두운 외형 위에서 눈만 희미하게 보이게 합니다.")]
     [SerializeField, Min(0f)] private float eyeBrightness = 1.2f;
@@ -227,7 +230,8 @@ public sealed class MotherLivesDepletedScene : MonoBehaviour
         if (doorAudio != null) { doorAudio.Stop(); doorAudio.loop = false; }
         var bang = SoundManager.ResolveClip(SoundId.DoorBang, doorBangClip);
         PlayClip(doorAudio, bang != null ? bang : SynthesizedBang(), doorBangVolume, 1f);
-        if (hallwayLight != null) hallwayLight.SetOverrideLevel(hallwayBacklight);
+        // 문 밑 틈 불빛(띠·바닥 Point Light)은 기본으로 켜지 않습니다. 엄마 실루엣의 역광은 복도 배경판(HallwayGlow)만 씁니다.
+        if (lightDoorGap && hallwayLight != null) hallwayLight.SetOverrideLevel(hallwayBacklight);
         SetHallwayGlow(true);
         jolt = bangJoltDegrees;
 
@@ -243,7 +247,7 @@ public sealed class MotherLivesDepletedScene : MonoBehaviour
             yield return null;
         }
 
-        // 7) 이명이 가장 클 때 끊고 다음 일차로 넘어갑니다. 매니저가 일차 화면을 먼저 덮은 뒤 MainGame을 다시 로드합니다.
+        // 7) 이명이 가장 클 때 끊습니다. 기본은 원인 화면(GameOverCauseScreen)으로 넘기고, advanceToNextDay면 바로 다음 일차를 시작합니다.
         routine = null;
         if (advanceToNextDay && miniGameManager != null && miniGameManager.IsGameOver)
         {

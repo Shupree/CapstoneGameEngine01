@@ -89,6 +89,9 @@ namespace GE.Rendering
             private static readonly int VignetteSmoothnessId = Shader.PropertyToID("_RetroVignetteSmoothness");
             private static readonly int ScanlineIntensityId = Shader.PropertyToID("_RetroScanlineIntensity");
             private static readonly int ScanlineSizeId = Shader.PropertyToID("_RetroScanlineSize");
+            private static readonly int BlurId = Shader.PropertyToID("_RetroBlur");
+            private static readonly int WobbleId = Shader.PropertyToID("_RetroWobble");
+            private static readonly int TimeId = Shader.PropertyToID("_RetroTime");
 
             private readonly Material material;
 
@@ -146,6 +149,10 @@ namespace GE.Rendering
                 propertyBlock.SetFloat(VignetteSmoothnessId, settings.vignetteSmoothness);
                 propertyBlock.SetFloat(ScanlineIntensityId, settings.scanlineIntensity);
                 propertyBlock.SetFloat(ScanlineSizeId, settings.scanlineSize);
+                // 졸음 블러·출렁임(평소 0). 출렁임은 게임오버(timeScale 0)에도 움직이도록 실제 시간을 넘긴다.
+                propertyBlock.SetFloat(BlurId, settings.blur);
+                propertyBlock.SetFloat(WobbleId, settings.wobble);
+                propertyBlock.SetFloat(TimeId, Time.unscaledTime);
             }
         }
     }

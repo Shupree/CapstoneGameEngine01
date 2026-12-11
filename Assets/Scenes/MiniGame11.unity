@@ -4436,8 +4436,8 @@ MonoBehaviour:
   m_text: "\uB09A\uC2DC\n\uBAA9\uD45C: \uBB3C\uACE0\uAE30 \uD3EC\uD68D 100% \uB2EC\uC131\n\uC870\uC791:
     SPACE \uC5F0\uD0C0\uB85C \uC0C1\uC2B9 \xB7 \uC911\uB825 \uD558\uAC15 \xB7 R \uC2DC\uC791"
   m_isRightToLeft: 0
-  m_fontAsset: {fileID: 11400000, guid: f8782cba8b704ed49bf435c8253a11cb, type: 2}
-  m_sharedMaterial: {fileID: -2973578631793493199, guid: f8782cba8b704ed49bf435c8253a11cb, type: 2}
+  m_fontAsset: {fileID: 11400000, guid: 32c3129482ec3f94fb48e248d9e7730e, type: 2}
+  m_sharedMaterial: {fileID: -3701708108301646497, guid: 32c3129482ec3f94fb48e248d9e7730e, type: 2}
   m_fontSharedMaterials: []
   m_fontMaterial: {fileID: 0}
   m_fontMaterials: []

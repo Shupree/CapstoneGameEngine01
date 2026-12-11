@@ -49,6 +49,10 @@ namespace GE.Rendering
         [Tooltip("비네트가 화면 중앙 쪽으로 퍼지는 범위.")]
         public ClampedFloatParameter vignetteSmoothness = new ClampedFloatParameter(0.6f, 0.01f, 1f);
 
+        [Header("Drowsiness")]
+        [Tooltip("졸음 블러(가장자리부터 흐림). 졸음 블러 Volume(Drowsiness/Blur)이 실행 중에만 덮어쓴다. 평소 0.")]
+        public ClampedFloatParameter blur = new ClampedFloatParameter(0f, 0f, 1f);
+
         // 렌더러 피처가 패스를 추가할지 판단할 때 호출한다.
         // 모든 값이 기본값이면 화면 변화가 없으므로 전체 화면 블릿 비용을 쓰지 않는다.
         // 판정 조건은 카메라 컴포넌트와 같도록 RetroScreenSettings.HasVisibleEffect를 공유한다.

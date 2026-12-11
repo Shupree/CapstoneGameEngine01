@@ -26,6 +26,25 @@ namespace GE.Rendering
 
         // 이 컴포넌트가 직접 붙인 카메라 설정만 추적한다(게임 전용 설정은 목록에 넣지 않는다).
         private readonly List<RetroScreenCamera> appliedCameras = new List<RetroScreenCamera>();
+        // 졸음(PlayerDrowsiness)이 실행 중에만 더하는 블러·출렁임. Inspector 값(miniGameSettings)에는 저장하지 않는다.
+        private float drowsyBlur, drowsyWobble, drowsyVignette;
+
+        /// <summary>
+        /// 졸음 연출이 미니게임 화면에 블러·출렁임·가장자리 어둡게(각 0~1)를 더한다. 미니게임 카메라의 레트로 패스 안에서 처리하므로
+        /// 화면 색·카메라 출력·viewport는 바꾸지 않는다. 같은 값이면 다시 적용하지 않는다.
+        /// </summary>
+        public void SetDrowsyEffect(float blur, float wobble, float vignette = 0f)
+        {
+            blur = Mathf.Clamp01(blur);
+            wobble = Mathf.Clamp01(wobble);
+            vignette = Mathf.Clamp01(vignette);
+            if (Mathf.Approximately(blur, drowsyBlur) && Mathf.Approximately(wobble, drowsyWobble)
+                && Mathf.Approximately(vignette, drowsyVignette)) return;
+            drowsyBlur = blur;
+            drowsyWobble = wobble;
+            drowsyVignette = vignette;
+            RefreshAppliedCameras();
+        }
 
         // 게임기 화면 기본값: 픽셀화 없이 약한 곡률·스캔라인·비네트와 아주 옅은 초록 틴트.
         public static RetroScreenSettings DefaultMiniGameSettings
@@ -119,7 +138,12 @@ namespace GE.Rendering
         private void Configure(RetroScreenCamera retro)
         {
             retro.Source = RetroScreenCamera.SettingsSource.Custom;
-            retro.CustomSettings = miniGameSettings;
+            RetroScreenSettings settings = miniGameSettings;
+            settings.blur = drowsyBlur;
+            settings.wobble = drowsyWobble;
+            // 졸음 비네트는 기존 비네트 위에 겹친다(둘 다 어둡게 하는 비율이라 1-(1-a)(1-b)).
+            settings.vignette = 1f - (1f - settings.vignette) * (1f - drowsyVignette);
+            retro.CustomSettings = settings;
             retro.Intensity = intensity;
             retro.enabled = applyToMiniGames;
         }

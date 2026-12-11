@@ -5065,8 +5065,8 @@ MonoBehaviour:
   m_text: "2048\n\uBAA9\uD45C: 128 \uD0C0\uC77C \uB9CC\uB4E4\uAE30\n\uC870\uC791:
     WASD \uD0C0\uC77C \uBC00\uAE30 \xB7 R \uC2DC\uC791"
   m_isRightToLeft: 0
-  m_fontAsset: {fileID: 11400000, guid: 69666f9ff15e30b42bd607938e3cdc96, type: 2}
-  m_sharedMaterial: {fileID: 4344454410503692825, guid: 69666f9ff15e30b42bd607938e3cdc96, type: 2}
+  m_fontAsset: {fileID: 11400000, guid: 32c3129482ec3f94fb48e248d9e7730e, type: 2}
+  m_sharedMaterial: {fileID: -3701708108301646497, guid: 32c3129482ec3f94fb48e248d9e7730e, type: 2}
   m_fontSharedMaterials: []
   m_fontMaterial: {fileID: 0}
   m_fontMaterials: []

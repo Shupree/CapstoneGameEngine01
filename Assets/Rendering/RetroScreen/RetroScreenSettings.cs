@@ -46,6 +46,12 @@ namespace GE.Rendering
         [Tooltip("비네트가 화면 중앙 쪽으로 퍼지는 범위.")]
         [Range(0.01f, 1f)] public float vignetteSmoothness;
 
+        [Header("Drowsiness (런타임 전용)")]
+        [Tooltip("졸음 블러(0~1, 가장자리부터). 미니게임은 RetroScreenMiniGameApplier.SetDrowsyEffect, 방은 Volume의 blur로 실행 중에만 넣는다.")]
+        [Range(0f, 1f)] public float blur;
+        [Tooltip("졸음 출렁임(0~1). PlayerDrowsiness가 실행 중에만 넣는다. Volume에는 없다.")]
+        [Range(0f, 1f)] public float wobble;
+
         // 화면 변화가 없는 기본값. RetroScreenVolume의 기본값과 같다.
         public static RetroScreenSettings Default => new RetroScreenSettings
         {
@@ -61,7 +67,8 @@ namespace GE.Rendering
             curvature > 0f || pixelSize > 1
             || redLevels > 0 || greenLevels > 0 || blueLevels > 0
             || dither4 > 0f || dither8 > 0f || desaturation > 0f
-            || tint != Color.white || scanlineIntensity > 0f || vignette > 0f;
+            || tint != Color.white || scanlineIntensity > 0f || vignette > 0f
+            || blur > 0f || wobble > 0f;
 
         // Volume 스택에 섞인 현재 값을 그대로 옮긴다. 카메라 컴포넌트의 Volume 모드와 컴포넌트가 없는 카메라가 사용한다.
         public static RetroScreenSettings FromVolume(RetroScreenVolume volume)
@@ -81,6 +88,7 @@ namespace GE.Rendering
                 scanlineSize = volume.scanlineSize.value,
                 vignette = volume.vignette.value,
                 vignetteSmoothness = volume.vignetteSmoothness.value,
+                blur = volume.blur.value,
             };
         }
 

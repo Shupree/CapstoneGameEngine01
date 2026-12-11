@@ -13,7 +13,7 @@ namespace GE.Art.Editor
     /// 게임에 등장하는 모든 텍스트(TMP)를 갈무리(Galmuri11) 글꼴로 맞추는 Editor 전용 도구.
     /// 대상: 프로젝트 프리팹(TextMesh Pro 예제 제외)과 Build Settings에 등록된 씬(Lobby·MainGame·MiniGame00~)의 모든 TMP_Text(비활성 포함).
     /// 프리팹 안의 텍스트는 원본 프리팹에서 바꾸고, 씬의 프리팹 인스턴스에는 덮어쓰기(override)를 만들지 않는다.
-    /// 이미 갈무리 계열인 폰트(Galmuri11 SDF, 갈무리로 만든 Screen UI SDF·Start UI SDF 등)는 그대로 둔다.
+    /// 이미 갈무리 계열인 폰트(Galmuri11 SDF, 갈무리로 만든 Screen UI SDF·Start UI SDF 등)와 설명 문구용 둥근모(DungGeunMo SDF)는 그대로 둔다.
     /// 글꼴과 공유 머티리얼 참조만 바꾸며 크기·색·배치·문구는 건드리지 않는다.
     /// 새 텍스트를 추가했거나 다른 폰트가 섞였을 때 다시 실행한다. 글자가 네모로 보이면 `Bake Galmuri Font (Static)`을 실행한다.
     /// </summary>
@@ -109,6 +109,8 @@ namespace GE.Art.Editor
         }
 
         // 갈무리 TTF로 만든 폰트 에셋은 모두 같은 글꼴로 본다(미니게임 공용 Screen UI SDF·Start UI SDF 포함).
-        private static bool IsGalmuri(TMP_FontAsset font) => font != null && font.faceInfo.familyName == GalmuriFamily;
+        // 설명 문구용 둥근모(DungGeunMoFontApplier가 지정)도 의도한 글꼴이므로 갈무리로 되돌리지 않는다.
+        private static bool IsGalmuri(TMP_FontAsset font) => font != null &&
+            (font.faceInfo.familyName == GalmuriFamily || font.faceInfo.familyName == DungGeunMoFontApplier.FamilyName);
     }
 }

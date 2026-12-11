@@ -142,6 +142,8 @@ namespace GE.MiniGames.PlayModeTests
             managerType.GetField("currentClearedCount", BindingFlags.Instance | BindingFlags.NonPublic).SetValue(manager, 5);
             for (int i = 0; i < 3; i++) { snake.StartGame(); FailRun(); }
             Assert.That(Field<int>("currentLives"), Is.Zero);
+            // 매니저는 마지막 실패 화면을 잠시(0.8초) 보여 준 뒤 GAME OVER로 전환합니다.
+            yield return WaitFor(() => Field<bool>("isGameOver"));
             Assert.That(Field<bool>("isGameOver"), Is.True);
             Assert.That(Field<object>("gameOverReason").ToString(), Is.EqualTo("LivesDepleted"));
             Assert.That(snake.State, Is.EqualTo(MiniGameState.Stopped));
@@ -203,6 +205,8 @@ namespace GE.MiniGames.PlayModeTests
             yield return Keys(Key.R);
             yield return WaitForNewHost(oldManager);
             AssertFreshHost();
+            // 새 일차 화면 동안에는 R 입력을 받지 않으므로, 화면이 끝나 입력이 복원된 뒤에 검사합니다.
+            yield return WaitFor(() => !(bool)managerType.GetProperty("IsTransitioning").GetValue(manager));
             // 전체 재시작에 쓴 R을 계속 누르고 있어도 새 미니게임은 시작 대기를 유지합니다.
             var freshGame = Field<MiniGameController>("currentMiniGameController");
             Assert.That(freshGame.State, Is.EqualTo(MiniGameState.Ready));
@@ -241,6 +245,9 @@ namespace GE.MiniGames.PlayModeTests
 
         private IEnumerator EnsureSnake()
         {
+            // 일차 화면(IsDayIntroActive) 동안에는 매니저가 LoadRandomMiniGame 요청을 무시하므로,
+            // 다른 MainGame 테스트처럼 전환이 끝난 뒤에 스네이크를 요청합니다.
+            yield return WaitFor(() => !(bool)managerType.GetProperty("IsTransitioning").GetValue(manager));
             if (Field<string>("currentLoadedMiniGame") != "MiniGame01")
             {
                 // 새 미니게임이 등록되어도 목숨 검증의 대상은 이 실행의 스네이크로 고정합니다.

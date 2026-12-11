@@ -64,7 +64,8 @@ namespace GE.MiniGames.PlayModeTests
             var canvas = Field<Canvas>(transition, "overlayCanvas");
             Assert.That(CurrentDay, Is.EqualTo(1));
             Assert.That(text.text, Is.EqualTo("1일차"));
-            Assert.That(text.font.name, Does.StartWith("Galmuri"));
+            // 일차 문구는 안내 문구용 둥근모(DungGeunMo SDF)를 씁니다.
+            Assert.That(text.font.name, Does.StartWith("DungGeunMo"));
             Assert.That(text.color, Is.EqualTo(Color.white));
             Canvas.ForceUpdateCanvases();
             var center = RectTransformUtility.WorldToScreenPoint(null, text.rectTransform.TransformPoint(text.rectTransform.rect.center));

@@ -58,6 +58,17 @@ namespace GE.Art.Editor
             IncludeMiniGameScripts = true,
         };
 
+        // 설명 문구용 둥근모(DungGeunMo). 타이틀·일차·게임오버·시작 안내 등 미니게임 플레이 화면 밖 문구가 쓴다(DungGeunMoFontApplier).
+        // 처음 실행하면 원본 TTF로 에셋을 만들고, 이후에는 제자리에서 다시 채워 GUID를 유지한다.
+        // 둥근모에 없는 기호(·, × 등)는 갈무리를 대체 폰트(Fallback)로 걸어 네모로 보이지 않게 한다.
+        private static readonly Profile DungGeunMo = new Profile
+        {
+            FontAssetPath = "Assets/MiniGames/Fonts/DungGeunMo/DungGeunMo SDF.asset",
+            AtlasWidth = 4096, AtlasHeight = 2048, Padding = 5, MaxPointSize = 48, MinPointSize = 24,
+            IncludeMiniGameScripts = true,
+        };
+        private const string DungGeunMoSourcePath = "Assets/MiniGames/Fonts/DungGeunMo/DungGeunMo.ttf";
+
         private const int PointSizeStep = 2;
 
         // 화면 문구가 있는 곳(씬·프리팹)과 문자열 리터럴을 읽을 스크립트 위치.
@@ -74,6 +85,44 @@ namespace GE.Art.Editor
         public static void BakeGalmuriFromMenu()
         {
             Debug.Log(BakeGalmuri());
+        }
+
+        [MenuItem("Tools/Art/Bake DungGeunMo Font (Static)")]
+        public static void BakeDungGeunMoFromMenu()
+        {
+            Debug.Log(BakeDungGeunMo());
+        }
+
+        /// <summary>둥근모 폰트 에셋이 없으면 만들고, 갈무리를 대체 폰트로 건 뒤 Static으로 굽는다.</summary>
+        public static string BakeDungGeunMo()
+        {
+            var font = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(DungGeunMo.FontAssetPath);
+            if (font == null)
+            {
+                var source = AssetDatabase.LoadAssetAtPath<Font>(DungGeunMoSourcePath);
+                if (source == null) throw new FileNotFoundException($"둥근모 원본 TTF가 없습니다: {DungGeunMoSourcePath}");
+                // 아틀라스·머티리얼을 하위 에셋으로 함께 저장해야 씬이 참조할 수 있다.
+                font = TMP_FontAsset.CreateFontAsset(source, DungGeunMo.MaxPointSize, DungGeunMo.Padding, GlyphRenderMode.SDFAA,
+                    DungGeunMo.AtlasWidth, DungGeunMo.AtlasHeight, AtlasPopulationMode.Dynamic, false);
+                font.name = Path.GetFileNameWithoutExtension(DungGeunMo.FontAssetPath);
+                AssetDatabase.CreateAsset(font, DungGeunMo.FontAssetPath);
+                font.atlasTextures[0].name = font.name + " Atlas";
+                AssetDatabase.AddObjectToAsset(font.atlasTextures[0], font);
+                font.material.name = font.name + " Material";
+                AssetDatabase.AddObjectToAsset(font.material, font);
+                var serialized = new SerializedObject(font);
+                var editorRef = serialized.FindProperty("m_SourceFontFile_EditorRef");
+                if (editorRef != null) editorRef.objectReferenceValue = source;
+                serialized.ApplyModifiedPropertiesWithoutUndo();
+                AssetDatabase.SaveAssets();
+            }
+            var galmuri = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(Galmuri.FontAssetPath);
+            if (galmuri != null && (font.fallbackFontAssetTable == null || !font.fallbackFontAssetTable.Contains(galmuri)))
+            {
+                font.fallbackFontAssetTable = new List<TMP_FontAsset> { galmuri };
+                EditorUtility.SetDirty(font);
+            }
+            return Bake(DungGeunMo);
         }
 
         /// <summary>갈무리 폰트를 Static으로 굽는다. 실행 중 글리프가 추가되어 에셋이 바뀌는 문제를 막는다.</summary>

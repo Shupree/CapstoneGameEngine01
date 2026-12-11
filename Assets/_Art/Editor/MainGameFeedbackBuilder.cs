@@ -16,7 +16,8 @@ namespace GE.Art.Editor
     /// - MotherJumpscare/JumpscareImpactVolume: 충돌 순간 색수차·왜곡(전역 Volume, 평소 가중치 0) → MotherJumpscare.impactVolume.
     /// - MainGameEvents/DetectionWarningVignette: 숨김 중 발각 구간의 붉은 가장자리(전역 Volume, 평소 가중치 0).
     /// - MainGameEvents/HallwayDoorLight: 발소리·문 열림 동안 방문 아래 틈의 띠와 바닥 불빛.
-    /// - GameOverOverlay: 기존 "Game over reason"을 한글 글꼴(Galmuri11)·큰 글자로 바꾸고, 그 아래 요약 Text를 추가합니다.
+    /// - GameOverOverlay: 기존 "Game over reason"을 안내 문구용 둥근모(DungGeunMo SDF)·큰 글자로 바꾸고, 그 아래 요약 Text를 추가합니다.
+    ///   원인 설명 줄은 Tools > Art > Place Game Over Cause가 둘 사이에 넣으므로, 이 도구를 다시 실행하면 그 도구도 다시 실행합니다.
     /// - DayTransitionCanvas/ClockText: 일차 문구 아래 시계 Text.
     /// 새 UI는 Text만 추가하고 Image는 만들지 않습니다.
     /// </summary>
@@ -25,7 +26,8 @@ namespace GE.Art.Editor
         private const string ImpactProfilePath = "Assets/_Art/Settings/JumpscareImpactProfile.asset";
         private const string WarningProfilePath = "Assets/_Art/Settings/DetectionWarningProfile.asset";
         private const string GapMaterialPath = "Assets/_Art/Materials/Room/M_DoorGapGlow.mat";
-        private const string KoreanFontPath = "Assets/MiniGames/Fonts/Galmuri/Galmuri11 SDF.asset";
+        // 검은 화면의 사망 원인·시계는 안내 문구라 둥근모를 씁니다(없는 기호는 대체 폰트인 갈무리가 그림).
+        private const string KoreanFontPath = DungGeunMoFontApplier.FontPath;
 
         [MenuItem("Tools/Art/Place MainGame Feedback FX")]
         private static void PlaceFromMenu() => Debug.Log(Place());
@@ -161,8 +163,11 @@ namespace GE.Art.Editor
             if (reason == null) return "Game over reason Text가 없어 게임오버 문구는 건너뜀; ";
             // 사망 원인 문구는 MainGameArtworkHUD가 채웁니다. 한글 글꼴과 크기·위치만 바꿉니다.
             reason.font = font;
+            // 배치·크기는 Place Game Over Cause와 같게 둡니다(가장 중요한 일차·클리어 수 요약을 가장 크게).
             reason.fontSize = 34;
-            ((RectTransform)reason.transform).anchoredPosition = new Vector2(0f, 14f);
+            // 아래 원인 설명 줄(Place Game Over Cause, y 14)이 들어갈 자리를 남깁니다.
+            ((RectTransform)reason.transform).anchoredPosition = new Vector2(0f, 56f);
+            ((RectTransform)reason.transform).sizeDelta = new Vector2(1000f, 46f);
             EditorUtility.SetDirty(reason);
 
             var old = overlay.transform.Find("Game over summary");
@@ -173,12 +178,12 @@ namespace GE.Art.Editor
             summaryGo.transform.SetSiblingIndex(reason.transform.GetSiblingIndex() + 1);
             var summary = summaryGo.GetComponent<TextMeshProUGUI>();
             summary.text = "";
-            summary.fontSize = 22;
-            summary.color = new Color(1f, 1f, 1f, 0.7f);
+            summary.fontSize = 36;
+            summary.color = Color.white;
             summary.raycastTarget = false;
             var rect = (RectTransform)summaryGo.transform;
             rect.anchoredPosition = new Vector2(0f, -34f);
-            rect.sizeDelta = new Vector2(600f, 40f);
+            rect.sizeDelta = new Vector2(900f, 48f);
             var component = summaryGo.AddComponent<GameOverSummary>();
             var so = new SerializedObject(component);
             so.FindProperty("manager").objectReferenceValue = manager;
@@ -198,11 +203,12 @@ namespace GE.Art.Editor
             var clock = clockGo.GetComponent<TextMeshProUGUI>();
             clock.font = font;
             clock.text = "";
-            clock.fontSize = 36;
+            clock.fontSize = 44;
             clock.color = new Color(1f, 1f, 1f, 0.65f);
             clock.raycastTarget = false;
             var rect = (RectTransform)clockGo.transform;
-            rect.anchoredPosition = dayText.rectTransform.anchoredPosition + new Vector2(0f, -110f);
+            // 일차 문구(크기 104) 아래에 겹치지 않게 둡니다.
+            rect.anchoredPosition = dayText.rectTransform.anchoredPosition + new Vector2(0f, -125f);
             rect.sizeDelta = new Vector2(600f, 60f);
             var component = clockGo.AddComponent<DayTransitionClock>();
             var so = new SerializedObject(component);

@@ -69,7 +69,8 @@ public sealed class MainGameArtworkHUD : MonoBehaviour
                 activeScreen.SetExternalLives(true);
             }
         }
-        // 사망 원인은 발각·목숨 소진 두 가지로만 구분합니다(어떤 엄마 이벤트였는지는 표시하지 않음). 글꼴은 한글이 있는 Galmuri11 SDF입니다.
-        if(manager.IsGameOver) gameOverReason.text=manager.GameOverReason==EGameOverReason.LivesDepleted?"사망 원인 · 목숨 소진":"사망 원인 · 엄마에게 발각";
+        // 사망 원인은 발각·목숨 소진·잠듦으로만 구분합니다(어떤 엄마 이벤트였는지는 표시하지 않음). 글꼴은 한글이 있는 Galmuri11 SDF입니다.
+        if(manager.IsGameOver) gameOverReason.text=manager.GameOverReason==EGameOverReason.LivesDepleted?"사망 원인 · 목숨 소진":
+            manager.GameOverReason==EGameOverReason.FellAsleep?"사망 원인 · 잠들어 버림":"사망 원인 · 엄마에게 발각";
     }
 }

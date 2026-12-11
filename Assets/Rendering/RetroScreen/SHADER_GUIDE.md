@@ -48,6 +48,10 @@ MainGame의 **방 화면**과 **게임기(미니게임) 화면**에 걸리는 �
    - `Mini Game Settings`: 실제 효과 값(항목 설명은 [4장](#4-항목별-의미)).
 3. **확인은 Play 모드에서 한다.** 미니게임은 Play 중에 로드되므로, 편집 화면에서는 게임기 화면이 보이지 않는다.
 
+### 졸음 블러·출렁임 (실행 중 전용)
+
+`RetroScreenSettings`의 `blur`·`wobble`(0~1)은 졸음 게이지(`PlayerDrowsiness`)가 실행 중에만 넣는 값이다. 미니게임 화면은 `RetroScreenMiniGameApplier.SetDrowsyEffect`(블러·출렁임과 졸음 비네트를 기존 `vignette` 위에 겹침)로, 방 화면은 `Retro Screen` Volume의 `blur`(평소 0, 졸음 블러 Volume `Drowsiness/Blur`만 덮어씀)로 받는다. 미니게임 Inspector 값과 방 Global Volume 프로필에는 저장하지 않는다. 셰이더는 `blur`가 0보다 크면 화면 중앙(반지름 30% 이내)은 또렷하게 두고 가장자리로 갈수록 13탭 원형 평균(1이면 화면 높이의 약 2% 반경)으로 흐리고, `wobble`이 0보다 크면 실제 시간 기반의 느린 물결로 좌표를 휘게 한다. `pixelSize`가 1보다 크면 블러는 적용되지 않는다. 목숨 하트는 같은 공식의 UI 셰이더 `UI/GE/DrowsyBlur`(`DrowsyBlurUI.shader`)를 쓴다. 세기는 `MainGameEvents/Drowsiness`의 `Max Blur`·`Max Screen Wobble`·`Max Screen Vignette`에서 조절한다.
+
 ### Play 중에 조절할 때 주의
 
 Play 중 Inspector에서 바꾼 값은 바로 화면에 반영되지만, **Play를 멈추면 원래대로 돌아간다**(Unity 기본 동작).
@@ -167,9 +171,9 @@ public class ExampleScreenControl : MonoBehaviour
 
 | 바꾸고 싶은 것 | 위치 | 현재 값 |
 | --- | --- | --- |
-| 방 전체의 기본 밝기(그림자 진하기) | `Window › Rendering › Lighting` → Environment → **Environment Lighting** (Source = Gradient) | Sky (0.07, 0.085, 0.125), Equator (0.045, 0.05, 0.07), Ground (0.02, 0.02, 0.028) |
+| 방 전체의 기본 밝기(그림자 진하기) | `Window › Rendering › Lighting` → Environment → **Environment Lighting** (Source = Gradient) | Sky (0.245, 0.2975, 0.4375), Equator (0.1575, 0.175, 0.245), Ground (0.07, 0.07, 0.098) — 시인성 때문에 2026-12-11 예전 값의 3.5배로 올림 |
 | 반사 밝기 | 같은 창 → Environment Reflections → `Intensity Multiplier` | 0.3 |
-| 달빛(창문 그림자) | `Base/Directional Light` | 푸른빛 (0.55, 0.65, 1), Intensity 1.6, 회전 (14, 100, 0), Soft Shadows |
+| 달빛(창문 그림자) | `Base/Directional Light` | 푸른빛 (0.55, 0.65, 1), Intensity 2.56(예전 1.6의 1.6배), 회전 (14, 100, 0), Soft Shadows |
 | 게임기 화면 빛 | `Base/MiniGameScreenLight` (Point Light + **Mini Game Screen Glow**) | 아래 표 |
 | 창밖 밤 풍경 | `Map/NightView` (창마다 `_Sky`·`_Trees` 배경판, Unlit) | 아래 "창밖 밤 풍경" |
 

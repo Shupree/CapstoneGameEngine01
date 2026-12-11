@@ -12,5 +12,7 @@ public enum EGameOverReason
 {
     None,
     LivesDepleted,
-    CaughtByMother
+    CaughtByMother,
+    // 졸음 게이지(PlayerDrowsiness)가 가득 차 잠든 경우입니다. FallAsleepScene이 연출 뒤 다음 일차로 넘깁니다.
+    FellAsleep
 }

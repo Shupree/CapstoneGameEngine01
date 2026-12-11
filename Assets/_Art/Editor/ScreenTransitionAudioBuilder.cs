@@ -35,6 +35,7 @@ public static class ScreenTransitionAudioBuilder
         so.FindProperty("dayTransition").objectReferenceValue = Find<MainGameDayTransition>();
         so.FindProperty("jumpscare").objectReferenceValue = Find<MotherJumpscare>();
         so.FindProperty("livesDepletedScene").objectReferenceValue = Find<MotherLivesDepletedScene>();
+        so.FindProperty("fallAsleepScene").objectReferenceValue = Find<FallAsleepScene>();
         so.FindProperty("dayClockSource").objectReferenceValue = CreateSource(root.transform, "DayClock", 0.6f, SoundBus.UI);
         so.FindProperty("stingerSource").objectReferenceValue = CreateSource(root.transform, "GameOverStinger", 0.7f, SoundBus.GameOver);
         so.ApplyModifiedPropertiesWithoutUndo();

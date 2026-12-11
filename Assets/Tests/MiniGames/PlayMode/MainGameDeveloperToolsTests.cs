@@ -705,7 +705,8 @@ namespace GE.MiniGames.PlayModeTests
             Assert.That(effects.gameObject.activeInHierarchy, Is.True);
             Assert.That(glyphs.Length, Is.EqualTo(8));
             Assert.That(glyphs[0].GetComponent<UnityEngine.UI.RawImage>().texture.name, Is.EqualTo("clear_A"));
-            Assert.That(home.GetComponent<TMPro.TMP_Text>().font.name, Does.Contain("Galmuri"));
+            // 화면 밖 안내 문구는 둥근모(DungGeunMo SDF)를 씁니다.
+            Assert.That(home.GetComponent<TMPro.TMP_Text>().font.name, Does.Contain("DungGeunMo"));
             yield return WaitFor(() => home.gameObject.activeInHierarchy && home.interactable);
             Assert.That(Time.unscaledTime - visibleAt, Is.GreaterThanOrEqualTo(0.94f));
             Assert.That(home.GetComponent<TMPro.TMP_Text>().text, Is.EqualTo("홈으로"));

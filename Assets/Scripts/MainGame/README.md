@@ -25,6 +25,8 @@
 - `MotherJumpscare`: 엄마 발각(`CaughtByMother`) 게임오버에만 게임오버 화면 위에 짧은 점프스케어를 보여 준다. 매니저의 `GameOverTriggered`를 구독할 뿐 게임오버 판정·Retry 흐름은 바꾸지 않는다. 아래 [발각 점프스케어](#발각-점프스케어)를 참고한다.
 - `MainGameHeartbeat`는 게임기를 숨겼을 때 `Heartbeat_Fast`를 반복하고 Director의 발각 구간에 따라 음량을 조절한다.
 - `MotherLivesDepletedScene`: 목숨 소진(`LivesDepleted`) 게임오버에만 게임기를 내리친 소리에 엄마가 문을 열고 들어오는 짧은 장면을 보여 준다. 아래 [목숨 소진 장면](#목숨-소진-장면)을 참고한다.
+- `PlayerDrowsiness` / `FallAsleepScene`: 게임기를 내린 동안 차오르는 졸음 게이지와, 가득 차 잠들었을 때(`FellAsleep`) 눈을 깜빡이다 잠드는 장면이다. 아래 [졸음 게이지와 잠드는 장면](#졸음-게이지와-잠드는-장면)을 참고한다.
+- `GameOverCauseScreen`: 게임오버 화면에 이 판이 끝난 이유(어떤 엄마 등장에 들켰는지, 어느 미니게임에서 목숨을 다 잃었는지, 잠들었는지)를 보여 주고 잠시 뒤 다음 일차로 넘긴다. 아래 [게임오버 원인 화면](#게임오버-원인-화면)을 참고한다.
 - `GameOverSummary`, `DayTransitionClock`, `DetectionWarningVignette`, `HallwayDoorLight`: 게임오버 요약·일차 시계·발각 경고·문틈 불빛 연출이다. 모두 기존 상태를 읽기만 하고 판정·흐름을 바꾸지 않는다. 아래 [게임오버·경고 연출](#게임오버경고-연출)을 참고한다.
 
 ## 일차 표시와 시작 전환
@@ -396,9 +398,9 @@ Shift를 놓으면 화면이 돌아오고 기존 Tab 상태를 유지한다. 숨
 | 자식 | 그룹 | 공용 목록 ID | 음원 | 동작 |
 | --- | --- | --- | --- | --- |
 | DayClock | UI | TransitionDayClock | Transition_DayClock.mp3 | `MainGameDayTransition`이 Holding에 들어가면 처음부터 재생하고, Fading 동안 `Day Clock Fade Seconds`(기본 1.5초, 일차 전환 Fade Seconds와 맞춤)에 걸쳐 줄여 Completed에서 멈춘다. 첫 진입·Retry 모두 같다. Volume 0.6 |
-| GameOverStinger | GameOver | GameOverStinger | Transition_GameOverStinger.mp3 | `GameOverTriggered`를 받으면 점프스케어·목숨 소진 장면이 끝나는 프레임까지 미뤘다가 Retry 화면이 드러날 때 한 번 재생한다. 목숨 소진 장면은 끝나며 바로 다음 일차로 넘어가므로(재시작 중) 내지 않는다. R·`Retry?`로 연출을 건너뛰면 재로드로 함께 정리된다. Volume 0.7 |
+| GameOverStinger | GameOver | GameOverStinger | Transition_GameOverStinger.mp3 | `GameOverTriggered`를 받으면 점프스케어·목숨 소진 장면이 끝나는 프레임까지 미뤘다가 Retry 화면이 드러날 때 한 번 재생한다. 잠드는 장면도 같이 기다린다. 세 연출 모두 끝나면 원인 화면이 드러나므로 그때 낸다. R·`Retry?`로 연출을 건너뛰면 재로드로 함께 정리된다. Volume 0.7 |
 
-- 실측(Play): 발각은 연출 종료 1.76초에 스팅어가 시작됐다. Retry 뒤 일차 화면은 약 0.37초에 시계 소리가 시작돼 2.88초에 멈췄다. 목숨 소진은 연출 끝(약 7.3초)에 바로 다음 일차로 넘어가며 스팅어가 없다.
+- 실측(Play): 발각은 연출 종료 1.76초에 스팅어가 시작됐다. Retry 뒤 일차 화면은 약 0.37초에 시계 소리가 시작돼 2.88초에 멈췄다. (예전 측정) 목숨 소진은 연출 끝에 바로 다음 일차로 넘어갔으나, 지금은 원인 화면이 드러날 때 스팅어가 난다.
 - 배치 도구는 `Tools > Art > Place Screen Transition Audio`(`Assets/_Art/Editor/ScreenTransitionAudioBuilder.cs`)다. 저장하지 않는다.
 - PlayMode `GameAudioIntegrationTests.ScreenTransition_…`이 연출 뒤 스팅어와 Retry 뒤 일차 시계 재생·정지를 검증한다.
 
@@ -525,33 +527,63 @@ BGM02의 기존 MP3에는 음악 뒤 약 35.27초의 무음이 있어 Loop가 �
 
 ## 목숨 소진 장면
 
-목숨을 모두 잃어 `TriggerGameOver(EGameOverReason.LivesDepleted)`가 호출되면 `MainGameEvents/LivesDepletedScene`(`MotherLivesDepletedScene`)이 약 7초짜리 장면을 재생하고 다음 일차로 넘어간다. 화가 난 주인공이 게임기를 내리친 소리에 엄마가 깨어 오는 흐름이며, 엄마 발각 게임오버에는 재생하지 않는다(발각은 점프스케어).
+목숨을 모두 잃어 `TriggerGameOver(EGameOverReason.LivesDepleted)`가 호출되면 `MainGameEvents/LivesDepletedScene`(`MotherLivesDepletedScene`)이 약 7초짜리 장면을 재생하고 원인 화면을 거쳐 다음 일차로 넘어간다. 화가 난 주인공이 게임기를 내리친 소리에 엄마가 깨어 오는 흐름이며, 엄마 발각 게임오버에는 재생하지 않는다(발각은 점프스케어).
 
 1. **분노**(`Rage Seconds`, 0.75초): 게임기를 쥔 손이 점점 세게 떨린다(`Rage Shake Degrees`). 떨리는 동안 게임기 화면에는 실패한 미니게임이 그대로 보인다.
 2. **숨 고르기**(`Breath Seconds`, 0.14초) → **내리치기**(`Slam Seconds`, 0.09초): 게임기를 평소보다 빠르게 이불로 내리치고, 닿는 순간 쿵 소리·화면 튐(`Slam Jolt Degrees`)·충격 Volume이 들어간다.
 3. **정적**(`Silence Seconds`, 0.6초).
 4. **다가오는 발소리**(`Footsteps Seconds`, 3초): 일반 방문의 `Step_Walk`를 `Footsteps Pitch`(1.4배)로 반복 재생하며 크기를 `Footsteps Start Volume`(0.12)에서 `Footsteps Volume`(1)까지 키운다. 다가오는 동안 문 쪽 불빛은 켜지 않으며, 고개는 발소리 초반(`Turn Portion` 0.35) 동안 문간의 엄마 눈높이(`Look Height`) 쪽으로 돌린다. 정적과 합쳐 내리친 뒤 엄마가 문을 열기까지 약 3.6초다.
-5. **문 벌컥**: 문을 한 번에 열고(쾅), 복도 배경판(`HallwayGlow`)과 문틈 불빛(`Hallway Backlight` 배)을 켜서 문간의 엄마를 역광 실루엣으로 보인다.
+5. **문 벌컥**: 문을 한 번에 열고(쾅), 복도 배경판(`HallwayGlow`)을 켜서 문간의 엄마를 역광 실루엣으로 보인다. 문 아래 틈 불빛(`HallwayDoorLight`)은 엄마 등장 때 문 밑에 빛 줄이 생겨 어색하다는 의견으로 기본으로 켜지 않는다(`Light Door Gap` 끔). 켜면 `Hallway Backlight` 배로 함께 켠다.
 6. **줌인·이명**(`Stare Seconds`, 2.6초): 화면각을 `Stare Zoom Degrees`(24도)까지 처음엔 천천히, 갈수록 빠르게 좁힌다. 같은 곡선으로 이명(삐이잉)이 `Ringing Start Volume`(0.03)에서 `Ringing Volume`(0.85)까지 커진다.
-7. **다음 일차**: 이명이 가장 클 때 끊고 `MiniGameManager.RestartMainGame()`(Retry와 같은 경로)을 호출한다. 매니저가 일차를 올리고 검은 일차 화면을 먼저 덮은 뒤 MainGame을 다시 로드한다. `Advance To Next Day`를 끄면 예전처럼 GAME OVER 화면에서 멈춘다.
+7. **원인 화면**: 이명이 가장 클 때 끊고 장면을 닫는다. GAME OVER 화면에 `'스네이크'에서 마지막 목숨을 잃었다`처럼 원인이 드러나고, [게임오버 원인 화면](#게임오버-원인-화면)이 잠시 보여 준 뒤 다음 일차를 시작한다. `Advance To Next Day`를 켜면 원인 화면 없이 바로 `MiniGameManager.RestartMainGame()`을 부른다.
 
 - 게임오버 판정, `Time.timeScale = 0`, 오버레이 표시는 기존 매니저가 그대로 한다. 장면은 `GameOverOverlay/JumpscareView`만 덮으므로 R·`Retry?`로 건너뛸 수 있다. 진행은 실제 시간이며 프레임당 1/30초로 제한한다.
 - 화면·엄마 모델·충격 Volume은 점프스케어와 같은 `JumpscareCamera`·`JumpscareView`·`JumpscareMother`·`JumpscareImpactVolume`을 쓴다. 엄마 모델은 공통 어두운 외형 그대로 실루엣으로 쓰고 눈만 `Eye Brightness`(1.2배)로 밝힌다. 공용 배우는 건드리지 않는다.
-- 문은 `DoorController.SetOpenImmediate`로 열고 끝나거나 취소되면 닫는다. 문틈 불빛은 `HallwayDoorLight.SetOverrideLevel`/`ClearOverride`로 제어한다.
+- 문은 `DoorController.SetOpenImmediate`로 열고 끝나거나 취소되면 닫는다. 문틈 불빛을 켜는 설정일 때만 `HallwayDoorLight.SetOverrideLevel`/`ClearOverride`로 제어한다.
 - 게임기는 `HandheldConsoleView.SetExternalShake`(떨림)와 `ForceLowerOver`(빠른 내림)만 요청하며, 끝나면 `SetForceLowered(false, false)`로 해제한다. 숨김·발각 판정에는 영향이 없다.
 - 발소리 외의 쿵·쾅·이명은 공용 목록(`LivesDepletedSlam`·`DoorBang`·`LivesDepletedRinging`)과 `Slam Clip`·`Door Bang Clip`·`Ringing Clip`이 비어 있으면 코드로 합성한다. 현재 쿵·쾅은 공용 목록의 받은 음원, 이명은 3.5kHz 사인파 합성이다.
-- 이 장면은 더 이상 GAME OVER·Retry 화면을 보여 주지 않으므로 게임오버 스팅어(`ScreenTransitionAudio`)도 내지 않는다. 연출 중 R·`Retry?`를 누르면 같은 다음 일차로 바로 넘어간다.
+- 게임오버 스팅어(`ScreenTransitionAudio`)는 장면 동안 미뤘다가 원인 화면이 드러날 때 낸다. 연출 중 R·`Retry?`를 누르면 원인 화면 없이 다음 일차로 바로 넘어간다.
 - 씬 배치는 `Tools > Art > Place Lives Depleted Scene`(`Assets/_Art/Editor/LivesDepletedSceneBuilder.cs`)이 만든다. 점프스케어·피드백 도구를 먼저 실행해야 한다. 엄마 자리(`DoorwaySpot`)는 일반 방문 경로의 `Doorway`→`OutsideDoor` 75% 지점을 문틀 가운데로 맞춘 곳이고, `HallwayGlow`는 그 0.35m 뒤(더 멀면 복도 벽에 가림)다. 예전 마무리(천장 불·흰 화면)에 쓰던 `RoomLight`는 없앴다. 다시 실행하면 `LivesDepletedScene`만 새로 만들며 저장하지 않는다.
+
+## 졸음 게이지와 잠드는 장면
+
+엄마가 오기 전부터 게임기를 미리 내려놓고 버티는 플레이를 막는 장치다. 게이지는 UI 없이 화면 가장자리의 검은 비네트로만 보인다.
+
+- **게이지**(`MainGameEvents/Drowsiness`, `PlayerDrowsiness`, 0~1): Shift로 게임기를 내린 동안 `Seconds To Fill While Hidden`(20초)에 걸쳐 가득 찬다. Director가 이벤트(안전 연출 포함)를 실행 중이면 `Event Fill Multiplier`(0.25배)로만 차서, 엄마가 올 때 숨는 것은 부담이 적다. 게임기를 들고 있으면 `Seconds To Drain While Playing`(60초)에 걸쳐 천천히 빠진다. Tab 정지는 미니게임만 멈추므로 게이지 규칙은 같다(든 상태면 빠짐).
+- 게이지는 전역 시간으로 움직여 게임오버(`timeScale` 0)·일차 전환 중에는 멈춘다. 새 MainGame(Retry·다음 일차)마다 0에서 시작한다. 매니저·Director는 조회만 하고 숨김·발각 판정은 바꾸지 않는다.
+- **비네트**: 같은 오브젝트의 전역 Volume(우선순위 30, 프로필 `Assets/_Art/Settings/DrowsinessProfile.asset`: 검은 Vignette 0.85·부드러움 0.75, 채도 -35, 노출 -0.4)의 가중치를 게이지로 정한다. 0에서 `Vignette Knee`(50%)까지는 `Vignette Knee Weight`(0.2)까지만 옅게 늘고, 그 뒤로는 `Vignette Rise`(0.6, 1보다 작을수록 Knee 직후 더 빠름)로 급격히 진해진다. 미니게임 카메라는 후처리가 없으므로 같은 가중치 × `Max Screen Vignette`(0.6)를 미니게임 레트로 패스의 비네트와 하트에 따로 더한다. 발각 경고(우선순위 40)의 붉은 비네트가 켜지면 그쪽이 위에 섞인다. 잠듦 외의 게임오버·목표 달성에서는 `Clear Speed`로 걷힌다.
+- **블러·울렁거림**: 졸릴수록 화면을 흐리고 출렁이게 해 플레이에 불이익을 준다. 블러는 비네트 가중치를 따르고, 울렁거림은 비네트와 별개로 `Wobble Start`(60%)부터 가득 찰 때까지 늘어난다.
+  - **블러는 가장자리부터**: 레트로 셰이더가 화면 중앙(반지름 30% 이내)은 또렷하게 두고 모서리로 갈수록 강하게 흐린다(13탭 원형, 세기 1이면 화면 높이의 약 2% 반경). 최대 세기는 `Max Blur`(0.6).
+  - **미니게임 화면**: `RetroScreenMiniGameApplier.SetDrowsyEffect(블러, 출렁임, 비네트)`로 미니게임 카메라의 레트로 패스에 넣는다. 출렁임 최대는 `Max Screen Wobble`(0.3). 카메라 출력·viewport·색은 그대로라 화면 색이 바뀌지 않고 목숨 하트 위치도 흔들리지 않는다.
+  - **목숨 하트**: 미니게임 패스 밖 오버레이라 후처리를 받지 않으므로, 졸음 동안만 하트 `RawImage`에 `Assets/_Art/Materials/UI/M_DrowsyBlurUI.mat`(셰이더 `UI/GE/DrowsyBlur`)의 사본을 씌워 같은 블러·출렁임·비네트를 넣는다. 0이 되면 기본 UI 머티리얼로 돌아간다. 하트 코드(`MainGameArtworkHUD`)는 바꾸지 않는다.
+  - **방**(`Drowsiness/Blur`, 프로필 `Assets/_Art/Settings/DrowsinessBlurProfile.asset`, 우선순위 31): 방 카메라의 `Retro Screen` Volume `blur`로 같은 가장자리 블러를 넣는다. Lens Distortion은 `Wobble Speed`(초당 0.35주기)로 ±`Max Warp`(0.12) 출렁이되 게임기를 내린 정도(`LoweredAmount`)만큼만 넣는다. 든 상태에서 방만 휘면 게임기 테두리와 미니게임 화면이 어긋나 보이기 때문이다. 값은 `PlayerDrowsiness`가 실행 중 사본 프로필에 쓰므로 에셋을 고치지 말고 Inspector 값을 조절한다.
+  - 배치는 `Tools > Art > Place Drowsiness Blur`(이 자식만 다시 만듦, 저장 안 함). `Place Drowsiness`도 끝에 이 도구를 부른다.
+- **잠듦**: 가득 차면 `TriggerGameOver(EGameOverReason.FellAsleep)`를 한 번 요청한다. 게임오버 화면의 사망 원인은 `사망 원인 · 잠들어 버림`이다.
+- **잠드는 장면**(`MainGameEvents/FallAsleepScene`, `FallAsleepScene`): `FellAsleep` 게임오버에만 재생한다. 목숨 소진 장면처럼 `JumpscareCamera`·`JumpscareView`를 빌려 잠든 순간의 시선을 그대로 보여 주고, 눈꺼풀은 새 Image 없이 `JumpscareView` 색을 검정으로 바꿔 표현한다. `Blink Count`(3)번 깜빡이며 뒤로 갈수록 오래 감고(`First Closed Seconds` 0.1 → `Last Closed Seconds` 0.55초) 덜 뜬다(`Last Open Amount` 0.45). 그 뒤 `Final Close Seconds`(1.6초)에 걸쳐 감고 `Black Hold Seconds`(1초) 검은 화면 뒤 원인 화면(`잠들어 버림`)으로 넘어간다. `Advance To Next Day`를 켜면 원인 화면 없이 바로 `RestartMainGame()`을 부른다. 그동안 고개가 `Head Drop Degrees`(9도) 아래·`Head Tilt Degrees`(5도) 옆으로 처진다. 전체 약 6초.
+- 장면 동안 게임기는 `HandheldConsoleView.SetForceLowered`로 내린 채 고정한다. 판정·`timeScale`·오버레이는 매니저 그대로라 R·`Retry?`로 건너뛸 수 있다. 게임오버 스팅어는 장면 동안 미뤘다가(`ScreenTransitionAudio`의 `Fall Asleep Scene` 대기) 원인 화면이 드러날 때 낸다. 별도 소리는 없고 방 환경음이 게임오버에서 줄어드는 것을 그대로 쓴다.
+- 씬 배치는 `Tools > Art > Place Drowsiness`(`Assets/_Art/Editor/DrowsinessBuilder.cs`)가 만든다. 점프스케어 도구를 먼저 실행해야 한다. 다시 실행하면 `Drowsiness`·`FallAsleepScene`만 새로 만들며 저장하지 않는다. 새 UI·Image·AudioSource는 만들지 않는다.
+- 개발·테스트에서는 `PlayerDrowsiness.SetValueForDevelopment(값)`으로 게이지를 정할 수 있다(1이면 다음 프레임에 잠듦).
+
+## 게임오버 원인 화면
+
+`MainGameEvents/GameOverCause`(`GameOverCauseScreen`)가 게임오버 화면의 `GameOverOverlay/Game over cause`(사망 원인과 요약 사이)에 이 판이 끝난 이유를 한 줄로 쓰고, 잠시 보여 준 뒤 다음 일차를 시작한다. 예전에는 연출이 끝나자마자 재시작해 Retry 화면이 잠깐 비치고 넘어갔다.
+
+- **엄마 발각**: 어떤 등장에 들켰는지 `Event Causes` 목록(이벤트 ↔ 문구)에서 찾는다. 기본은 문 방문·돌진·창문·옷장·모니터·천장 여섯 가지이며, 목록에 없으면 `Caught Fallback`(`엄마에게 들켰다`)을 쓴다. Director가 게임오버 순간 이벤트를 먼저 정리해도 되도록 직전 프레임의 `ActiveEvent`를 기억한다.
+- **목숨 소진**: 로드된 `MiniGame##` 씬(MiniGame00 제외)의 `MiniGameScreenUI.startTitle`로 `Lives Depleted Format`(`'{0}'에서 마지막 목숨을 잃었다`)을 채운다. 찾지 못하면 `Lives Depleted Fallback`.
+- **잠듦**: `Fell Asleep Text`(`게임기를 내려놓고 버티다 잠들어 버렸다`).
+- **진행**: 세 게임오버 연출(점프스케어·목숨 소진·잠듦)이 끝나고 재시작 중이 아닐 때부터 `Hold Seconds`(4초, 실제 시간)를 센 뒤 `RestartMainGame()`을 부른다. `Auto Advance`를 끄면 R·`Retry?`를 누를 때까지 머문다. 그 전에 R·`Retry?`로 언제든 넘어갈 수 있다.
+- 재시작이 확정돼 검은 일차 화면이 준비되면(`Phase == Prepared`) 게임오버 오버레이를 끈다. 두 Canvas의 정렬 순서가 같아(32767) 일차 화면 위에 Retry 화면이 잠깐 남던 문제를 막는다.
+- 판정·`timeScale`·매니저 코드는 바꾸지 않는다. 배치는 `Tools > Art > Place Game Over Cause`(`Assets/_Art/Editor/GameOverCauseBuilder.cs`, Feedback FX·점프스케어·목숨 소진·졸음 도구 다음, 저장 안 함)이며, 원인 Text를 만들고 사망 원인·요약 위치를 옮긴 뒤 목숨 소진·잠드는 장면의 `Advance To Next Day`를 끈다.
 
 ## 게임오버·경고 연출
 
 `Tools > Art > Place MainGame Feedback FX`(`Assets/_Art/Editor/MainGameFeedbackBuilder.cs`)가 아래 구성을 MainGame에 배치한다. 다시 실행하면 도구가 만든 오브젝트만 지우고 새로 만들며, 저장은 하지 않는다. 추가 UI는 Text뿐이며 새 Image는 만들지 않는다.
 
-- **사망 원인**: 게임오버 화면의 `Game over reason`(한석민 `MainGameArtworkHUD`가 씀)에 `사망 원인 · 엄마에게 발각` 또는 `사망 원인 · 목숨 소진`을 표시한다. 어떤 엄마 이벤트였는지는 표시하지 않는다. 한글을 위해 글꼴을 `Galmuri11 SDF`(크기 34)로 바꿨다.
+- **사망 원인**: 게임오버 화면의 `Game over reason`(한석민 `MainGameArtworkHUD`가 씀)에 `사망 원인 · 엄마에게 발각`, `사망 원인 · 목숨 소진`, `사망 원인 · 잠들어 버림` 중 하나를 표시한다. 어떤 엄마 이벤트였는지는 아래 원인 문구가 맡는다. 글꼴은 안내 문구용 `DungGeunMo SDF`(크기 34)다.
 - **결과 요약**(`GameOverOverlay/Game over summary`, `GameOverSummary`): 사망 원인 아래 `N일차 · 클리어 n/18`을 흐리게 표시한다. `Format`으로 문구를 바꾼다. 목표 수는 `MiniGameManager.TotalMiniGamesToClear`를 읽는다. `JumpscareView`는 계속 오버레이의 마지막 자식이다.
 - **일차 시계**(`DayTransitionCanvas/ClockText`, `DayTransitionClock`): 일차 문구 아래에 `PM 11:41`처럼 표시하고 콜론이 깜빡이며, `Tick After Seconds`(0.8초) 뒤 1분이 넘어간다. 일차마다 `Minutes Per Day`(17분)씩 늦어진다. 같은 CanvasGroup 아래라 일차 문구와 함께 페이드된다.
 - **발각 경고 비네트**(`MainGameEvents/DetectionWarningVignette`): 게임기를 숨긴 동안 Director의 발각 구간이면 붉은 Vignette 전역 Volume(우선순위 40, 프로필 `Assets/_Art/Settings/DetectionWarningProfile.asset`)의 가중치를 `Minimum Pulse`~1 사이로 맥동시킨다. 게임기를 든 상태의 발각은 즉시 게임오버이므로 대상이 아니다. 게임오버·목표 달성 시 꺼진다.
-- **문틈 불빛**(`MainGameEvents/HallwayDoorLight`): 엄마가 올 때 자동으로 켜는 동작은 기본으로 꺼져 있다(`Glow On Approach` 끔). 현재는 목숨 소진 장면이 문을 연 뒤 역광으로만 켠다. `Glow On Approach`를 켜면 연결된 발소리 AudioSource(문 방문·돌진·발소리만·천장 등장의 `footstepsSource`, 같은 소스는 한 번만)가 재생 중이거나 방문이 닫혀 있지 않을 때 문 아래 `DoorGapStrip`(Unlit 띠, 머티리얼 `M_DoorGapGlow`)과 `DoorSpillLight`(그림자 없는 Point Light)를 `Fade Seconds`에 걸쳐 켠다. 색은 PropertyBlock으로만 바꾼다. 문 위치를 옮기면 도구를 다시 실행한다.
+- **문틈 불빛**(`MainGameEvents/HallwayDoorLight`): 엄마가 올 때 자동으로 켜는 동작은 기본으로 꺼져 있다(`Glow On Approach` 끔). 목숨 소진 장면도 기본으로는 켜지 않는다(`Light Door Gap`). `Glow On Approach`를 켜면 연결된 발소리 AudioSource(문 방문·돌진·발소리만·천장 등장의 `footstepsSource`, 같은 소스는 한 번만)가 재생 중이거나 방문이 닫혀 있지 않을 때 문 아래 `DoorGapStrip`(Unlit 띠, 머티리얼 `M_DoorGapGlow`)과 `DoorSpillLight`(그림자 없는 Point Light)를 `Fade Seconds`에 걸쳐 켠다. 색은 PropertyBlock으로만 바꾼다. 문 위치를 옮기면 도구를 다시 실행한다.
 
 ## 1인칭 게임기와 손
 
