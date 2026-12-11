@@ -8,6 +8,7 @@ public sealed class MotherFootstepsOnlyEvent : MainGameEventBase
 
     [SerializeField] private AudioSource footstepsSource;
     [SerializeField] private AudioClip footstepsClip;
+    private readonly MotherFootstepApproach approach = new MotherFootstepApproach();
     [SerializeField, Min(0f)] private float turnaroundDelay = 1f;
     [Tooltip("돌아가는 소리의 음량 배율입니다. X는 재생 진행률(0~1), Y는 원래 음량의 배율이며 기본값은 1에서 0으로 줄어듭니다.")]
     [SerializeField] private AnimationCurve retreatVolumeCurve = AnimationCurve.Linear(0f, 1f, 1f, 0f);
@@ -31,14 +32,9 @@ public sealed class MotherFootstepsOnlyEvent : MainGameEventBase
         // Inspector에서 정한 원래 크기를 기준으로 줄입니다. 접근 소리와 다음 이벤트에 감쇠된 음량을 넘기지 않습니다.
         volumeBeforeEvent = footstepsSource.volume;
         hasSavedVolume = true;
-        // 돌아가는 소리의 길이도 실제 공용 음원으로 계산해 클립 교체 후에도 페이드 길이를 맞춥니다.
-        var clip = SoundManager.ResolveClip(SoundId.Footsteps, footstepsClip);
-        footstepsSource.clip = clip;
-        footstepsSource.loop = false;
+        // 접근은 다른 방문과 동일하게 재생하고 돌아갈 때는 기존 감쇠 곡선을 유지합니다.
         phase = FootstepsPhase.Approaching;
-        footstepsSource.Play();
-        // 문 방문과 같은 클립/재생 설정을 사용하고 실제 재생 종료를 기다려 접근 소리 길이를 맞춥니다.
-        while (footstepsSource.isPlaying) yield return null;
+        yield return approach.Play(footstepsSource, footstepsClip);
 
         phase = FootstepsPhase.Waiting;
         yield return new WaitForSeconds(turnaroundDelay);
@@ -46,7 +42,7 @@ public sealed class MotherFootstepsOnlyEvent : MainGameEventBase
         // 되돌아가는 인기척도 같은 원본을 정상 속도로 한 번 더 재생합니다. 역재생이나 엄마 이동은 하지 않습니다.
         phase = FootstepsPhase.Retreating;
         double retreatStartedAt = AudioSettings.dspTime;
-        float duration = clip.length / Mathf.Max(0.01f, Mathf.Abs(footstepsSource.pitch));
+        float duration = footstepsSource.clip.length / Mathf.Max(0.01f, Mathf.Abs(footstepsSource.pitch));
         footstepsSource.Play();
         while (footstepsSource.isPlaying)
         {
@@ -64,11 +60,12 @@ public sealed class MotherFootstepsOnlyEvent : MainGameEventBase
     {
         // 개발자 즉시 실행·게임오버·씬 종료는 공통 Cancel을 사용하며, 대기 뒤 소리가 다시 재생되지 않게 합니다.
         if (footstepsSource != null) footstepsSource.Stop();
+        approach.RestoreVolume();
         RestoreVolume();
         phase = FootstepsPhase.Idle;
     }
 
-    // 정상 종료와 도중 취소가 같은 복원 경로를 사용해 재실행 시 접근 소리가 작게 시작하는 문제를 막습니다.
+    // 돌아가는 도중에 취소하더라도 다음 접근의 기준 음량이 누적해서 줄지 않게 합니다.
     private void RestoreVolume()
     {
         if (hasSavedVolume && footstepsSource != null) footstepsSource.volume = volumeBeforeEvent;

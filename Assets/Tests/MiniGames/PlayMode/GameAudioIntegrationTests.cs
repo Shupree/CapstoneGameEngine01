@@ -283,7 +283,7 @@ namespace GE.MiniGames.PlayModeTests
         }
 
         [UnityTest]
-        public IEnumerator Bgm_InspectorVolumeAndEventDuckingNeverChangeWarningVolume()
+        public IEnumerator Bgm_EventDuckingKeepsIndependentFootstepFade()
         {
             MainGameTestScenes.Load(manager, "MiniGame01");
             yield return WaitFor(() => !Property<bool>(manager, "IsTransitioning"));
@@ -299,8 +299,11 @@ namespace GE.MiniGames.PlayModeTests
             yield return new WaitForSecondsRealtime(0.3f);
             Assert.That(source.volume, Is.EqualTo(0.0125f).Within(0.001f));
             Assert.That(effect.isPlaying, Is.True);
-            Assert.That(effect.volume, Is.EqualTo(effectVolume), "BGM을 낮추며 경고음 크기는 바꾸지 않습니다.");
+            // BGM 감쇠 배율은 발소리에 적용되지 않고 재생 위치에 따른 접근 음량만 반영됩니다.
+            float progress = effect.timeSamples / (float)effect.clip.samples;
+            Assert.That(effect.volume, Is.EqualTo(effectVolume * Mathf.SmoothStep(.3f, 1f, progress)).Within(.02f));
             Call(director, "StopEvents");
+            Assert.That(effect.volume, Is.EqualTo(effectVolume).Within(.001f));
             yield return new WaitForSecondsRealtime(0.3f);
             Assert.That(source.volume, Is.EqualTo(0.05f).Within(0.001f));
             Set(bgm, "volume", 0f); yield return null;

@@ -11,6 +11,7 @@ public sealed class MotherCeilingVisitEvent : MainGameEventBase
     [SerializeField] private DoorController exitDoor;
     [SerializeField] private AudioSource footstepsSource;
     [SerializeField] private AudioClip footstepsClip;
+    private readonly MotherFootstepApproach approach = new MotherFootstepApproach();
     [Header("하이어라키 이동 지점")]
     [SerializeField] private Transform spawnPoint;
     [Tooltip("각 지점의 위치·회전은 천장을 기는 모델의 루트 자세입니다. 마지막 지점은 Bedside 위쪽입니다.")]
@@ -76,11 +77,8 @@ public sealed class MotherCeilingVisitEvent : MainGameEventBase
         mother.Hide();
         exitDoor.SetOpenImmediate(false);
         Phase = VisitPhase.Footsteps;
-        // 천장 경고도 공용 발소리를 사용합니다. AudioSource 위치와 실제 재생 종료 대기는 보존합니다.
-        footstepsSource.clip = SoundManager.ResolveClip(SoundId.Footsteps, footstepsClip);
-        footstepsSource.loop = false;
-        footstepsSource.Play();
-        while (footstepsSource.isPlaying) yield return null;
+        // 접근 음량만 바꾸고 재생이 끝난 뒤부터 기존 난이도별 대기 시간을 셉니다.
+        yield return approach.Play(footstepsSource, footstepsClip);
         Phase = VisitPhase.BeforeAppearance;
         yield return new WaitForSeconds(afterFootstepsDelay);
 
@@ -197,6 +195,7 @@ public sealed class MotherCeilingVisitEvent : MainGameEventBase
 
     protected override void OnCancelled()
     {
+        approach.RestoreVolume();
         // 성장·천장 이동·하강 중 취소되어도 작은 크기나 뒤집힌 자세가 다음 공용 배우 이벤트에 남지 않아야 합니다.
         detectionActive = false;
         RestoreResources();

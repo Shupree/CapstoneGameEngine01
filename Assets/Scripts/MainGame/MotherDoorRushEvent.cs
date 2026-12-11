@@ -10,6 +10,7 @@ public sealed class MotherDoorRushEvent : MainGameEventBase
     [SerializeField] private MotherActorController mother;
     [SerializeField] private AudioSource footstepsSource;
     [SerializeField] private AudioClip footstepsClip;
+    private readonly MotherFootstepApproach approach = new MotherFootstepApproach();
     [SerializeField] private Transform outsidePoint;
     [SerializeField] private Transform[] entryPath;
     [SerializeField] private Transform[] exitPath;
@@ -55,12 +56,8 @@ public sealed class MotherDoorRushEvent : MainGameEventBase
         door.SetOpenImmediate(false);
         mother.Hide();
         phase = RushPhase.Footsteps;
-        // 공용 발소리를 사용하되 이 이벤트의 재생·취소 책임은 그대로 유지합니다.
-        footstepsSource.clip = SoundManager.ResolveClip(SoundId.Footsteps, footstepsClip);
-        footstepsSource.loop = false;
-        footstepsSource.Play();
-        // 일반 방문처럼 실제 Step_Walk 종료 후 대기하고 문을 엽니다. 재생 길이나 문 열기 속도를 따로 추정하지 않습니다.
-        while (footstepsSource.isPlaying) yield return null;
+        // 접근 음량만 바꾸고 재생이 끝난 뒤부터 기존 난이도별 대기 시간을 셉니다.
+        yield return approach.Play(footstepsSource, footstepsClip);
         phase = RushPhase.BeforeOpening;
         yield return new WaitForSeconds(afterFootstepsDelay);
 
@@ -91,6 +88,7 @@ public sealed class MotherDoorRushEvent : MainGameEventBase
 
     protected override void OnCancelled()
     {
+        approach.RestoreVolume();
         // 개발자 즉시 실행·게임오버·씬 종료는 같은 정리를 사용합니다. 이전 이동이나 바뀐 애니메이션 속도를 다음 이벤트에 남기지 않습니다.
         detectionStartsAt = float.PositiveInfinity;
         if (doorGapPeek != null) doorGapPeek.Cancel();

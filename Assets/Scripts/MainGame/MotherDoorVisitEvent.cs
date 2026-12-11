@@ -10,6 +10,7 @@ public sealed class MotherDoorVisitEvent : MainGameEventBase
     [SerializeField] private MotherActorController mother;
     [SerializeField] private AudioSource footstepsSource;
     [SerializeField] private AudioClip footstepsClip;
+    private readonly MotherFootstepApproach approach = new MotherFootstepApproach();
     [SerializeField] private Transform outsidePoint;
     [SerializeField] private Transform[] entryPath;
     [SerializeField] private Transform[] exitPath;
@@ -47,12 +48,8 @@ public sealed class MotherDoorVisitEvent : MainGameEventBase
         door.SetOpenImmediate(false);
         mother.Hide();
         phase = VisitPhase.Footsteps;
-        // 재생 순서와 종료 대기는 유지하고 공용 음원 목록에서 기본 클립만 조회합니다.
-        footstepsSource.clip = SoundManager.ResolveClip(SoundId.Footsteps, footstepsClip);
-        footstepsSource.loop = false;
-        footstepsSource.Play();
-        // 클립 길이를 추정해 기다리지 않고 실제 재생 종료를 기준으로 이후 1초를 셉니다.
-        while (footstepsSource.isPlaying) yield return null;
+        // 접근 음량만 바꾸고 재생이 끝난 뒤부터 기존 난이도별 대기 시간을 셉니다.
+        yield return approach.Play(footstepsSource, footstepsClip);
         phase = VisitPhase.BeforeOpening;
         yield return new WaitForSeconds(afterFootstepsDelay);
 
@@ -82,6 +79,7 @@ public sealed class MotherDoorVisitEvent : MainGameEventBase
 
     protected override void OnCancelled()
     {
+        approach.RestoreVolume();
         // 게임오버는 공통 Retry 화면에서 처리합니다. 여기서는 소리·이동·문 연출을 남기지 않습니다.
         detectionStartsAt = float.PositiveInfinity;
         if (doorGapPeek != null) doorGapPeek.Cancel();

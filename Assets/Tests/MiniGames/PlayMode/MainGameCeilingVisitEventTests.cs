@@ -74,6 +74,26 @@ namespace GE.MiniGames.PlayModeTests
         [UnityTest] public IEnumerator Normal_GrowsCrawlsDescendsAndLeaves_WithoutEnteringThroughDoor() => FullSequence("Normal");
         [UnityTest] public IEnumerator Hard_AppliesFasterTimings_AndCompletesSameSequence() => FullSequence("Hard");
 
+        // 화면 캡처가 없는 환경에서도 난이도별 접근 음량과 발소리 종료 후의 대기 시간을 검증합니다.
+        [UnityTest] public IEnumerator Approach_Normal() => CheckApproach("Normal", 1f);
+        [UnityTest] public IEnumerator Approach_Hard() => CheckApproach("Hard", .6f);
+        [UnityTest] public IEnumerator Approach_Hardcore() => CheckApproach("Hardcore", .6f);
+
+        private IEnumerator CheckApproach(string difficulty, float delay)
+        {
+            yield return LoadHost(difficulty);
+            var audio = Field<AudioSource>(visit, "footstepsSource");
+            float original = audio.volume;
+            StartVisit();
+            Assert.That(audio.volume, Is.EqualTo(original * .3f).Within(.001f));
+            yield return WaitFor(() => Phase == "BeforeAppearance");
+            Assert.That(audio.isPlaying, Is.False);
+            Assert.That(audio.volume, Is.EqualTo(original));
+            float ended = Time.time;
+            yield return WaitFor(() => Phase == "Growing");
+            Assert.That(Time.time - ended, Is.EqualTo(delay).Within(.15f));
+        }
+
         private IEnumerator FullSequence(string difficulty)
         {
             yield return LoadHost(difficulty);

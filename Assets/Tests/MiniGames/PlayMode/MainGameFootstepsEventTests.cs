@@ -128,6 +128,29 @@ namespace GE.MiniGames.PlayModeTests
             yield return null;
         }
 
+        // 일반 방문과 돌진은 소스를 공유합니다. 중간 취소 뒤에도 직전 음량이 다음 재생에 누적되지 않아야 합니다.
+        [UnityTest]
+        public IEnumerator Approach_UsesThirtyPercentThenRestoresAllSharedEvents()
+        {
+            shortClip = AudioClip.Create("Approach timing test", 44100, 1, 44100, false);
+            foreach (var entry in new[] { visit, rush, Find("MotherCeilingVisitEvent"), footsteps })
+            {
+                var audio = Field<AudioSource>(entry, "footstepsSource");
+                float original = audio.volume, pitch = audio.pitch;
+                Set(entry, "footstepsClip", shortClip);
+                Assert.That(Call(entry, "TryBegin"), Is.True, entry.name);
+                Assert.That(audio.isPlaying, Is.True);
+                Assert.That(audio.volume, Is.EqualTo(original * .3f).Within(.001f), entry.name);
+                yield return WaitFor(() => audio.timeSamples >= shortClip.samples / 3 || !audio.isPlaying);
+                Assert.That(audio.isPlaying, Is.True);
+                Assert.That(audio.pitch, Is.EqualTo(pitch));
+                Assert.That(audio.volume, Is.InRange(original * .35f, original));
+                Call(entry, "Cancel");
+                Assert.That(audio.isPlaying, Is.False);
+                Assert.That(audio.volume, Is.EqualTo(original).Within(.0001f), entry.name);
+            }
+        }
+
         [UnityTest]
         public IEnumerator FullAudioSequence_WaitsOneSecond_NeverDetectsOrMovesMotherOrDoor()
         {
@@ -145,10 +168,15 @@ namespace GE.MiniGames.PlayModeTests
             float started = Time.time;
             Assert.That((bool)Call(director, "TryRunNextEventImmediately"), Is.True);
             Assert.That(source.isPlaying, Is.True);
+            // 원본 클립의 처음과 끝에서 음량이 커져도 재생 시간이 늘어나지 않아야 합니다.
+            Assert.That(source.volume, Is.EqualTo(originalSource.volume * .3f).Within(.001f));
+            yield return WaitSafe(() => source.volume >= originalSource.volume * .95f);
+            Assert.That(source.isPlaying, Is.True);
+            Assert.That(source.volume, Is.LessThanOrEqualTo(originalSource.volume));
             yield return WaitSafe(() => Phase == "Waiting");
             Assert.That(Time.time - started, Is.InRange(clip.length / source.pitch - 0.1f, clip.length / source.pitch + 0.3f));
             Assert.That(source.isPlaying, Is.False);
-            Assert.That(source.volume, Is.EqualTo(originalSource.volume), "접근 소리의 음량은 줄이지 않습니다.");
+            Assert.That(source.volume, Is.EqualTo(originalSource.volume), "접근 종료 시 기준 음량을 복원합니다.");
             float waitingAt = Time.time;
             yield return WaitSafe(() => Phase == "Retreating");
             Assert.That(Time.time - waitingAt, Is.InRange(0.98f, 1.2f));
@@ -183,7 +211,7 @@ namespace GE.MiniGames.PlayModeTests
             Assert.That(source.volume, Is.EqualTo(0.65f).Within(0.0001f));
             Call(director, "TryRunNextEventImmediately");
             Assert.That(Phase, Is.EqualTo("Approaching"));
-            Assert.That(source.volume, Is.EqualTo(0.65f).Within(0.0001f));
+            Assert.That(source.volume, Is.EqualTo(0.65f * .3f).Within(0.001f));
             yield return null;
         }
 
